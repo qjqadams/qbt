@@ -14,12 +14,25 @@ PROJ_PATH := $(shell pwd)
 OUT_PATH := $(PROJ_PATH)/output
 BIN_PATH := $(PROJ_PATH)/bin
 
+# 判断OUT_PATH是否存在
+VAL = $(shell if [ -d $(OUT_PATH) ]; then echo "exist"; else echo "noexist"; fi)
+ifeq ("$(VAL)", "noexist")
+ $(info 创建$(OUT_PATH))
+ $(shell mkdir $(OUT_PATH))
+endif
+
+# 判断BIN_PATH是否存在
+VAL = $(shell if [ -d $(BIN_PATH) ]; then echo "exist"; else echo "noexist"; fi)
+ifeq ("$(VAL)", "noexist")
+ $(info 创建$(BIN_PATH))
+ $(shell mkdir $(BIN_PATH))
+endif
+
 all:
 	@echo $(BIN_PATH)
 	@echo $(OUT_PATH)
 	@echo $(PROJ_PATH)
-	@echo mkdir $(OUT_PATH)
-	@echo mkdir $(BIN_PATH)
+
 clean:
 	rm -rf $(BIN_PATH)
 	rm -rf $(OUT_PATH)
