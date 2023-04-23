@@ -1,0 +1,2 @@
+SUBDIR :=
+SRC := host.c

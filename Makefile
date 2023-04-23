@@ -8,30 +8,40 @@ NM := $(CROSS_COMPILE)nm
 STRIP := $(CROSS_COMPILE)strip
 OBJCOPY := $(CROSS_COMPILE)objcop
 OBJDUMP := $(CROSS_COMPILE)objdump
+TARGET := QJQ
 
 # 路径相关宏
 PROJ_PATH := $(shell pwd)
 OUT_PATH := $(PROJ_PATH)/output
 BIN_PATH := $(PROJ_PATH)/bin
 
+export PROJ_PATH
+
 # 判断OUT_PATH是否存在
-VAL = $(shell if [ -d $(OUT_PATH) ]; then echo "exist"; else echo "noexist"; fi)
-ifeq ("$(VAL)", "noexist")
+ifeq ($(wildcard $(OUT_PATH)),)
  $(info 创建$(OUT_PATH))
  $(shell mkdir $(OUT_PATH))
 endif
 
 # 判断BIN_PATH是否存在
-VAL = $(shell if [ -d $(BIN_PATH) ]; then echo "exist"; else echo "noexist"; fi)
-ifeq ("$(VAL)", "noexist")
+ifeq ($(wildcard $(BIN_PATH)),)
  $(info 创建$(BIN_PATH))
  $(shell mkdir $(BIN_PATH))
 endif
 
-all:
-	@echo $(BIN_PATH)
-	@echo $(OUT_PATH)
-	@echo $(PROJ_PATH)
+SUBDIR = common \
+	 host \
+	 app \
+
+SUBTARGET = $(addsuffix _built.o,$(SUBDIR))
+
+$(TARGET): $(SUBTARGET)
+	@echo $^
+
+$(SUBTARGET): 
+	make -C $(patsubst %_built.o,%,$@) -f $(PROJ_PATH)/rule.mk
+
+
 
 clean:
 	rm -rf $(BIN_PATH)
