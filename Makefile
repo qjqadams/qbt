@@ -8,14 +8,14 @@ NM := $(CROSS_COMPILE)nm
 STRIP := $(CROSS_COMPILE)strip
 OBJCOPY := $(CROSS_COMPILE)objcop
 OBJDUMP := $(CROSS_COMPILE)objdump
+CFLAGS := -Wall -O2 -g
 TARGET := QJQ
 
 # 路径相关宏
 PROJ_PATH := $(shell pwd)
 OUT_PATH := $(PROJ_PATH)/output
 BIN_PATH := $(PROJ_PATH)/bin
-
-export PROJ_PATH
+CFLAGS := $(foreach n,$(shell find $(PROJ_PATH) -name include),-I$(n))
 
 # 判断OUT_PATH是否存在
 ifeq ($(wildcard $(OUT_PATH)),)
@@ -29,19 +29,28 @@ ifeq ($(wildcard $(BIN_PATH)),)
  $(shell mkdir $(BIN_PATH))
 endif
 
+export LD CC PROJ_PATH CFLAGS
+
+LIB_PATH :=
+
+INCLUDE_PATH := $(PROJ_PATH)/common/include \
+		$(PROJ_PATH)/host/include \
+		$(PROJ_PATH)/app/include \
+		$(PROJ_PATH)/app/audio_app/include \
+		$(PROJ_PATH)/app/bt_app/include
+
 SUBDIR = common \
 	 host \
-	 app \
+	 app
 
-SUBTARGET = $(addsuffix _built.o,$(SUBDIR))
+MAKESUBDIR := $(addsuffix .make_in,$(SUBDIR))
+SUBTARGET := $(foreach n,$(SUBDIR),$(n)/$(n)_built.o)
 
-$(TARGET): $(SUBTARGET)
-	@echo $^
+$(TARGET): $(MAKESUBDIR)
+	$(CC) -o $@ $(SUBTARGET)
 
-$(SUBTARGET): 
-	make -C $(patsubst %_built.o,%,$@) -f $(PROJ_PATH)/rule.mk
-
-
+$(MAKESUBDIR):
+	make -C $(basename $@) -f $(PROJ_PATH)/rule.mk
 
 clean:
 	rm -rf $(BIN_PATH)

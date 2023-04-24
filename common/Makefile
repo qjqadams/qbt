@@ -1,2 +1,3 @@
 SUBDIR :=
-SRC := common.c
+
+SRC := common1.c

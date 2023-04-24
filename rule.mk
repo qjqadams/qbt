@@ -1,19 +1,20 @@
 
-CURDIR := $(shell pwd)
+CURDIR := $(notdir $(shell pwd))
 TARGET := $(CURDIR)_built.o
 
 #包含SUBDIR和SRC
 include Makefile
 
-SUBTARGET := $(addsuffix _built.o,$(SUBDIR))
-CUROBJ := $(patsubst %.c,%.o,$(SRC))
 
-$(TARGET): $(SUBTARGET) $(CUROBJ)
-	@echo $@编译完成
+MAKESUBDIR := $(addsuffix .make_in,$(SUBDIR))
+SUBTARGET := $(foreach n,$(SUBDIR),$(n)/$(n)_built.o)
+CUROBJ := $(patsubst %.c,src/%.o,$(SRC))
 
-$(SUBTARGET):
-	@echo 编译$@
-	make -C $(patsubst %_built.o,%,$@) -f $(PROJ_PATH)/rule.mk
+$(TARGET): $(MAKESUBDIR) $(CUROBJ)
+	$(LD) -r -o $@ $(SUBTARGET) $(CUROBJ)
 
-$(CUROBJ):
-	@echo 编译$@
+$(MAKESUBDIR):
+	make -C $(basename $@) -f $(PROJ_PATH)/rule.mk
+
+%.o: %.c
+	$(CC) -c -o $@ $< $(CFLAGS)
