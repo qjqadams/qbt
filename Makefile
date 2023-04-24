@@ -15,7 +15,6 @@ TARGET := QJQ
 PROJ_PATH := $(shell pwd)
 OUT_PATH := $(PROJ_PATH)/output
 BIN_PATH := $(PROJ_PATH)/bin
-CFLAGS := $(foreach n,$(shell find $(PROJ_PATH) -name include),-I$(n))
 
 # 判断OUT_PATH是否存在
 ifeq ($(wildcard $(OUT_PATH)),)
@@ -33,11 +32,7 @@ export LD CC PROJ_PATH CFLAGS
 
 LIB_PATH :=
 
-INCLUDE_PATH := $(PROJ_PATH)/common/include \
-		$(PROJ_PATH)/host/include \
-		$(PROJ_PATH)/app/include \
-		$(PROJ_PATH)/app/audio_app/include \
-		$(PROJ_PATH)/app/bt_app/include
+INCLUDE_PATH :=
 
 SUBDIR = common \
 	 host \
@@ -47,7 +42,7 @@ MAKESUBDIR := $(addsuffix .make_in,$(SUBDIR))
 SUBTARGET := $(foreach n,$(SUBDIR),$(n)/$(n)_built.o)
 
 $(TARGET): $(MAKESUBDIR)
-	$(CC) -o $@ $(SUBTARGET)
+	$(CC) -o $@ $(SUBTARGET) $(foreach n,$(INCLUDE_PATH),-I$(n))
 
 $(MAKESUBDIR):
 	make -C $(basename $@) -f $(PROJ_PATH)/rule.mk
