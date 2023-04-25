@@ -28,7 +28,7 @@ ifeq ($(wildcard $(BIN_PATH)),)
  $(shell mkdir $(BIN_PATH))
 endif
 
-export LD CC PROJ_PATH CFLAGS
+export LD CC PROJ_PATH CFLAGS OUT_PATH
 
 LIB_PATH :=
 
