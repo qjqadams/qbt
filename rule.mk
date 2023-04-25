@@ -16,4 +16,4 @@ $(MAKESUBDIR):
 	make -C $(basename $@) -f $(PROJ_PATH)/rule.mk
 
 %.o: %.c
-	$(CC) -c -o $@ $< $(CFLAGS) $(foreach n,$(INCLUDE_PATH),-I$(n))
+	$(CC) -c -o $@ $< -Wp,-MMD,$@.d $(CFLAGS) $(foreach n,$(INCLUDE_PATH),-I$(n))
