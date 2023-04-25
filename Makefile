@@ -42,7 +42,7 @@ MAKESUBDIR := $(addsuffix .make_in,$(SUBDIR))
 SUBTARGET := $(foreach n,$(SUBDIR),$(n)/$(n)_built.o)
 
 $(TARGET): $(MAKESUBDIR)
-	$(CC) -o $@ $(SUBTARGET) $(foreach n,$(INCLUDE_PATH),-I$(n))
+	$(CC) -o $(BIN_PATH)/$@ $(SUBTARGET) $(foreach n,$(INCLUDE_PATH),-I$(n))
 
 $(MAKESUBDIR):
 	make -C $(basename $@) -f $(PROJ_PATH)/rule.mk
