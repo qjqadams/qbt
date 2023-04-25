@@ -28,7 +28,7 @@ ifeq ($(wildcard $(BIN_PATH)),)
  $(shell mkdir $(BIN_PATH))
 endif
 
-export LD CC PROJ_PATH CFLAGS OUT_PATH
+export LD CC CFLAGS OUT_PATH PROJ_PATH
 
 LIB_PATH :=
 
@@ -50,3 +50,4 @@ $(MAKESUBDIR):
 clean:
 	rm -rf $(BIN_PATH)
 	rm -rf $(OUT_PATH)
+	rm -rf $(shell find -name *.o)
