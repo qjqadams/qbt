@@ -1,0 +1,7 @@
+.*
+*.o
+*.d
+*.buit
+output
+build
+bin
