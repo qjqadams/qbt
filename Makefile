@@ -9,22 +9,23 @@ STRIP := $(CROSS_COMPILE)strip
 OBJCOPY := $(CROSS_COMPILE)objcop
 OBJDUMP := $(CROSS_COMPILE)objdump
 CFLAGS := -Wall -O2 -g
-TARGET := QJQ
+BIN_NAME := QJQ
 
 # 路径相关宏
 PROJ_PATH := $(shell pwd)
-OUT_PATH := $(PROJ_PATH)/output
+OUT_PATH := $(PROJ_PATH)/build
 BIN_PATH := $(PROJ_PATH)/bin
+TARGET := $(BIN_PATH)/$(BIN_NAME)
 
 # 判断OUT_PATH是否存在
 ifeq ($(wildcard $(OUT_PATH)),)
- $(info 创建$(OUT_PATH))
+# $(info mkdir $(OUT_PATH))
  $(shell mkdir $(OUT_PATH))
 endif
 
 # 判断BIN_PATH是否存在
 ifeq ($(wildcard $(BIN_PATH)),)
- $(info 创建$(BIN_PATH))
+# $(info mkdir $(BIN_PATH))
  $(shell mkdir $(BIN_PATH))
 endif
 
@@ -39,13 +40,20 @@ SUBDIR = common \
 MAKESUBDIR := $(addprefix make_C_,$(SUBDIR))
 SUBTARGET := $(foreach n,$(SUBDIR),$(OUT_PATH)/$(n)/$(n).built)
 
-$(TARGET): $(MAKESUBDIR)
-	$(CC) -o $(BIN_PATH)/$@ $(SUBTARGET)
+vpath
+vpath %.built $(PROJ_PATH)
+.PHONY :all $(MAKESUBDIR) 
+
+all: $(MAKESUBDIR) $(TARGET)
+	@echo compile $(TARGET) finished
 
 $(MAKESUBDIR):
-	make -C $(subst make_C_,,$@) -f $(PROJ_PATH)/rule.mk
+	@make -C $(subst make_C_,,$@) -f $(PROJ_PATH)/rule.mk
+
+$(TARGET): $(SUBTARGET)
+	@echo compile $(TARGET) ...
+	@$(CC) -o $@ $(SUBTARGET)
 
 clean:
 	rm -rf $(BIN_PATH)
 	rm -rf $(OUT_PATH)
-	rm -rf $(shell find -name *.o)
