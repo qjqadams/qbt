@@ -1,6 +1,8 @@
 #ifndef _AUDIO_APP_H
 #define _AUDIO_APP_H
 
-void audio_app(void);
+#include "stdint.h"
+
+uint8_t * audio_app_context = "audio_app_context";
 
 #endif //_AUDIO_APP_H

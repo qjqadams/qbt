@@ -32,20 +32,18 @@ export LD CC CFLAGS OUT_PATH PROJ_PATH
 
 LIB_PATH :=
 
-INCLUDE_PATH :=
-
 SUBDIR = common \
 	 host \
 	 app
 
-MAKESUBDIR := $(addsuffix .make_in,$(SUBDIR))
-SUBTARGET := $(foreach n,$(SUBDIR),$(n)/$(n)_built.o)
+MAKESUBDIR := $(addprefix make_C_,$(SUBDIR))
+SUBTARGET := $(foreach n,$(SUBDIR),$(OUT_PATH)/$(n)/$(n).built)
 
 $(TARGET): $(MAKESUBDIR)
-	$(CC) -o $(BIN_PATH)/$@ $(SUBTARGET) $(foreach n,$(INCLUDE_PATH),-I$(n))
+	$(CC) -o $(BIN_PATH)/$@ $(SUBTARGET)
 
 $(MAKESUBDIR):
-	make -C $(basename $@) -f $(PROJ_PATH)/rule.mk
+	make -C $(subst make_C_,,$@) -f $(PROJ_PATH)/rule.mk
 
 clean:
 	rm -rf $(BIN_PATH)
