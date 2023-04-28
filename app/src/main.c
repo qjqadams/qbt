@@ -1,9 +1,9 @@
 #include "stdio.h"
-#include "common/common1_ui.h"
-#include "host/host_ui.h"
-#include "app/app_ui.h"
-#include "app/bt_app_ui.h"
-#include "app/audio_app_ui.h"
+#include "common1_ui.h"
+#include "host_ui.h"
+#include "app_ui.h"
+#include "bt_app_ui.h"
+#include "audio_app_ui.h"
 
 int main(void)
 {

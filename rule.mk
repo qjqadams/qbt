@@ -48,4 +48,4 @@ ifneq ($(DEP_FILE),)
 endif
 $(CUROBJ): $(CUROUT_PATH)/%.o: %.c
 	@echo CC $<
-	@$(CC) -c -o $@ $< -Wp,-MMD,$@.d $(CFLAGS) -I$(PROJ_PATH)/include -I./include
+	$(CC) -c -o $@ $< -Wp,-MMD,$@.d $(CFLAGS) $(INCLUDE_PATH)
