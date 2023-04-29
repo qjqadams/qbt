@@ -6,9 +6,10 @@ CC := $(CROSS_COMPILE)cc
 AR := $(CROSS_COMPILE)ar
 NM := $(CROSS_COMPILE)nm
 STRIP := $(CROSS_COMPILE)strip
-OBJCOPY := $(CROSS_COMPILE)objcop
+OBJCOPY := $(CROSS_COMPILE)objcopy
 OBJDUMP := $(CROSS_COMPILE)objdump
-CFLAGS := -Wall -O2 -g
+CFLAGS := -Wall -O0 -g -Werror -std=c99 -fno-common -ffunction-sections -fdata-sections
+LDFLAGS := -Wl,--gc-sections -Wl,--check-sections
 BIN_NAME := QJQ
 
 # 路径相关宏
@@ -52,7 +53,9 @@ $(MAKESUBDIR):
 
 $(TARGET): $(SUBTARGET)
 	@echo compile $(TARGET) ...
-	@$(CC) -o $@ $(SUBTARGET)
+	@$(CC) $(LDFLAGS) -Wl,-Map,$(TARGET).map -o $@ $(SUBTARGET)
+	@$(OBJCOPY) -v -O binary $(TARGET) $(TARGET).bin
+	@$(OBJDUMP) --disassemble --all-headers --demangle --line-numbers --wide $(TARGET) > $(TARGET).lst
 
 clean:
 	rm -rf $(BIN_PATH)
