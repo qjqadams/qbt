@@ -8,8 +8,8 @@ NM := $(CROSS_COMPILE)nm
 STRIP := $(CROSS_COMPILE)strip
 OBJCOPY := $(CROSS_COMPILE)objcopy
 OBJDUMP := $(CROSS_COMPILE)objdump
-CFLAGS := -Wall -O0 -g -Werror -std=c99 -fno-common -ffunction-sections -fdata-sections
-LDFLAGS := -Wl,--gc-sections -Wl,--check-sections
+CFLAGS := -m32 -Wall -O0 -g -Werror -std=c99 -fno-common -ffunction-sections -fdata-sections
+LDFLAGS := -m elf_i386
 BIN_NAME := QJQ
 
 # 路径相关宏
@@ -30,13 +30,12 @@ ifeq ($(wildcard $(BIN_PATH)),)
  $(shell mkdir $(BIN_PATH))
 endif
 
-export LD CC CFLAGS OUT_PATH PROJ_PATH
+export LD CC LDFLAGS CFLAGS OUT_PATH PROJ_PATH
 
 LIB_PATH :=
 
-SUBDIR = common \
-	 host \
-	 app
+SUBDIR = host \
+		platform
 
 MAKESUBDIR := $(addprefix make_C_,$(SUBDIR))
 SUBTARGET := $(foreach n,$(SUBDIR),$(OUT_PATH)/$(n)/$(n).built)
@@ -53,7 +52,7 @@ $(MAKESUBDIR):
 
 $(TARGET): $(SUBTARGET)
 	@echo compile $(TARGET) ...
-	@$(CC) $(LDFLAGS) -Wl,-Map,$(TARGET).map -o $@ $(SUBTARGET)
+	@$(CC) $(CFLAGS) -Wl,-Map,$(TARGET).map -o $@ $(SUBTARGET)
 	@$(OBJCOPY) -v -O binary $(TARGET) $(TARGET).bin
 	@$(OBJDUMP) --disassemble --all-headers --demangle --line-numbers --wide $(TARGET) > $(TARGET).lst
 

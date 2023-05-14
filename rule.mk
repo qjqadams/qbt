@@ -36,7 +36,7 @@ $(MAKESUBDIR):
 
 $(TARGET): $(SUBTARGET) $(CUROBJ)
 	@echo LD $(TARGET) ...
-	@$(LD) -r -o $(CUROUT_PATH)/$@ $(SUBTARGET) $(CUROBJ) 
+	@$(LD) $(LDFLAGS) -r -o $(CUROUT_PATH)/$@ $(SUBTARGET) $(CUROBJ) 
 
 #应该存在的依赖文件
 DEP_FILE := $(patsubst %.c,$(CUROUT_PATH)/src/%.o.d,$(SRC))
