@@ -8,8 +8,10 @@ NM := $(CROSS_COMPILE)nm
 STRIP := $(CROSS_COMPILE)strip
 OBJCOPY := $(CROSS_COMPILE)objcopy
 OBJDUMP := $(CROSS_COMPILE)objdump
-CFLAGS := -m32 -Wall -O0 -g -Werror -std=c99 -fno-common -ffunction-sections -fdata-sections
-LDFLAGS := -m elf_i386
+CFLAGS := -Wall -O0 -g -Werror -std=c99 -fno-common -ffunction-sections -fdata-sections
+#LDFLAGS := -m elf_i386
+LDFLAGS := 
+#LDFLAGS := --verbose
 BIN_NAME := QJQ
 
 # 路径相关宏

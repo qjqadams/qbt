@@ -1,65 +1,47 @@
-#include <stdint.h>
 #include <stdio.h>
 #include <sys/select.h>
 #include <unistd.h>
 
 #include "port.h"
 
-#define CALLBACK_MAX_NUM (16)
+#define HANDLER_MAX_NUM (16)
 #define TIMER_MAX_NUM (16)
 
-static void (* loop_handler[CALLBACK_MAX_NUM])(void *param) = {0};
+typedef struct {
+	void *param;
+	void (* process)(void *param);
+} pipe_msg_t;
 
 typedef struct timer_s {
-	uint32_t timeout;
+	unsigned int timeout;
+	void *param;
 	void (* process)(void *param);
 } timer_t;
 // static timer_t *loop_timer[TIMER_MAX_NUM] = {0};
 
-static int32_t s_highest_fd = -1;
+static handler_t posix_handler[HANDLER_MAX_NUM] = {0};
+static int s_highest_fd = -1;
 static fd_set s_descriptors_read = {0};
 static fd_set s_descriptors_write = {0};
-static int32_t s_pipe_fd[2] = {0};
-// static int32_t s_uart_fd = 0;
-static uint8_t is_loop = 0;
+static int s_pipe_fd[2] = {0};
+// static int s_uart_fd = 0;
+static unsigned char is_loop = 0;
 
-static void posix_transport_send(uint8_t *data, uint16_t data_len, cb_fun_t sent_cb)
+static void posix_transport_send(unsigned char *data, unsigned short data_len, cb_fun_t sent_cb)
 {
     return;
 }
 
-static void posix_transport_receive(uint8_t *data, uint16_t data_len, cb_fun_t received_cb)
+static void posix_transport_receive(unsigned char *data, unsigned short data_len, cb_fun_t received_cb)
 {
     return;
 }
 
-static uint32_t posix_handler_register(handler_t handler)
+static unsigned char posix_async_call_func(void *param)
 {
-    uint8_t i = 0;
-
-    for(; i < CALLBACK_MAX_NUM; i++) {
-        if(!loop_handler[i]) {
-            loop_handler[i] = handler;
-            return (uint32_t)&loop_handler[i];
-        }
-    }
-    return 0;
-}
-
-static uint8_t posix_handler_unregister(uint32_t handler_id)
-{
-    if(handler_id) {
-        *(uint32_t *)handler_id = 0;
-    }
-    return 0;
-}
-
-static uint8_t posix_triggle_handler(uint32_t handler_id, void *param)
-{
-    uint32_t data[2];
 
     data[0] = handler_id;
-    data[1] = (uint32_t)param;
+    data[1] = (unsigned int)param;
     if(write(s_pipe_fd[1], &data, sizeof(data)) != sizeof(data)) {
         printf("posix_triggle_handler: fialed!!! handler_id=0x%08x param=0x%08x\n", data[0], data[1]);
         return -1;
@@ -67,12 +49,12 @@ static uint8_t posix_triggle_handler(uint32_t handler_id, void *param)
     return 0;
 }
 
-static void posix_debug_log(uint8_t *data, uint8_t data_len)
+static void posix_debug_log(unsigned char *data, unsigned short data_len)
 {
     return;
 }
 
-static void posix_hci_log(uint8_t *data, uint8_t data_len)
+static void posix_hci_log(unsigned char *data, unsigned short data_len)
 {
     return;
 }
@@ -87,9 +69,9 @@ static port_ui_t posix_port_ui =  {
     .hci_log = posix_hci_log
 };
 
-int32_t posix_loop_init(void)
+int posix_loop_init(void)
 {
-	int32_t ret = 0;
+	int ret = 0;
 
 	// TODO: create pipe
     ret = pipe(s_pipe_fd);
@@ -116,8 +98,8 @@ int32_t posix_loop_init(void)
 void posix_loop_execute(void)
 {
     struct timeval tv;
-    uint32_t data[2];
-    int32_t ret;
+    void *data[2];
+    int ret;
     
     while (is_loop) {
         // TODO: get next timeout
