@@ -37,8 +37,9 @@ export LD CC LDFLAGS CFLAGS OUT_PATH PROJ_PATH
 
 LIB_PATH :=
 
-SUBDIR = host \
-		platform
+SUBDIR =    host \
+			platform \
+			test
 
 MAKESUBDIR := $(addprefix make_C_,$(SUBDIR))
 SUBTARGET := $(foreach n,$(SUBDIR),$(OUT_PATH)/$(n)/$(n).built)
