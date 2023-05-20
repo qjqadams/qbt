@@ -9,17 +9,16 @@
 
 typedef struct {
 	void *param;
-	void (* process)(void *param);
+	async_func_t func;
 } pipe_msg_t;
 
 typedef struct timer_s {
 	unsigned int timeout;
 	void *param;
-	void (* process)(void *param);
+	timeout_cb_t cb;
 } timer_t;
 // static timer_t *loop_timer[TIMER_MAX_NUM] = {0};
 
-static handler_t posix_handler[HANDLER_MAX_NUM] = {0};
 static int s_highest_fd = -1;
 static fd_set s_descriptors_read = {0};
 static fd_set s_descriptors_write = {0};
@@ -37,16 +36,15 @@ static void posix_transport_receive(unsigned char *data, unsigned short data_len
     return;
 }
 
-static unsigned char posix_async_call_func(void *param)
+static void posix_async_call_func(async_func_t func, void *param)
 {
+    pipe_msg_t msg = {0};
 
-    data[0] = handler_id;
-    data[1] = (unsigned int)param;
-    if(write(s_pipe_fd[1], &data, sizeof(data)) != sizeof(data)) {
-        printf("posix_triggle_handler: fialed!!! handler_id=0x%08x param=0x%08x\n", data[0], data[1]);
-        return -1;
+    msg.func = func;
+    msg.param = param;
+    if(write(s_pipe_fd[1], &msg, sizeof(msg)) != sizeof(msg)) {
+        printf("posix_triggle_handler: fialed!!! func=0x%p param=0x%p\n", msg.func, msg.param);
     }
-    return 0;
 }
 
 static void posix_debug_log(unsigned char *data, unsigned short data_len)
@@ -62,18 +60,16 @@ static void posix_hci_log(unsigned char *data, unsigned short data_len)
 static port_ui_t posix_port_ui =  {
     .transport_send = &posix_transport_send,
     .transport_receive = &posix_transport_receive,
-    .handler_register = &posix_handler_register,
-    .handler_unregister = &posix_handler_unregister,
-    .triggle_handler = &posix_triggle_handler,
+    .async_call_func = &posix_async_call_func,
     .debug_log = &posix_debug_log,
-    .hci_log = posix_hci_log
+    .hci_log = &posix_hci_log
 };
 
 int posix_loop_init(void)
 {
 	int ret = 0;
 
-	// TODO: create pipe
+	// create pipe
     ret = pipe(s_pipe_fd);
     if (ret != 0){
         printf("pipe() failed!!!");

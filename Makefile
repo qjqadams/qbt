@@ -9,9 +9,10 @@ STRIP := $(CROSS_COMPILE)strip
 OBJCOPY := $(CROSS_COMPILE)objcopy
 OBJDUMP := $(CROSS_COMPILE)objdump
 CFLAGS := -Wall -O0 -g -Werror -std=c99 -fno-common -ffunction-sections -fdata-sections
-#LDFLAGS := -m elf_i386
 LDFLAGS := 
-#LDFLAGS := --verbose
+#LDFLAGS += --verbose
+# CFLAGS += -m32
+# LDFLAGS += -m elf_i386
 BIN_NAME := QJQ
 
 # 路径相关宏
