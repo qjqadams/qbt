@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <sys/errno.h>
 #include <sys/select.h>
 #include <unistd.h>
 #include <sys/time.h>
@@ -11,13 +12,13 @@ typedef struct {
 	async_func_t func;
 } pipe_msg_t;
 
-typedef struct timer_s {
+typedef struct loop_timer_s {
     struct timeval expired_time;
 	void *param;
 	timeout_cb_t cb;
     unsigned char is_valid;
-} timer_t;
-timer_t loop_timers[TIMER_MAX_NUM];
+} loop_timer_t;
+loop_timer_t loop_timers[TIMER_MAX_NUM];
 
 static int s_highest_fd = -1;
 static fd_set s_descriptors_read = {0};
@@ -51,6 +52,7 @@ static void posix_async_call_func(async_func_t func, void *param)
 void posix_add_timer(unsigned int timeout_ms, timeout_cb_t cb, void *param)
 {
     unsigned char i = 0;
+
     for(; i < TIMER_MAX_NUM; i++) {
         if(!loop_timers[i].is_valid) {
             
@@ -58,7 +60,7 @@ void posix_add_timer(unsigned int timeout_ms, timeout_cb_t cb, void *param)
                 printf("gettimeofday error!!!\n");
             }
             else {
-                loop_timers[i].expired_time.tv_usec += timeout_ms << 10;
+				loop_timers[i].expired_time.tv_usec += timeout_ms * 1000;
                 loop_timers[i].cb = cb;
                 loop_timers[i].param = param;
                 loop_timers[i].is_valid = 1;
@@ -124,7 +126,7 @@ void posix_loop_execute(void)
         // Set the waiting time to the earliest expiration time
         for(i = 0; i < TIMER_MAX_NUM; i++) {
             if(loop_timers[i].is_valid) {
-                deleta_time = (loop_timers[i].expired_time.tv_sec - tv.tv_sec)*1000000 + (loop_timers[i].expired_time.tv_usec - tv.tv_usec); // us
+                deleta_time = ((loop_timers[i].expired_time.tv_sec - tv.tv_sec) * 1000000) + (loop_timers[i].expired_time.tv_usec - tv.tv_usec); // us
                 if(deleta_time <= 0) {
                     // set select timeout to 0
                     tv.tv_sec = 0;
@@ -147,16 +149,17 @@ void posix_loop_execute(void)
         // FD_SET(s_uart_fd, &s_descriptors_write);
         s_highest_fd = s_pipe_fd[0];
         if(fastest_expired_time) {
-            tv.tv_sec = 0;
-            tv.tv_usec = fastest_expired_time;
-            // printf("select: 0x%lx 0x%lx\n", tv.tv_sec, tv.tv_usec);
+            tv.tv_sec = fastest_expired_time / 1000000;
+            tv.tv_usec = fastest_expired_time % 1000000;
+            printf("select: 0x%lx 0x%lx\n", tv.tv_sec, tv.tv_usec);
             ret = select(s_highest_fd+1 , &s_descriptors_read, &s_descriptors_write, NULL, &tv);
         }
         else {
+    	// printf("select:NULL");
             ret = select(s_highest_fd+1 , &s_descriptors_read, &s_descriptors_write, NULL, NULL);
         }
         if (ret < 0){
-            printf("posix_loop_execute: select error %d\n", ret);
+            printf("posix_loop_execute: select errno %u\n", errno);
         }
         else if(ret == 0) {
             // printf("posix_loop_execute: timeout\n");
@@ -185,7 +188,7 @@ void posix_loop_execute(void)
             //     printf("timeout %d 0x%lx 0x%lx\n", i, loop_timers[i].expired_time.tv_sec, loop_timers[i].expired_time.tv_usec);
             // }
             if(loop_timers[i].is_valid){
-                deleta_time = (loop_timers[i].expired_time.tv_sec - tv.tv_sec)*1000000 + (loop_timers[i].expired_time.tv_usec - tv.tv_usec); // us
+                deleta_time = ((loop_timers[i].expired_time.tv_sec - tv.tv_sec) * 1000000) + (loop_timers[i].expired_time.tv_usec - tv.tv_usec); // us
                 if(deleta_time <= 0) {
                     loop_timers[i].is_valid = 0;
                     // printf("timeout %d 0x%lx 0x%lx 0x%lx 0x%lx\n", i, loop_timers[i].expired_time.tv_sec, loop_timers[i].expired_time.tv_usec, tv.tv_sec, tv.tv_usec);
