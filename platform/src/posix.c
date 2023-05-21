@@ -73,6 +73,8 @@ void posix_add_timer(unsigned int timeout_ms, timeout_cb_t cb, void *param)
 
 static void posix_debug_log(unsigned char *data, unsigned short data_len)
 {
+    // stdout
+    write(1, data, data_len);
     return;
 }
 
@@ -151,7 +153,7 @@ void posix_loop_execute(void)
         if(fastest_expired_time) {
             tv.tv_sec = fastest_expired_time / 1000000;
             tv.tv_usec = fastest_expired_time % 1000000;
-            printf("select: 0x%lx 0x%lx\n", tv.tv_sec, tv.tv_usec);
+            // printf("select: 0x%lx 0x%lx\n", tv.tv_sec, tv.tv_usec);
             ret = select(s_highest_fd+1 , &s_descriptors_read, &s_descriptors_write, NULL, &tv);
         }
         else {

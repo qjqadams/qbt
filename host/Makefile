@@ -1,5 +1,5 @@
 INCLUDE_PATH := -I$(PROJ_PATH)/host/include
 
-SUBDIR :=
+SUBDIR := common
 
 SRC :=  port.c \
