@@ -30,7 +30,7 @@ void posix_test_async_func(void *param)
         if(real_len) {
             buf[real_len] = '\n';
             buf[real_len + 1] = '\0';
-            printf((void *)buf);
+            printf("%s", (char *)buf);
         }
         else {
             printf("read 0 byte\n");
