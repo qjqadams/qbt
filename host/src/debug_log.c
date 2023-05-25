@@ -1,7 +1,17 @@
+#include "ring_buffer_ui.h"
+#include "port_ui.h"
+
+#define DEBUG_BUFFER_SIZE (128)
+
+static char dbg_double_buf[2][DEBUG_BUFFER_SIZE] = {0};
+static char buf_index = 0;
+static unsigned short str_index = 0;
 
 
-
-
+void debug_init(void)
+{
+	// nothing to do
+}
 
 int Print(const char* str, ...)
 {
@@ -17,70 +27,54 @@ int Print(const char* str, ...)
     unsigned long val_temp = 0;  // 临时保存数据
     int cnt = 0;       // 数据长度计数
     int i = 0;
-    
+   
+	unsigned short char_cnt = 0;
+	unsigned char *arg_uc = NULL;
+	int *arg_int = NULL;
+	unsigned int *arg_uint = NULL;
+
     va_list pArgs; // 定义va_list类型指针，用于存储参数的地址
     va_start(pArgs, str); // 初始化pArgs
     while (*pStr != '\0')
     {
         switch (*pStr)
         {
-        case ' ':
-            my_send_char(*pStr); ret_num++; break;
-        case '\t':
-            my_send_char(*pStr); ret_num += 4; break;
-        case '\r':
-            my_send_char(*pStr); ret_num++; break;
-        case '\n':
-            my_send_char(*pStr); ret_num++; break;
         case '%':
-            pStr++;
             // % 格式解析
             switch (*pStr)
             {
-            case '%':
-                my_send_char('%');// %%，输出%
-                ret_num++;
-                pStr++;
+			case '%':
+            	char_cnt++;
+				memcpy(&dbg_double_buf[buf_index][str_index], pStr, char_cnt);	
+				str_index += char_cnt;
+				pStr += char_cnt + 1;
+				char_cnt = 0;
 				continue;
             case 'c':
-                ArgIntVal = va_arg(pArgs, int);// %c，输出char
-                my_send_char((char)ArgIntVal);
-                ret_num++;
-                pStr++;
+                arg_uc = va_arg(pArgs, char);// %c，输出char
+				memcpy(&dbg_double_buf[buf_index][str_index], pStr, char_cnt);	
+				str_index += char_cnt;
+                pStr += char_cnt + 2;
+				char_cnt = 0;
+				dbg_double_buf[bif_index] = (char)arg_val;
+				str_index++;
 				continue;
             case 'd':
                 // 接收整型
-                ArgIntVal = va_arg(pArgs, int);
-                if (ArgIntVal < 0)// 如果为负数打印，负号
+                arg_int = va_arg(pArgs, int *);
+                if (arg_int[0] < 0)// 如果为负数打印，负号
                 {
-                    ArgIntVal = -ArgIntVal;// 取相反数
-
-                    my_send_char('-');
-                    ret_num++;
+                    arg_int[0] = -arg_int[0];// 取相反数
+					memcpy(&dbg_double_buf[buf_index][str_index], pStr, char_cnt);	
+					str_index += char_cnt;
+					pStr += char_cnt + 2;
+					dbg_double_buf[buf_index][str_index] = '-';
+					str_index++;
                 }
-                val_seg = ArgIntVal;// 赋值给 val_seg处理数据
-                // 计算ArgIntVal长度
-                if (ArgIntVal)
-                {
-                    while (val_seg) {
-                        cnt++;
-                        val_seg /= 10;
-                    }
-                }
-                else cnt = 1;// 数字0的长度为1
-
-                ret_num += cnt;// 字符个数加上整数的长度
-
-                // 将整数转为单个字符打印
-                while (cnt)
-                {
-                    val_seg = ArgIntVal / m_pow_n(10, cnt - 1);
-                    ArgIntVal %= m_pow_n(10, cnt - 1);
-                    my_send_char((char)val_seg + '0');
-                    cnt--;
-                }
-                pStr++;
-                continue;
+				
+                char char_tmp[1] = {0};
+                char_tmp[0] = () + '0';
+				continue;
             case 'o':
                 // 接收整型
                 ArgIntVal = va_arg(pArgs, int);
@@ -183,56 +177,14 @@ int Print(const char* str, ...)
                 pStr++;
 				continue;
 
-            case 'f':
-                // 接收浮点型 保留6为小数，不采取四舍五入
-                ArgFloVal = va_arg(pArgs, double);
-                val_seg = (unsigned long)ArgFloVal;// 取整数部分
-                val_temp = val_seg;      // 临时保存整数部分数据
-                ArgFloVal = ArgFloVal - val_seg;// 得出余下的小数部分
-                // 计算整数部分长度
-                if (val_seg)
-                {
-                    while (val_seg) {
-                        cnt++;
-                        val_seg /= 10;
-                    }
-                }
-                else cnt = 1;// 数字0的长度为1
-                ret_num += cnt;// 字符个数加上整数的长度
-                // 将整数转为单个字符打印
-                while (cnt)
-                {
-                    val_seg = val_temp / m_pow_n(10, cnt - 1);
-                    val_temp %= m_pow_n(10, cnt - 1);
-                    my_send_char((char)val_seg + '0');
-                    cnt--;
-                }
-                // 打印小数点
-                my_send_char('.');
-                ret_num++;
-                // 开始输出小数部分
-                ArgFloVal *= 1000000;
-                // printf("\r\n %f\r\n", ArgFloVal);
-                cnt = 6;
-                val_temp = (int)ArgFloVal;// 取整数部分
-                while (cnt)
-                {
-                    val_seg = val_temp / m_pow_n(10, cnt - 1);
-                    val_temp %= m_pow_n(10, cnt - 1);
-                    my_send_char((char)val_seg + '0');
-                    cnt--;
-                }
-                ret_num += 6;
-                pStr++;
-				continue;
-            default:// % 匹配错误，暂输出空格
-				my_send_char(' '); ret_num++;
+			default:// % 匹配错误，暂输出空格
+				char_cnt += 2; // %*
 				continue;
             }
 
 
         default:
-            my_send_char(*pStr); ret_num++;
+            char_cnt++;
             break;
         }
         pStr++;
