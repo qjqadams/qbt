@@ -1,104 +1,139 @@
-#include "ring_buffer_ui.h"
+#include <stdio.h>
+#include <stdarg.h>
+#include <string.h>
 #include "port_ui.h"
 
-#define DEBUG_BUFFER_SIZE (128)
+#define DEBUG_BUFFER_SIZE (512)
 
 static char dbg_double_buf[2][DEBUG_BUFFER_SIZE] = {0};
-static char buf_index = 0;
+static unsigned char buf_index = 0;
 static unsigned short str_index = 0;
 
 
-void debug_init(void)
+// static void dbg_init(void)
+// {
+// 	// nothing to do
+// }
+
+static void dbg_async_func(void *param)
 {
-	// nothing to do
+	port_debug_out(param, DEBUG_BUFFER_SIZE);
+}
+
+static inline void dbg_out(void *data, unsigned short data_len)
+{
+	unsigned short free_num = 0;
+
+	if(data_len) {
+		free_num = (DEBUG_BUFFER_SIZE - 1) - str_index;
+		if(data_len > free_num) {
+			memcpy(&dbg_double_buf[buf_index][str_index], data, free_num);
+			// output 
+			port_async_call_func(dbg_async_func, dbg_double_buf[buf_index]);
+			// switch buffer
+			buf_index = !buf_index;
+			str_index = 0;
+			memcpy(&dbg_double_buf[buf_index][str_index], data + free_num, data_len - free_num);
+			str_index += data_len - free_num;
+		}
+		else if(data_len == free_num) {
+			// output
+			memcpy(&dbg_double_buf[buf_index][str_index], data, data_len);
+			port_async_call_func(dbg_async_func, dbg_double_buf[buf_index]);
+			// switch buffer
+			buf_index = !buf_index;
+			str_index = 0;
+		}
+		else {
+			memcpy(&dbg_double_buf[buf_index][str_index], data, data_len);
+			str_index += data_len;
+		}
+	}
 }
 
 void dbg_printf(const char* str, ...)
 {
-    if (str == NULL) return -1;
+    if (str == NULL) return;
 
-    char* pStr = (char*)str;// 指向str
-    int tmp_int = 0;  // 接收整型
-    unsigned int tmp_uint = 0;// 接十六进制
-    char* tmp_str = NULL;  // 接收字符型
-    unsigned char cnt_tmp = 0;       // 数据长度计数
-   
+    char *pStr = (char *)str;
+    int tmp_int = 0;
+    unsigned int tmp_uint = 0;
+    char *tmp_str = NULL;
+    short cnt_tmp = 0;
 	unsigned short char_cnt = 0;
 
-    va_list pArgs; // 定义va_list类型指针，用于存储参数的地址
-    va_start(pArgs, str); // 初始化pArgs
-    while (pStr[char_cnt] != '\0')
-    {
-        switch (pStr[char_cnt])
-        {
-        case '%':
-            // % 格式解析
-			memcpy(&dbg_double_buf[buf_index][str_index], pStr, char_cnt);
-			str_index += char_cnt;
-			pStr += char_cnt;
-			char_cnt = 0;
-            switch (pStr[char_cnt])
-            {
+    va_list pArgs;
+    va_start(pArgs, str);
+    while (pStr[char_cnt] != '\0') {
+        switch (pStr[char_cnt]) {
 			case '%':
-				tmp_uint = '%';
-				dbg_double_buf[buf_index][str_index] = '%';
-				str_index++;
-				pStr += 2;
-				break;
-            case 'c':
-				dbg_double_buf[bif_index][str_index] = va_arg(pArgs, char);// %c，输出char
-				str_index++;
-				pStr += 2;
-				break;
-            case 'x':
-                // 接收16进制
-                tmp_uint = va_arg(pArgs, unsigned int);
-                if (tmp_uint)
-                {
-                    for(cnt_tmp = 7; cnt_tmp >= 0; cnt_tmp--) {
-						tmp_int = (tmp_uint >> 4*cnt_tmp) & 0xF;
-						if(!tmp_int) {
-							continue;
-						}
-						for(; cnt_tmp >= 0; cnt_tmp++) {
-							if(char_hex > 9) {
-								char_hex = char_hex - 9 + 'a';
+				// % 格式解析
+				dbg_out(pStr, char_cnt);
+				pStr += char_cnt;
+				char_cnt = 0;
+				switch (pStr[char_cnt + 1]) {
+					case '%':
+						tmp_uint = '%';
+						dbg_out(&tmp_uint, 1);
+						pStr += 2;
+						break;
+					case 'c':
+						/* need a cast here since va_arg only takes fully promoted types */
+						tmp_int = (char)va_arg(pArgs, int);// %c，输出char
+						dbg_out(&tmp_int, 1);
+						pStr += 2;
+						break;
+					case 'x':
+					case 'X':
+						// 接收16进制
+						tmp_uint = va_arg(pArgs, unsigned int);
+						if (tmp_uint)
+						{
+							for(cnt_tmp = 7; cnt_tmp >= 0; cnt_tmp--) {
+								tmp_int = (tmp_uint >> 4*cnt_tmp) & 0xF;
+								if(!tmp_int) {
+									continue;
+								}
+								for(; cnt_tmp >= 0; cnt_tmp--) {
+									tmp_int = (tmp_uint >> 4*cnt_tmp) & 0xF;
+									if(tmp_int > 9) {
+										tmp_int = tmp_int - 10 + pStr[char_cnt + 1] - ('x' - 'a');
+									}
+									else {
+										tmp_int = tmp_int + '0';
+									}
+									dbg_out(&tmp_int, 1);
+								}
 							}
-							else {
-								char_hex = char_hex - '9':
-							}
-							dbg_double_buf[buf_index][str_index] = char_hex;
-							str_index++;
 						}
-					}
-                }
-				else {
-					dbg_double_buf[buf_index][str_index] = '0';
-					str_end++;
+						else {
+							tmp_int = '0';
+							dbg_out(&tmp_int, 1);
+						}
+						pStr += 2;
+						break;
+					case 's':
+						// 接收字符
+						cnt_tmp = 0;
+						tmp_str = va_arg(pArgs, char *);
+						while (tmp_str[cnt_tmp]) {
+							cnt_tmp++;
+						}
+						dbg_out(tmp_str, ++cnt_tmp);
+						pStr += 2;
+						break;
+					default:// % 匹配错误，直接输出
+						tmp_str = va_arg(pArgs, char *);
+						char_cnt += 2; // %*
+						break;
 				}
-				pStr += 2;
 				break;
-            case 's':
-                // 接收字符
-                tmp_str = va_arg(pArgs, char *);
-                while (tmp_str[0])
-                {
-					dbd_double_buf[buf_index][str_index] = tmp_str[0];
-					str_index++;
-                    tmp_str++;
-                }
-				pStr += 2;
+			default:
+				char_cnt++;
 				break;
-			default:// % 匹配错误，直接输出
-                tmp_str = va_arg(pArgs, char *);
-				char_cnt += 2; // %*
-				break;
-            }
-
-        default:
-            char_cnt++;
-            break;
         }
     }
+	char_cnt++;
+	dbg_out(pStr, char_cnt);
     va_end(pArgs);// 结束取参数
 }

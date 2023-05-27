@@ -7,7 +7,7 @@ void port_transport_send(void *data, unsigned short data_len, cb_fun_t sent_cb);
 void port_transport_receive(void *data, unsigned short data_len, cb_fun_t received_cb);
 void port_async_call_func(async_func_t func, void *param);
 void port_add_timer(unsigned int timeout_ms, timeout_cb_t cb, void *param);
-void port_debug_log(void *data, unsigned short data_len);
-void port_hci_log(void *data, unsigned short data_len);
+void port_debug_out(void *data, unsigned short data_len);
+void port_hci_out(void *data, unsigned short data_len);
 
 #endif //_PORT_UI_H
