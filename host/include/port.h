@@ -5,13 +5,13 @@
 #include "port_common.h"
 
 typedef struct {
-	void (*transport_send)(unsigned char *data, unsigned short data_len, cb_fun_t sent_cb);
-	void (*transport_receive)(unsigned char *data, unsigned short data_len, cb_fun_t received_cb);
+	void (*transport_send)(void *data, unsigned short data_len, cb_fun_t sent_cb);
+	void (*transport_receive)(void *data, unsigned short data_len, cb_fun_t received_cb);
 	void (*async_call_func)(async_func_t func, void *param);
 	void (*add_timer)(unsigned int timeout_ms, timeout_cb_t cb, void *param); //ms
-	void (*debug_log)(unsigned char *data, unsigned short data_len);
-	// void (*debug_log)(unsigned char* str, ...);
-	void (*hci_log)(unsigned char *data, unsigned short data_len);
+	void (*debug_out)(void *data, unsigned short data_len);
+	// void (*debug_out)(unsigned char* str, ...);
+	void (*hci_out)(void *data, unsigned short data_len);
 } port_ui_t;
 
 int port_ui_register(port_ui_t *port_ui);

@@ -39,15 +39,15 @@ void port_add_timer(unsigned int timeout_ms, timeout_cb_t cb, void *param)
 
 void port_debug_out(void *data, unsigned short data_len)
 {
-	if(s_port_ui->debug_log) {
-		s_port_ui->debug_log(data, data_len);
+	if(s_port_ui->debug_out) {
+		s_port_ui->debug_out(data, data_len);
 	}
 }
 
 void port_hci_out(void *data, unsigned short data_len)
 {
-	if(s_port_ui->hci_log) {
-		s_port_ui->hci_log(data, data_len);
+	if(s_port_ui->hci_out) {
+		s_port_ui->hci_out(data, data_len);
 	}
 }
 

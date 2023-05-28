@@ -1,11 +1,24 @@
+// Feature Test Macro Requirements for glibc (see feature_test_macros(7)):
+// cfsetspeed(), cfmakeraw():
+// Since glibc 2.19:
+// _DEFAULT_SOURCE
+// Glibc 2.19 and earlier:
+// _BSD_SOURCE
+#define _DEFAULT_SOURCE
 #include <stdio.h>
 #include <sys/errno.h>
 #include <sys/select.h>
-#include <unistd.h>
 #include <sys/time.h>
+#include <termios.h>
+#include <sys/types.h>
+#include <sys/stat.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <stdlib.h>
 #include "port.h"
 
 #define TIMER_MAX_NUM (16)
+#define DATA_SEND_MAX_SIZE (512)
 
 typedef struct {
 	void *param;
@@ -24,16 +37,46 @@ static int s_highest_fd = -1;
 static fd_set s_descriptors_read = {0};
 static fd_set s_descriptors_write = {0};
 static int s_pipe_fd[2] = {0};
-// static int s_uart_fd = 0;
-static unsigned char is_loop = 0;
+static int s_uart_fd = 0;
 
-static void posix_transport_send(unsigned char *data, unsigned short data_len, cb_fun_t sent_cb)
+typedef struct send_para_record_s {
+    char need_to_send;
+    void *data;
+    unsigned short data_len;
+    cb_fun_t sent_cb;
+} send_para_record_t;
+static send_para_record_t send_para_record = {0};
+
+typedef struct receive_para_record_s {
+    char need_to_receive;
+    unsigned short received_real_len;
+    void *data;
+    unsigned short data_len;
+    cb_fun_t received_cb;
+} receive_para_record_t;
+static receive_para_record_t receive_para_record = {0};
+
+static unsigned char is_loop = 0;
+// on macOS 12.1, CTS/RTS control flags are always read back as zero.
+// To work around this, we cache our terios settings
+struct termios hci_uart_termios;
+
+static void posix_transport_send(void *data, unsigned short data_len, cb_fun_t sent_cb)
 {
+    send_para_record.need_to_send = 1;
+    send_para_record.data = data;
+    send_para_record.data_len = data_len;
+    send_para_record.sent_cb = sent_cb;
     return;
 }
 
-static void posix_transport_receive(unsigned char *data, unsigned short data_len, cb_fun_t received_cb)
+static void posix_transport_receive(void *data, unsigned short data_len, cb_fun_t received_cb)
 {
+    receive_para_record.need_to_receive = 1;
+    receive_para_record.received_real_len = 0;
+    receive_para_record.data = data;
+    receive_para_record.data_len = data_len;
+    receive_para_record.received_cb = received_cb;
     return;
 }
 
@@ -71,14 +114,14 @@ void posix_add_timer(unsigned int timeout_ms, timeout_cb_t cb, void *param)
     }
 }
 
-static void posix_debug_log(unsigned char *data, unsigned short data_len)
+static void posix_debug_log(void *data, unsigned short data_len)
 {
     // stdout
     write(1, data, data_len);
     return;
 }
 
-static void posix_hci_log(unsigned char *data, unsigned short data_len)
+static void posix_hci_log(void *data, unsigned short data_len)
 {
     return;
 }
@@ -88,9 +131,67 @@ static port_ui_t posix_port_ui =  {
     .transport_receive = &posix_transport_receive,
     .async_call_func = &posix_async_call_func,
     .add_timer = &posix_add_timer,
-    .debug_log = &posix_debug_log,
-    .hci_log = &posix_hci_log
+    .debug_out = &posix_debug_log,
+    .hci_out = &posix_hci_log
 };
+
+
+static int hci_uart_open(void){
+
+    const char * device_name = "/dev/ttyACM0";
+    // const uint32_t baudrate  = uart_config->baudrate;
+    // const int flowcontrol    = uart_config->flowcontrol;
+    // const int parity         = uart_config->parity;
+
+    int flags = O_RDWR | O_NOCTTY | O_NONBLOCK;
+    int fd = open(device_name, flags);
+    printf("hci_uart_open: fd=%x\n", fd);
+    if (fd == -1)  {
+        printf("Unable to open port %s\n", device_name);
+        return -1;
+    }
+    
+    if (tcgetattr(fd, &hci_uart_termios) < 0) {
+        printf("Couldn't get term attributes\n");
+        return -1;
+    }
+    cfmakeraw(&hci_uart_termios);   // make raw
+
+    // 8N1
+    hci_uart_termios.c_cflag &= ~CSTOPB;
+    hci_uart_termios.c_cflag |= CS8;
+
+    hci_uart_termios.c_cflag |= CREAD | CLOCAL;  // turn on READ & ignore ctrl lines
+    hci_uart_termios.c_iflag &= ~(IXON | IXOFF | IXANY); // turn off s/w flow ctrl
+    
+    // see: http://unixwiz.net/techtips/termios-vmin-vtime.html
+    hci_uart_termios.c_cc[VMIN]  = 1;
+    hci_uart_termios.c_cc[VTIME] = 0;
+    
+    // no parity
+    hci_uart_termios.c_cflag &= ~PARENB;
+    hci_uart_termios.c_cflag &= ~PARODD;
+
+    // no flowcontrol
+    hci_uart_termios.c_cflag &= ~CRTSCTS;
+
+    if(tcsetattr(fd, TCSANOW, &hci_uart_termios) < 0) {
+        printf("Couldn't set term attributes\n");
+        return -1;
+    }
+
+    // store fd in data source
+    s_uart_fd = fd;
+    
+    // also set baudrate 115200
+    cfsetospeed(&hci_uart_termios, B115200);
+    cfsetispeed(&hci_uart_termios, B115200);
+
+    // wait a bit - at least cheap FTDI232 clones might send the first byte out incorrectly
+    usleep(100000);
+
+    return 0;
+} 
 
 int posix_loop_init(void)
 {
@@ -99,11 +200,11 @@ int posix_loop_init(void)
 	// create pipe
     ret = pipe(s_pipe_fd);
     if (ret != 0){
-        printf("pipe() failed!!!");
+        printf("pipe() failed!!!\n");
         return ret;
     }
-	// TODO: open uart
-
+	// open uart
+    hci_uart_open();
 	// start loop
 	is_loop = 1;
     // register port_ui
@@ -147,9 +248,16 @@ void posix_loop_execute(void)
         FD_ZERO(&s_descriptors_write);
         // add fd for select()
         FD_SET(s_pipe_fd[0], &s_descriptors_read);
-        // FD_SET(s_uart_fd, &s_descriptors_read);
-        // FD_SET(s_uart_fd, &s_descriptors_write);
         s_highest_fd = s_pipe_fd[0];
+        if(send_para_record.need_to_send) {
+            FD_SET(s_uart_fd, &s_descriptors_write);
+            s_highest_fd = s_highest_fd < s_uart_fd ? s_uart_fd : s_highest_fd;
+        }
+        if(receive_para_record.need_to_receive) {
+            FD_SET(s_uart_fd, &s_descriptors_read);
+            s_highest_fd = s_highest_fd < s_uart_fd ? s_uart_fd : s_highest_fd;
+        }
+
         if(fastest_expired_time) {
             tv.tv_sec = fastest_expired_time / 1000000;
             tv.tv_usec = fastest_expired_time % 1000000;
@@ -179,6 +287,29 @@ void posix_loop_execute(void)
                     msg.func(msg.param);
                 }
 			}
+            if(FD_ISSET(s_uart_fd, &s_descriptors_read)) {
+                printf("read s_uart_fd\n");
+                receive_para_record.received_real_len += read(s_uart_fd, receive_para_record.data + receive_para_record.received_real_len, receive_para_record.data_len - receive_para_record.received_real_len);
+                // receive_para_record.received_real_len += read(s_uart_fd, receive_para_record.data, 7);
+                if(receive_para_record.received_real_len < receive_para_record.data_len) {
+                    printf("posix_loop_execute: read s_uart_fd len=%d\n", receive_para_record.received_real_len);
+                }
+                else {
+                    receive_para_record.received_cb(receive_para_record.data_len);
+                    receive_para_record.received_real_len = 0;
+                    receive_para_record.need_to_receive = 0;
+                }
+            }
+            if (FD_ISSET(s_uart_fd, &s_descriptors_write)) {
+                printf("write s_uart_fd\n");
+                if(write(s_uart_fd, send_para_record.data, send_para_record.data_len) != send_para_record.data_len) {
+                    printf("posix_loop_execute: write s_uart_fd error\n");
+                }
+                else {
+                    send_para_record.sent_cb(send_para_record.data_len);
+                }
+                send_para_record.need_to_send = 0;
+            }
         }
 
         // process timers
