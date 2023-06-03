@@ -1,4 +1,5 @@
 #include <stdio.h>
+#define DBG_INFO_ENABLE (1)
 #include "port_ui.h"
 #include "debug_log.h"
 
@@ -9,7 +10,7 @@ void hci_out_test_cb(void *param);
 
 void received_cb(unsigned short real_len)
 {
-    dbg_printf("receive:%x %x %x %x %x %x\n", 
+    DBG_IPRINTF("receive:%x %x %x %x %x %x\n", 
         receice_buf[0], receice_buf[1], receice_buf[2], 
         receice_buf[3], receice_buf[4], receice_buf[5]);
     port_add_timer(2000, hci_out_test_cb, NULL);
@@ -22,7 +23,7 @@ void sent_cb(unsigned short real_len)
 
 void hci_out_test_cb(void *param)
 {
-    dbg_printf("send:%x %x %x %x\n", 
+    DBG_IPRINTF("send:%x %x %x %x\n", 
          data_tmp[0], data_tmp[1], data_tmp[2], data_tmp[3]);
         port_transport_send(data_tmp, sizeof(data_tmp), sent_cb);
 }
