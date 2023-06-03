@@ -3,7 +3,7 @@
 #include <string.h>
 #include "port_ui.h"
 
-#define DEBUG_BUFFER_SIZE (512)
+#define DEBUG_BUFFER_SIZE (64)
 
 static char dbg_double_buf[2][DEBUG_BUFFER_SIZE] = {0};
 static unsigned char buf_index = 0;

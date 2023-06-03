@@ -6,4 +6,5 @@ SUBDIR :=   common \
 
 SRC :=  port.c \
 		debug_log.c \
+		host_main.c \
 

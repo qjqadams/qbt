@@ -15,6 +15,8 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <stdlib.h>
+#include <sys/ioctl.h>
+#include <string.h>
 #include "port.h"
 
 #define TIMER_MAX_NUM (16)
@@ -135,7 +137,6 @@ static port_ui_t posix_port_ui =  {
     .hci_out = &posix_hci_log
 };
 
-
 static int hci_uart_open(void){
 
     const char * device_name = "/dev/ttyACM0";
@@ -150,42 +151,49 @@ static int hci_uart_open(void){
         printf("Unable to open port %s\n", device_name);
         return -1;
     }
-    
+
     if (tcgetattr(fd, &hci_uart_termios) < 0) {
         printf("Couldn't get term attributes\n");
         return -1;
     }
     cfmakeraw(&hci_uart_termios);   // make raw
 
-    // 8N1
-    hci_uart_termios.c_cflag &= ~CSTOPB;
-    hci_uart_termios.c_cflag |= CS8;
+    // turn on READ & ignore ctrl lines
+    hci_uart_termios.c_cflag |= CREAD | CLOCAL;
+    hci_uart_termios.c_cflag &= ~CSIZE;
 
-    hci_uart_termios.c_cflag |= CREAD | CLOCAL;  // turn on READ & ignore ctrl lines
-    hci_uart_termios.c_iflag &= ~(IXON | IXOFF | IXANY); // turn off s/w flow ctrl
-    
+    // data bit: 8
+    hci_uart_termios.c_cflag |= CS8;
+    // no parity
+    hci_uart_termios.c_cflag &= ~PARENB;
+    // stop bit: 1
+    hci_uart_termios.c_cflag &=  ~CSTOPB;
+    // set baudrate 2000000
+    cfsetospeed(&hci_uart_termios, B115200);
+    cfsetispeed(&hci_uart_termios, B115200);
     // see: http://unixwiz.net/techtips/termios-vmin-vtime.html
     hci_uart_termios.c_cc[VMIN]  = 1;
     hci_uart_termios.c_cc[VTIME] = 0;
-    
-    // no parity
-    hci_uart_termios.c_cflag &= ~PARENB;
-    hci_uart_termios.c_cflag &= ~PARODD;
 
+    hci_uart_termios.c_iflag &= ~(IXON | IXOFF | IXANY); // turn off s/w flow ctrl
+    
     // no flowcontrol
     hci_uart_termios.c_cflag &= ~CRTSCTS;
+
 
     if(tcsetattr(fd, TCSANOW, &hci_uart_termios) < 0) {
         printf("Couldn't set term attributes\n");
         return -1;
     }
 
+    // pts dongle needs to enable DTR
+    // ioctl(fd, TIOCMGET, &flags);
+    // flags |= TIOCM_DTR; // high dtr
+    // flags &= ~TIOCM_RTS; // low rts
+    // ioctl(fd, TIOCMSET, &flags);
+
     // store fd in data source
     s_uart_fd = fd;
-    
-    // also set baudrate 115200
-    cfsetospeed(&hci_uart_termios, B115200);
-    cfsetispeed(&hci_uart_termios, B115200);
 
     // wait a bit - at least cheap FTDI232 clones might send the first byte out incorrectly
     usleep(100000);
@@ -288,9 +296,8 @@ void posix_loop_execute(void)
                 }
 			}
             if(FD_ISSET(s_uart_fd, &s_descriptors_read)) {
-                printf("read s_uart_fd\n");
+                // printf("read s_uart_fd\n");
                 receive_para_record.received_real_len += read(s_uart_fd, receive_para_record.data + receive_para_record.received_real_len, receive_para_record.data_len - receive_para_record.received_real_len);
-                // receive_para_record.received_real_len += read(s_uart_fd, receive_para_record.data, 7);
                 if(receive_para_record.received_real_len < receive_para_record.data_len) {
                     printf("posix_loop_execute: read s_uart_fd len=%d\n", receive_para_record.received_real_len);
                 }
@@ -301,7 +308,7 @@ void posix_loop_execute(void)
                 }
             }
             if (FD_ISSET(s_uart_fd, &s_descriptors_write)) {
-                printf("write s_uart_fd\n");
+                // printf("write s_uart_fd\n");
                 if(write(s_uart_fd, send_para_record.data, send_para_record.data_len) != send_para_record.data_len) {
                     printf("posix_loop_execute: write s_uart_fd error\n");
                 }
