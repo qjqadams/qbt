@@ -1,0 +1,19 @@
+#ifndef _HCI_PACKET_H
+#define _HCI_PACKET_H
+
+#define HCI_H4_PACKET_TYPE_SIZE  (1)
+
+#define HCI_EVENT_HEADER_SIZE  (2)
+#define HCI_EVENT_HEADER_INDEX  (2)
+#define HCI_EVENT_CODE_SIZE  (2)
+#define HCI_EVENT_CODE_INDEX  (0)
+#define HCI_EVENT_PARAM_LEN_SIZE  (1)
+#define HCI_EVENT_PARAM_LEN_INDEX  (1)
+#define HCI_EVENT_PLAYLOAD_INDEX  (2)
+
+
+#define HCI_ACL_HEADER_SIZE  (4)
+#define HCI_SCO_HEADER_SIZE  (3)
+#define HCI_ISO_HEADER_SIZE  (4)
+
+#endif //_HCI_PACKET_H

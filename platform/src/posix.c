@@ -79,6 +79,7 @@ static void posix_transport_receive(void *data, unsigned short data_len, cb_fun_
     receive_para_record.data = data;
     receive_para_record.data_len = data_len;
     receive_para_record.received_cb = received_cb;
+    // printf("posix_transport_receive: data_len=%d\n", data_len);
     return;
 }
 
@@ -296,26 +297,26 @@ void posix_loop_execute(void)
                 }
 			}
             if(FD_ISSET(s_uart_fd, &s_descriptors_read)) {
-                // printf("read s_uart_fd\n");
                 receive_para_record.received_real_len += read(s_uart_fd, receive_para_record.data + receive_para_record.received_real_len, receive_para_record.data_len - receive_para_record.received_real_len);
+                // printf("read s_uart_fd %d %d\n", receive_para_record.received_real_len, receive_para_record.data_len);
                 if(receive_para_record.received_real_len < receive_para_record.data_len) {
                     printf("posix_loop_execute: read s_uart_fd len=%d\n", receive_para_record.received_real_len);
                 }
                 else {
-                    receive_para_record.received_cb(receive_para_record.data_len);
                     receive_para_record.received_real_len = 0;
-                    receive_para_record.need_to_receive = 0;
+                    receive_para_record.need_to_receive = 0; //It has to be put before received_cb(), because received_cb() might also receive data.
+                    receive_para_record.received_cb();
                 }
             }
             if (FD_ISSET(s_uart_fd, &s_descriptors_write)) {
                 // printf("write s_uart_fd\n");
+                send_para_record.need_to_send = 0; //It has to be put before sent_cb(), because sent_cb() might also receive data.
                 if(write(s_uart_fd, send_para_record.data, send_para_record.data_len) != send_para_record.data_len) {
                     printf("posix_loop_execute: write s_uart_fd error\n");
                 }
                 else {
-                    send_para_record.sent_cb(send_para_record.data_len);
+                    send_para_record.sent_cb();
                 }
-                send_para_record.need_to_send = 0;
             }
         }
 

@@ -1,7 +1,9 @@
-INCLUDE_PATH := -I$(PROJ_PATH)/host/include
+INCLUDE_PATH := -I$(PROJ_PATH)/host/include \
+				-I$(PROJ_PATH)/host/hci/include 
 
 SUBDIR := 
 
 SRC :=  debug_log_test.c \
 		hci_out_test.c \
+		hci_test.c
 
