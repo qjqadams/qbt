@@ -4,7 +4,7 @@
 
 static port_ui_t *s_port_ui = NULL;
 
-int port_ui_register(port_ui_t *port_ui)
+uint8_t port_ui_register(port_ui_t *port_ui)
 {
 	if(port_ui
 		&& port_ui->transport_send
@@ -14,15 +14,15 @@ int port_ui_register(port_ui_t *port_ui)
 		s_port_ui = port_ui;
 		return 0;
 	}
-	return -1;
+	return 1;
 }
 
-void port_transport_send(void *data, unsigned short data_len, cb_fun_t sent_cb)
+void port_transport_send(uint8_t *data, uint16_t data_len, cb_fun_t sent_cb)
 {
 	s_port_ui->transport_send(data, data_len, sent_cb);
 }
 
-void port_transport_receive(void *data, unsigned short data_len, cb_fun_t received_cb)
+void port_transport_receive(uint8_t *data, uint16_t data_len, cb_fun_t received_cb)
 {
 	s_port_ui->transport_receive(data, data_len, received_cb);
 }
@@ -32,19 +32,19 @@ void port_async_call_func(async_func_t func, void *param)
 	s_port_ui->async_call_func(func, param);
 }
 
-void port_add_timer(unsigned int timeout_ms, timeout_cb_t cb, void *param)
+void port_add_timer(uint32_t timeout_ms, timeout_cb_t cb, void *param)
 {
 	s_port_ui->add_timer(timeout_ms, cb, param);
 }
 
-void port_debug_out(void *data, unsigned short data_len)
+void port_debug_out(uint8_t *data, uint16_t data_len)
 {
 	if(s_port_ui->debug_out) {
 		s_port_ui->debug_out(data, data_len);
 	}
 }
 
-void port_hci_out(void *data, unsigned short data_len)
+void port_hci_out(void *data, uint16_t data_len)
 {
 	if(s_port_ui->hci_out) {
 		s_port_ui->hci_out(data, data_len);

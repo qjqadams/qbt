@@ -1,6 +1,8 @@
 #ifndef _DEBUG_LOG_H
 #define _DEBUG_LOG_H
 
+#include <stdint.h>
+
 #define DBG_LEVEL_NULL  (0)
 #define DBG_LEVEL_ASSERT  (1)
 #define DBG_LEVEL_ERROR  (2)

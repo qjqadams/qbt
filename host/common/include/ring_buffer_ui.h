@@ -3,9 +3,9 @@
 
 #include "ring_buffer_common.h"
 
-int ring_buffer_init(ring_buffer_t *rbuf, void *buf, unsigned short len);
-unsigned short ring_buffer_write(ring_buffer_t *rbuf, void *data, unsigned short data_len);
-unsigned short ring_buffer_read(ring_buffer_t *rbuf, void *buf, unsigned short len);
-unsigned short ring_buffer_remaining_space(ring_buffer_t *rbuf);
+uint8_t ring_buffer_init(ring_buffer_t *rbuf, uint8_t *buf, uint16_t len);
+uint16_t ring_buffer_write(ring_buffer_t *rbuf, uint8_t *data, uint16_t data_len);
+uint16_t ring_buffer_read(ring_buffer_t *rbuf, uint8_t *buf, uint16_t len);
+uint16_t ring_buffer_remaining_space(ring_buffer_t *rbuf);
 
 #endif //_RING_BUFFER_UI_H

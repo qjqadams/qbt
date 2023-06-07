@@ -5,13 +5,13 @@
 #include "port_ui.h"
 
 static hci_handler_node_t hci_handler_node = {0};
-char hci_test_data_tmp[4] = {0x01, 0x03, 0x0c, 0x00};
+uint8_t hci_test_data_tmp[4] = {0x01, 0x03, 0x0c, 0x00};
 
 void hci_test_cb(void *param);
 
-static void hci_test_handle(void *packet)
+static void hci_test_handle(uint8_t *packet)
 {
-    char *tmp = packet;
+    uint8_t *tmp = packet;
 
     DBG_IPRINTF("receive event: code=%x len=%x\n", tmp[0], tmp[1]);
 }

@@ -5,9 +5,9 @@
 
 #define DEBUG_BUFFER_SIZE (64)
 
-static char dbg_double_buf[2][DEBUG_BUFFER_SIZE] = {0};
-static unsigned char buf_index = 0;
-static unsigned short str_index = 0;
+static uint8_t dbg_double_buf[2][DEBUG_BUFFER_SIZE] = {0};
+static uint8_t buf_index = 0;
+static uint16_t str_index = 0;
 
 
 // static void dbg_init(void)
@@ -20,9 +20,9 @@ static void dbg_async_func(void *param)
 	port_debug_out(param, DEBUG_BUFFER_SIZE);
 }
 
-static inline void dbg_out(void *data, unsigned short data_len)
+static inline void dbg_out(void *data, uint16_t data_len)
 {
-	unsigned short free_num = 0;
+	uint16_t free_num = 0;
 
 	if(data_len) {
 		free_num = (DEBUG_BUFFER_SIZE - 1) - str_index;
@@ -55,12 +55,12 @@ void dbg_printf(const char* str, ...)
 {
     if (str == NULL) return;
 
-    char *pStr = (char *)str;
-    int tmp_int = 0;
-    unsigned int tmp_uint = 0;
-    char *tmp_str = NULL;
-    short cnt_tmp = 0;
-	unsigned short char_cnt = 0;
+    uint8_t *pStr = (uint8_t *)str;
+    int32_t tmp_int = 0;
+    uint32_t tmp_uint = 0;
+    uint8_t *tmp_str = NULL;
+    int16_t cnt_tmp = 0;
+	uint16_t char_cnt = 0;
 
     va_list pArgs;
     va_start(pArgs, str);
@@ -79,14 +79,14 @@ void dbg_printf(const char* str, ...)
 						break;
 					case 'c':
 						/* need a cast here since va_arg only takes fully promoted types */
-						tmp_int = (char)va_arg(pArgs, int);// %c，输出char
+						tmp_int = (uint8_t)va_arg(pArgs, int32_t);// %c，输出char
 						dbg_out(&tmp_int, 1);
 						pStr += 2;
 						break;
 					case 'x':
 					case 'X':
 						// 接收16进制
-						tmp_uint = va_arg(pArgs, unsigned int);
+						tmp_uint = va_arg(pArgs, uint32_t);
 						if (tmp_uint)
 						{
 							for(cnt_tmp = 7; cnt_tmp >= 0; cnt_tmp--) {
@@ -115,7 +115,7 @@ void dbg_printf(const char* str, ...)
 					case 's':
 						// 接收字符
 						cnt_tmp = 0;
-						tmp_str = va_arg(pArgs, char *);
+						tmp_str = va_arg(pArgs, uint8_t *);
 						while (tmp_str[cnt_tmp]) {
 							cnt_tmp++;
 						}
@@ -123,7 +123,7 @@ void dbg_printf(const char* str, ...)
 						pStr += 2;
 						break;
 					default:// % 匹配错误，直接输出
-						tmp_str = va_arg(pArgs, char *);
+						tmp_str = va_arg(pArgs, uint8_t *);
 						char_cnt += 2; // %*
 						break;
 				}

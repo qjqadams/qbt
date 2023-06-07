@@ -3,8 +3,8 @@
 #include "port_ui.h"
 #include "debug_log.h"
 
-static char receice_buf[64] = {0};
-char data_tmp[4] = {0x01, 0x03, 0x0c, 0x00};
+static uint8_t receice_buf[64] = {0};
+uint8_t data_tmp[4] = {0x01, 0x03, 0x0c, 0x00};
 
 void hci_out_test_send(void *param);
 void hci_out_test_receive(void *para);

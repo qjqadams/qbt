@@ -31,39 +31,39 @@ typedef struct loop_timer_s {
     struct timeval expired_time;
 	void *param;
 	timeout_cb_t cb;
-    unsigned char is_valid;
+    uint8_t is_valid;
 } loop_timer_t;
 loop_timer_t loop_timers[TIMER_MAX_NUM];
 
-static int s_highest_fd = -1;
+static int32_t s_highest_fd = -1;
 static fd_set s_descriptors_read = {0};
 static fd_set s_descriptors_write = {0};
-static int s_pipe_fd[2] = {0};
-static int s_uart_fd = 0;
+static int32_t s_pipe_fd[2] = {0};
+static int32_t s_uart_fd = 0;
 
 typedef struct send_para_record_s {
-    char need_to_send;
-    void *data;
-    unsigned short data_len;
+    uint8_t need_to_send;
+    uint8_t *data;
+    uint16_t data_len;
     cb_fun_t sent_cb;
 } send_para_record_t;
 static send_para_record_t send_para_record = {0};
 
 typedef struct receive_para_record_s {
-    char need_to_receive;
-    unsigned short received_real_len;
-    void *data;
-    unsigned short data_len;
+    uint8_t need_to_receive;
+    uint16_t received_real_len;
+    uint8_t *data;
+    uint16_t data_len;
     cb_fun_t received_cb;
 } receive_para_record_t;
 static receive_para_record_t receive_para_record = {0};
 
-static unsigned char is_loop = 0;
+static uint8_t is_loop = 0;
 // on macOS 12.1, CTS/RTS control flags are always read back as zero.
 // To work around this, we cache our terios settings
 struct termios hci_uart_termios;
 
-static void posix_transport_send(void *data, unsigned short data_len, cb_fun_t sent_cb)
+static void posix_transport_send(uint8_t *data, uint16_t data_len, cb_fun_t sent_cb)
 {
     send_para_record.need_to_send = 1;
     send_para_record.data = data;
@@ -72,7 +72,7 @@ static void posix_transport_send(void *data, unsigned short data_len, cb_fun_t s
     return;
 }
 
-static void posix_transport_receive(void *data, unsigned short data_len, cb_fun_t received_cb)
+static void posix_transport_receive(uint8_t *data, uint16_t data_len, cb_fun_t received_cb)
 {
     receive_para_record.need_to_receive = 1;
     receive_para_record.received_real_len = 0;
@@ -95,9 +95,9 @@ static void posix_async_call_func(async_func_t func, void *param)
     }
 }
 
-void posix_add_timer(unsigned int timeout_ms, timeout_cb_t cb, void *param)
+void posix_add_timer(uint32_t timeout_ms, timeout_cb_t cb, void *param)
 {
-    unsigned char i = 0;
+    uint8_t i = 0;
 
     for(; i < TIMER_MAX_NUM; i++) {
         if(!loop_timers[i].is_valid) {
@@ -117,14 +117,14 @@ void posix_add_timer(unsigned int timeout_ms, timeout_cb_t cb, void *param)
     }
 }
 
-static void posix_debug_log(void *data, unsigned short data_len)
+static void posix_debug_log(uint8_t *data, uint16_t data_len)
 {
     // stdout
     write(1, data, data_len);
     return;
 }
 
-static void posix_hci_log(void *data, unsigned short data_len)
+static void posix_hci_log(uint8_t *data, uint16_t data_len)
 {
     return;
 }
@@ -138,15 +138,15 @@ static port_ui_t posix_port_ui =  {
     .hci_out = &posix_hci_log
 };
 
-static int hci_uart_open(void){
+static uint8_t hci_uart_open(void){
 
     const char * device_name = "/dev/ttyACM0";
     // const uint32_t baudrate  = uart_config->baudrate;
-    // const int flowcontrol    = uart_config->flowcontrol;
-    // const int parity         = uart_config->parity;
+    // const int32_t flowcontrol    = uart_config->flowcontrol;
+    // const int32_t parity         = uart_config->parity;
 
-    int flags = O_RDWR | O_NOCTTY | O_NONBLOCK;
-    int fd = open(device_name, flags);
+    int32_t flags = O_RDWR | O_NOCTTY | O_NONBLOCK;
+    int32_t fd = open(device_name, flags);
     printf("hci_uart_open: fd=%x\n", fd);
     if (fd == -1)  {
         printf("Unable to open port %s\n", device_name);
@@ -202,9 +202,9 @@ static int hci_uart_open(void){
     return 0;
 } 
 
-int posix_loop_init(void)
+int32_t posix_loop_init(void)
 {
-	int ret = 0;
+	int32_t ret = 0;
 
 	// create pipe
     ret = pipe(s_pipe_fd);
@@ -228,8 +228,8 @@ void posix_loop_execute(void)
     struct timeval tv = {0};
     long fastest_expired_time = 0; // 0: indicates no timer
     long deleta_time = 0;
-    int ret = 0;
-    unsigned char i = 0;
+    int32_t ret = 0;
+    uint8_t i = 0;
     pipe_msg_t msg = {0};
     
     while (is_loop) {

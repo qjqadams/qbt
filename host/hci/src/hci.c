@@ -26,8 +26,8 @@ typedef struct hci_context_s {
     transport_type_t transport_type;
     parse_state_t parse_st;
     node_t *event_hander_list;
-    char receive_data[HCI_RECEICE_BUFFER_SIZE];
-    char send_data[HCI_SEND_BUFFER_SIZE];
+    uint8_t receive_data[HCI_RECEICE_BUFFER_SIZE];
+    uint8_t send_data[HCI_SEND_BUFFER_SIZE];
 } hci_context_t;
 hci_context_t hci_context = {0};
 
@@ -45,8 +45,8 @@ static void call_event_handler(void)
 
 static void hci_parse_h4_data(void)
 {
-    unsigned short receive_len = 0;
-    unsigned short receive_pos = 0;
+    uint16_t receive_len = 0;
+    uint16_t receive_pos = 0;
 
     switch (hci_context.parse_st) {
         case RECEIVE_PACKET_TYPE:
@@ -101,12 +101,12 @@ static void hci_parse_h4_data(void)
     }
 }
 
-int hci_event_handler_register(hci_handler_node_t *handler_node)
+uint8_t hci_event_handler_register(hci_handler_node_t *handler_node)
 {
     if(!add_node_to_tail(&hci_context.event_hander_list, (node_t *)handler_node)) {
         return 0;
     }
-    return -1;
+    return 1;
 }
 
 void *hci_send_bufer_get(void)
@@ -120,7 +120,7 @@ void *hci_send_bufer_get(void)
     }
 }
 
-unsigned short hci_send_buffer_len_get(void)
+uint16_t hci_send_buffer_len_get(void)
 {
     if(hci_context.transport_type == TRANSPORT_H4) {
         return HCI_SEND_BUFFER_SIZE - HCI_H4_PACKET_TYPE_SIZE;

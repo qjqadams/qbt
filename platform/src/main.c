@@ -1,8 +1,9 @@
 #include <stdio.h>
+#include <stdint.h>
 #include "posix.h"
 
 extern void host_main(void);
-int main(void)
+int32_t main(void)
 {
     posix_loop_init();
     host_main();
