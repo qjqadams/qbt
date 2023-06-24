@@ -13,8 +13,10 @@ endif
 include Makefile
 
 MAKESUBDIR := $(addprefix make_C_,$(SUBDIR))
-SUBTARGET := $(foreach n,$(SUBDIR),$(CUROUT_PATH)/$(n)/$(n).built)
-CUROBJ := $(patsubst %.c,$(CUROUT_PATH)/src/%.o,$(SRC))
+# SUBTARGET := $(foreach n,$(SUBDIR),$(CUROUT_PATH)/$(n)/$(n).built)
+SUBTARGET := $(foreach n,$(SUBDIR),$(n)/$(n).built)
+# CUROBJ := $(patsubst %.c,$(CUROUT_PATH)/src/%.o,$(SRC))
+CUROBJ := $(patsubst %.c,%.o,$(SRC))
 #$(info 当前obj=$(CUROBJ))
 #$(info 当前makesub=$(MAKESUBDIR))
 #$(info 当前subtarget=$(SUBTARGET))
@@ -36,7 +38,7 @@ $(MAKESUBDIR):
 
 $(TARGET): $(SUBTARGET) $(CUROBJ)
 	@echo LD $(TARGET) ...
-	@$(LD) $(LDFLAGS) -r -o $(CUROUT_PATH)/$@ $(SUBTARGET) $(CUROBJ) 
+	$(LD) $(LDFLAGS) -r -o $(CUROUT_PATH)/$@ $(addprefix $(CUROUT_PATH)/,$(SUBTARGET)) $(addprefix $(CUROUT_PATH)/src/,$(CUROBJ))
 
 #应该存在的依赖文件
 DEP_FILE := $(patsubst %.c,$(CUROUT_PATH)/src/%.o.d,$(SRC))
@@ -46,6 +48,7 @@ DEP_FILE := $(wildcard $(DEP_FILE))
 ifneq ($(DEP_FILE),)
  include $(DEP_FILE)
 endif
-$(CUROBJ): $(CUROUT_PATH)/%.o: %.c
-	@echo CC $<
-	$(CC) -c -o $@ $< -Wp,-MMD,$@.d $(CFLAGS) $(INCLUDE_PATH)
+
+$(CUROBJ): %.o: %.c
+	@echo CC $@ $<
+	$(CC) -c -o $(CUROUT_PATH)/src/$@ $< -Wp,-MMD,$(CUROUT_PATH)/src/$@.d $(CFLAGS) $(INCLUDE_PATH)

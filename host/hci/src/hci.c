@@ -1,144 +1,326 @@
 #include <stddef.h>
-#define DBG_INFO_ENABLE (1)
-#include "port_ui.h"
+#include <stdbool.h>
+#include <string.h>
+#define DBG_LEVEL  (DBG_LEVEL_INFO)
 #include "debug_log.h"
-#include "list_ui.h"
-#include "hci_packet.h"
 #include "hci_common.h"
+#include "hci_transport_ui.h"
 
-#define HCI_RECEICE_BUFFER_SIZE (256)
-#define HCI_SEND_BUFFER_SIZE (256)
+#define MAX_NUM_CONNECTION  (2)
 
-typedef enum packet_type_e {
-    ACL_PACKET = 0x2,
-    SCO_PACKET = 0x3,
-    EVENT_PACKET = 0x4,
-    ISO_PACKET = 0x5,
-} packet_type_t;
+typedef enum hci_init_state_e {
+    HCI_INITIALIZING,
+    HCI_INIT_COMPLETE,
+} hci_init_state_t;
 
-typedef enum parse_state_e {
-    RECEIVE_PACKET_TYPE,
-    RECEIVE_EVENT_HEADER,
-    RECEIVE_PLAYLOAD,
-} parse_state_t;
+typedef struct hci_data_flow_info_s {
+    uint8_t is_valid;
+    uint16_t Connection_Handle;
+    uint8_t Num_Data_Packets_Can_Send;  // acl or iso flow control
+} hci_data_flow_info_t;
 
 typedef struct hci_context_s {
-    transport_type_t transport_type;
-    parse_state_t parse_st;
-    node_t *event_hander_list;
-    uint8_t receive_data[HCI_RECEICE_BUFFER_SIZE];
-    uint8_t send_data[HCI_SEND_BUFFER_SIZE];
+    uint8_t init_state;  // hci_init_state_t
+    uint8_t BD_ADDR[6];
+    uint8_t hci_send_ready;
+    uint8_t Num_HCI_Command_Packets;  // cmd flow control
+    uint16_t LE_ACL_Data_Packet_Length;
+    uint8_t Total_Num_LE_ACL_Data_Packets;  // acl flow control
+    uint16_t ISO_Data_Packet_Length;
+    uint8_t Total_Num_ISO_Data_Packets;  // iso flow control
+    hci_data_flow_info_t data_flow_info[MAX_NUM_CONNECTION];
+    node_t *cmd_notification_list;
+    node_t *handler_list;
+    hci_transport_t *transport;
 } hci_context_t;
 hci_context_t hci_context = {0};
 
-static void call_event_handler(void)
+static hci_data_flow_info_t *hci_data_flow_info_get_by_handle(uint16_t conn_hdl)
 {
-    node_t *node_tmp = hci_context.event_hander_list;
+    uint8_t i = 0;
+
+    for(; i < MAX_NUM_CONNECTION; i++) {
+        if(hci_context.data_flow_info[i].is_valid 
+            && hci_context.data_flow_info[i].Connection_Handle == conn_hdl) {
+            return &hci_context.data_flow_info[i];
+        }
+    }
+    return NULL;
+}
+
+#if 0
+static void hci_data_flow_info_remove_by_handle(uint16_t conn_hdl)
+{
+    uint8_t i = 0;
+
+    for(; i < MAX_NUM_CONNECTION; i++) {
+        if(hci_context.data_flow_info[i].is_valid 
+            && hci_context.data_flow_info[i].Connection_Handle == conn_hdl) {
+            hci_context.data_flow_info[i].is_valid = false;
+        }
+    }
+}
+#endif
+
+static hci_data_flow_info_t *hci_empty_data_flow_info_get(void)
+{
+    uint8_t i = 0;
+
+    for(; i < MAX_NUM_CONNECTION; i++) {
+        if(!hci_context.data_flow_info[i].is_valid) {
+            hci_context.data_flow_info[i].is_valid = true;
+            return &hci_context.data_flow_info[i];
+        }
+    }
+    return NULL;
+}
+
+static void hci_call_event_handler(uint8_t event_id, void *param)
+{
+    node_t *node_tmp = hci_context.handler_list;
     hci_handler_node_t *handler_node = NULL;
 
     while(node_tmp) {
         handler_node = (hci_handler_node_t *)node_tmp;
-        handler_node->handle(&hci_context.receive_data[HCI_H4_PACKET_TYPE_SIZE]);
+        if(handler_node->event_id == event_id) {
+            handler_node->handle(&param);
+        }
         node_tmp = node_tmp->next;
     }
 }
 
-static void hci_parse_h4_data(void)
+static void hci_event_packet_handle(hci_event_packet_t *event_packet)
 {
-    uint16_t receive_len = 0;
-    uint16_t receive_pos = 0;
+    // for(uint16_t tmp=0; tmp < event_packet->header.Parameter_Total_Length; tmp++) {
+	// 	DBG_IPRINTF("%x-", *((uint8_t *)&event_packet->Event_Parameter + tmp));
+	// }
+    DBG_IPRINTF("hci_event_packet_handle: init_state=%x event_code=%x\n", hci_context.init_state, event_packet->header.Event_Code);
+    if(hci_context.init_state != HCI_INIT_COMPLETE) {
+        if(event_packet->header.Event_Code == HCI_COMMAND_COMPLETE_EVENT_CODE) {
+            hci_cmd_packet_t *cmd_packet = (hci_cmd_packet_t *)hci_context.transport->send_buffer_get();
+            
+            DBG_IPRINTF("HCI_COMMAND_COMPLETE_EVENT Received: Num_HCI_Command_Packets=%x Command_Opcode=%x\n", event_packet->Event_Parameter.HCI_Command_Complete.Num_HCI_Command_Packets
+                , event_packet->Event_Parameter.HCI_Command_Complete.Command_Opcode);
+            hci_context.Num_HCI_Command_Packets = event_packet->Event_Parameter.HCI_Command_Complete.Num_HCI_Command_Packets;
+            switch (event_packet->Event_Parameter.HCI_Command_Complete.Command_Opcode) {
+            case HCI_RESET_OPCODE:
+                DBG_IPRINTF("HCI_RESET_OPCODE: status=%x\n", event_packet->Event_Parameter.HCI_Command_Complete.Return_Parameters.HCI_Reset_Return.Status);
+                cmd_packet->header.OpCode = HCI_LE_READ_SUPPORTED_STATES_OPCODE;
+                cmd_packet->header.Parameter_Total_Length = sizeof(HCI_LE_Read_Supported_States_t);
+                hci_context.transport->cmd_send(cmd_packet, sizeof(cmd_packet->header)+sizeof(HCI_LE_Read_Supported_States_t), NULL);
+                break;
+            case HCI_LE_READ_SUPPORTED_STATES_OPCODE:{
+                uint8_t *LE_States = event_packet->Event_Parameter.HCI_Command_Complete.Return_Parameters.HCI_LE_Read_Supported_States_Return.LE_States;
 
-    switch (hci_context.parse_st) {
-        case RECEIVE_PACKET_TYPE:
-            if(hci_context.receive_data[0] == EVENT_PACKET) {
-                receive_len = HCI_EVENT_HEADER_SIZE;
-                receive_pos = HCI_H4_PACKET_TYPE_SIZE;
-                hci_context.parse_st = RECEIVE_EVENT_HEADER;
+                DBG_IPRINTF("HCI_LE_READ_SUPPORTED_STATES_OPCODE LE_States=%x %x %x %x %x %x %x %x\n"
+                    , LE_States[0], LE_States[1], LE_States[2], LE_States[3], LE_States[4], LE_States[5], LE_States[6], LE_States[7]);
+                cmd_packet->header.OpCode = HCI_READ_BD_ADDR_OPCODE;
+                cmd_packet->header.Parameter_Total_Length = sizeof(HCI_Read_BD_ADDR_t);
+                hci_context.transport->cmd_send(cmd_packet, sizeof(cmd_packet->header)+sizeof(HCI_Read_BD_ADDR_t), NULL);
+                break;
             }
-            else if(hci_context.receive_data[0] == ACL_PACKET) {
+            case HCI_READ_BD_ADDR_OPCODE:{
+                uint8_t *BD_ADDR = event_packet->Event_Parameter.HCI_Command_Complete.Return_Parameters.HCI_Read_BD_ADDR_Return.BD_ADDR;
 
+                DBG_IPRINTF("HCI_READ_BD_ADDR_OPCODE: BD_ADDR=%x %x %x %x %x %x\n", BD_ADDR[0], BD_ADDR[1], BD_ADDR[2], BD_ADDR[3], BD_ADDR[4], BD_ADDR[5]);
+                memcpy(hci_context.BD_ADDR, BD_ADDR, sizeof(hci_context.BD_ADDR));
+                cmd_packet->header.OpCode = HCI_LE_READ_BUFFER_SIZE_V2_OPCODE;
+                cmd_packet->header.Parameter_Total_Length = sizeof(HCI_LE_Read_Buffer_Size_v2_t);
+                hci_context.transport->cmd_send(cmd_packet, sizeof(cmd_packet->header)+sizeof(HCI_LE_Read_Buffer_Size_v2_t), NULL);
+                break;
             }
-            else if(hci_context.receive_data[0] == SCO_PACKET) {
+            case HCI_LE_READ_BUFFER_SIZE_V2_OPCODE:{
+                HCI_LE_Read_Buffer_Size_v2_Return_t *HCI_LE_Read_Buffer_Size_v2_Return = &event_packet->Event_Parameter.HCI_Command_Complete.Return_Parameters.HCI_LE_Read_Buffer_Size_v2_Return;
+                uint16_t transport_send_buffer_len = hci_context.transport->send_buffer_len_get();
 
+                hci_context.LE_ACL_Data_Packet_Length = (transport_send_buffer_len > HCI_LE_Read_Buffer_Size_v2_Return->LE_ACL_Data_Packet_Length) 
+                    ? HCI_LE_Read_Buffer_Size_v2_Return->LE_ACL_Data_Packet_Length : transport_send_buffer_len;
+                hci_context.Total_Num_LE_ACL_Data_Packets = HCI_LE_Read_Buffer_Size_v2_Return->Total_Num_LE_ACL_Data_Packets;
+                hci_context.ISO_Data_Packet_Length = (transport_send_buffer_len > HCI_LE_Read_Buffer_Size_v2_Return->ISO_Data_Packet_Length) 
+                    ? HCI_LE_Read_Buffer_Size_v2_Return->ISO_Data_Packet_Length : transport_send_buffer_len;
+                hci_context.Total_Num_ISO_Data_Packets = HCI_LE_Read_Buffer_Size_v2_Return->Total_Num_ISO_Data_Packets;
+                DBG_IPRINTF("HCI_LE_READ_BUFFER_SIZE_V2_OPCODE: LE_ACL_Data_Packet_Length=%x Total_Num_LE_ACL_Data_Packets=%x ISO_Data_Packet_Length=%x Total_Num_ISO_Data_Packets=%x\n"
+                    , hci_context.LE_ACL_Data_Packet_Length, hci_context.Total_Num_LE_ACL_Data_Packets, hci_context.ISO_Data_Packet_Length, hci_context.Total_Num_ISO_Data_Packets);
+                cmd_packet->header.OpCode = HCI_LE_READ_LOCAL_SUPPORTED_FEATURES_OPCODE;
+                cmd_packet->header.Parameter_Total_Length = sizeof(HCI_LE_Read_Local_Supported_Features_t);
+                hci_context.transport->cmd_send(cmd_packet, sizeof(cmd_packet->header)+sizeof(HCI_LE_Read_Local_Supported_Features_t), NULL);
+                break;
             }
-            else if(hci_context.receive_data[0] == ISO_PACKET) {
+            case HCI_LE_READ_LOCAL_SUPPORTED_FEATURES_OPCODE:{
+                uint8_t *LE_Features = event_packet->Event_Parameter.HCI_Command_Complete.Return_Parameters.HCI_LE_Read_Local_Supported_Features_Return.LE_Features;
 
+                DBG_IPRINTF("HCI_LE_READ_LOCAL_SUPPORTED_FEATURES_OPCODE LE_Features=%x %x %x %x %x %x %x %x\n"
+                    , LE_Features[0], LE_Features[1], LE_Features[2], LE_Features[3], LE_Features[4], LE_Features[5], LE_Features[6], LE_Features[7]);
+                // init complete
+                hci_context.init_state = HCI_INIT_COMPLETE;
+                hci_context.hci_send_ready = true;
+                break;
             }
-            else {
-                DBG_EPRINTF("hci_parse_h4_data: error!!! unknow packet type!!!\n");
+            default:
+                break;
             }
-            break;
-        case RECEIVE_EVENT_HEADER:
-            receive_len = hci_context.receive_data[HCI_H4_PACKET_TYPE_SIZE + HCI_EVENT_PARAM_LEN_INDEX];
-            if(receive_len > (HCI_RECEICE_BUFFER_SIZE - HCI_H4_PACKET_TYPE_SIZE - HCI_EVENT_HEADER_SIZE)) {
-                receive_len = HCI_H4_PACKET_TYPE_SIZE;
-                receive_pos = 0;
-                hci_context.parse_st = RECEIVE_PACKET_TYPE;
-            }
-            else {
-                receive_pos = HCI_H4_PACKET_TYPE_SIZE + HCI_EVENT_PLAYLOAD_INDEX;
-                hci_context.parse_st = RECEIVE_PLAYLOAD;
-            }
-            break;
-        case RECEIVE_PLAYLOAD:
-                // call event handlers
-                call_event_handler();
-                receive_len = HCI_H4_PACKET_TYPE_SIZE;
-                receive_pos = 0;
-                hci_context.parse_st = RECEIVE_PACKET_TYPE;
-            break;
-        default:
-            DBG_ASSERT(0);
-            break;
-    }
-
-    if(receive_len) {
-        DBG_IPRINTF("receive_pos=%x receive_len=%x\n", receive_pos, receive_len);
-        port_transport_receive(&hci_context.receive_data[receive_pos], receive_len, hci_parse_h4_data);
+        }
     }
     else {
-        DBG_EPRINTF("hci_parse_h4_data: error!!! receive_len==0\n");
+        if(event_packet->header.Event_Code == HCI_COMMAND_COMPLETE_EVENT_CODE) {
+            DBG_IPRINTF("HCI_COMMAND_COMPLETE_EVENT Received: Num_HCI_Command_Packets=%x Command_Opcode=%x\n", event_packet->Event_Parameter.HCI_Command_Complete.Num_HCI_Command_Packets
+                , event_packet->Event_Parameter.HCI_Command_Complete.Command_Opcode);
+            hci_context.Num_HCI_Command_Packets = event_packet->Event_Parameter.HCI_Command_Complete.Num_HCI_Command_Packets;
+        }
+        else if(event_packet->header.Event_Code == HCI_COMMAND_STATUS_EVENT_CODE) {
+            DBG_IPRINTF("HCI_COMMAND_STATUS_EVENT Received: Status=%x Num_HCI_Command_Packets=%x Command_Opcode=%x\n", event_packet->Event_Parameter.HCI_Command_Status.Status
+                , event_packet->Event_Parameter.HCI_Command_Status.Num_HCI_Command_Packets, event_packet->Event_Parameter.HCI_Command_Complete.Command_Opcode);
+            hci_context.Num_HCI_Command_Packets = event_packet->Event_Parameter.HCI_Command_Status.Num_HCI_Command_Packets;
+        }
+        else if(event_packet->header.Event_Code == HCI_HARDWARE_ERROR_EVENT_CODE) {
+            DBG_IPRINTF("HCI_HARDWARE_ERROR_EVENT Received: Hardware_Code=%x\n", event_packet->Event_Parameter.HCI_Hardware_Error.Hardware_Code);
+        }
+        else if(event_packet->header.Event_Code == HCI_META_EVENT_CODE) {
+            if(event_packet->Event_Parameter.HCI_LE_Meta_event.Subevent_Code == HCI_LE_CONNECTION_COMPLETE_SUBEVENT_CODE) {
+                HCI_LE_Connection_Complete_t *HCI_LE_Connection_Complete = &event_packet->Event_Parameter.HCI_LE_Connection_Complete;
+                hci_data_flow_info_t *info = NULL;
+
+                DBG_IPRINTF("HCI_LE_CONNECTION_COMPLETE_EVENT Received: Status=%x Connection_Handle=%x Role=%d Peer_Address_Type=%x Peer_Address=%x:%x:%x:%x:%x:%x\n"
+                    , HCI_LE_Connection_Complete->Status, HCI_LE_Connection_Complete->Connection_Handle, HCI_LE_Connection_Complete->Role, HCI_LE_Connection_Complete->Peer_Address_Type
+                    , HCI_LE_Connection_Complete->Peer_Address[5], HCI_LE_Connection_Complete->Peer_Address[4], HCI_LE_Connection_Complete->Peer_Address[3]
+                    , HCI_LE_Connection_Complete->Peer_Address[2], HCI_LE_Connection_Complete->Peer_Address[1], HCI_LE_Connection_Complete->Peer_Address[0]);
+                if(!HCI_LE_Connection_Complete->Status) {
+                    info = hci_empty_data_flow_info_get();
+                    if(info) {
+                        info->Connection_Handle = HCI_LE_Connection_Complete->Connection_Handle;
+                        info->Num_Data_Packets_Can_Send = hci_context.Total_Num_LE_ACL_Data_Packets;  // acl
+                    }
+                }
+            }
+            else if(event_packet->Event_Parameter.HCI_LE_Meta_event.Subevent_Code == HCI_LE_ENHANCED_CONNECTION_COMPLETE_V1_SUBEVENT_CODE) {
+                HCI_LE_Enhanced_Connection_Complete_v1_t *HCI_LE_Enhanced_Connection_Complete_v1 = &event_packet->Event_Parameter.HCI_LE_Enhanced_Connection_Complete_v1;
+                hci_data_flow_info_t *info = NULL;
+
+                DBG_IPRINTF("HCI_LE_ENHANCED_CONNECTION_COMPLETE_V1_EVENT Received: Status=%x Connection_Handle=%x Role=%d Peer_Address_Type=%x Peer_Address=%x:%x:%x:%x:%x:%x\n"
+                    , HCI_LE_Enhanced_Connection_Complete_v1->Status, HCI_LE_Enhanced_Connection_Complete_v1->Connection_Handle, HCI_LE_Enhanced_Connection_Complete_v1->Role
+                    , HCI_LE_Enhanced_Connection_Complete_v1->Peer_Address_Type, HCI_LE_Enhanced_Connection_Complete_v1->Peer_Address[5], HCI_LE_Enhanced_Connection_Complete_v1->Peer_Address[4]
+                    , HCI_LE_Enhanced_Connection_Complete_v1->Peer_Address[3], HCI_LE_Enhanced_Connection_Complete_v1->Peer_Address[2], HCI_LE_Enhanced_Connection_Complete_v1->Peer_Address[1]
+                    , HCI_LE_Enhanced_Connection_Complete_v1->Peer_Address[0]);
+                if(!HCI_LE_Enhanced_Connection_Complete_v1->Status) {
+                    info = hci_empty_data_flow_info_get();
+                    if(info) {
+                        info->Connection_Handle = HCI_LE_Enhanced_Connection_Complete_v1->Connection_Handle;
+                        info->Num_Data_Packets_Can_Send = hci_context.Total_Num_LE_ACL_Data_Packets;  // acl
+                    }
+                }
+            }
+            else if(event_packet->Event_Parameter.HCI_LE_Meta_event.Subevent_Code == HCI_LE_ENHANCED_CONNECTION_COMPLETE_V2_SUBEVENT_CODE) {
+                HCI_LE_Enhanced_Connection_Complete_v2_t *HCI_LE_Enhanced_Connection_Complete_v2 = &event_packet->Event_Parameter.HCI_LE_Enhanced_Connection_Complete_v2;
+                hci_data_flow_info_t *info = NULL;
+
+                DBG_IPRINTF("HCI_LE_ENHANCED_CONNECTION_COMPLETE_V2_EVENT Received: Status=%x Connection_Handle=%x Role=%d Peer_Address_Type=%x Peer_Address=%x:%x:%x:%x:%x:%x Advertising_Handle=%x Sync_Handle=%x\n"
+                    , HCI_LE_Enhanced_Connection_Complete_v2->Status, HCI_LE_Enhanced_Connection_Complete_v2->Connection_Handle, HCI_LE_Enhanced_Connection_Complete_v2->Role
+                    , HCI_LE_Enhanced_Connection_Complete_v2->Peer_Address_Type, HCI_LE_Enhanced_Connection_Complete_v2->Peer_Address[5], HCI_LE_Enhanced_Connection_Complete_v2->Peer_Address[4]
+                    , HCI_LE_Enhanced_Connection_Complete_v2->Peer_Address[3], HCI_LE_Enhanced_Connection_Complete_v2->Peer_Address[2], HCI_LE_Enhanced_Connection_Complete_v2->Peer_Address[1]
+                    , HCI_LE_Enhanced_Connection_Complete_v2->Peer_Address[0], HCI_LE_Enhanced_Connection_Complete_v2->Advertising_Handle, HCI_LE_Enhanced_Connection_Complete_v2->Sync_Handle);
+                if(!HCI_LE_Enhanced_Connection_Complete_v2->Status) {
+                    info = hci_empty_data_flow_info_get();
+                    if(info) {
+                        info->Connection_Handle = HCI_LE_Enhanced_Connection_Complete_v2->Connection_Handle;
+                        info->Num_Data_Packets_Can_Send = hci_context.Total_Num_LE_ACL_Data_Packets;  // acl
+                    }
+                }
+            }
+        }
+        else if(event_packet->header.Event_Code == HCI_NUMBER_OF_COMPLETED_PACKET_CODE) {
+            HCI_Number_Of_Completed_Packet_t *HCI_Number_Of_Completed_Packet = &event_packet->Event_Parameter.HCI_Number_Of_Completed_Packet;
+            HCI_Number_Of_Completed_Packet_Tuple_t *Tuple = HCI_Number_Of_Completed_Packet->Tuple;
+            hci_data_flow_info_t *info = NULL;
+            uint8_t i = 0;
+
+            for(; i < HCI_Number_Of_Completed_Packet->Num_Handles; i++) {
+                info = hci_data_flow_info_get_by_handle(Tuple->Connection_Handle);
+                info->Num_Data_Packets_Can_Send += Tuple[0].Num_Completed_Packets;
+            }
+        }
+        hci_call_event_handler(HCI_EVT_EVENT_PACKET_RECEIVED, event_packet);
+    }
+}
+
+static void hci_acl_packet_handle(hci_acl_packet_t *acl_packet)
+{
+
+}
+
+static uint8_t hci_cmd_can_send_now(void)
+{
+    if(hci_context.Num_HCI_Command_Packets && hci_context.hci_send_ready) {
+        return true;
+    }
+    return false;
+}
+
+static void hci_cmd_packet_sent_cb(void)
+{
+    hci_cmd_notification_node_t *notification_node = NULL;
+
+    hci_context.hci_send_ready = true;
+    if(hci_cmd_can_send_now()) {
+        notification_node = (hci_cmd_notification_node_t *)pop_node_form_head(&hci_context.cmd_notification_list);
+        if(notification_node) {
+            notification_node->cb(notification_node->param);
+        }
+    }
+}
+
+hci_cmd_packet_t *hci_cmd_send_buffer_get(void)
+{
+    return (hci_cmd_packet_t *)hci_context.transport->send_buffer_get();
+}
+
+void hci_cmd_packet_send(hci_cmd_packet_t *cmd_packet, uint16_t cmd_packet_len)
+{
+    hci_context.transport->cmd_send(cmd_packet, cmd_packet_len, hci_cmd_packet_sent_cb);
+}
+
+void hci_cmd_can_send_notification_add(hci_cmd_notification_node_t *notification_node)
+{
+    if(hci_cmd_can_send_now()) {
+        notification_node->cb(notification_node->param);
+    }
+    else {
+        if(!add_node_to_tail(&hci_context.cmd_notification_list, (node_t *)notification_node)) {
+            DBG_WPRINTF("hci_cmd_can_send_notification_add: add_node_to_tail failed!!! cb=0x%x\n", notification_node->cb);
+        }
     }
 }
 
 uint8_t hci_event_handler_register(hci_handler_node_t *handler_node)
 {
-    if(!add_node_to_tail(&hci_context.event_hander_list, (node_t *)handler_node)) {
-        return 0;
+    if(!add_node_to_tail(&hci_context.handler_list, (node_t *)handler_node)) {
+        return false;
     }
-    return 1;
+    return true;
 }
 
-void *hci_send_bufer_get(void)
+uint8_t hci_event_handler_unregister(hci_handler_node_t *handler_node)
 {
-    if(hci_context.transport_type == TRANSPORT_H4) {
-        return &hci_context.receive_data[HCI_H4_PACKET_TYPE_SIZE];
+    if(!remove_node_form_list(&hci_context.handler_list, (node_t *)handler_node)) {
+        return false;
     }
-    else {
-        DBG_EPRINTF("hci_send_bufer_get: error!!! transport_type=0x%x is not supported.", hci_context.transport_type);
-        return NULL;
-    }
-}
-
-uint16_t hci_send_buffer_len_get(void)
-{
-    if(hci_context.transport_type == TRANSPORT_H4) {
-        return HCI_SEND_BUFFER_SIZE - HCI_H4_PACKET_TYPE_SIZE;
-    }
-    else {
-        DBG_EPRINTF("hci_send_buffer_len_get: error!!! transport_type=0x%x is not supported.", hci_context.transport_type);
-        return 0;
-    }
+    return true;
 }
 
 void hci_init(transport_type_t transport_type)
 {
-    hci_context.transport_type = transport_type;
-    hci_context.parse_st = RECEIVE_PACKET_TYPE;
-    if(hci_context.transport_type == TRANSPORT_H4) {
-        port_transport_receive(&hci_context.receive_data[0], HCI_H4_PACKET_TYPE_SIZE, hci_parse_h4_data);
+    if(transport_type == TRANSPORT_H4) {
+        hci_cmd_packet_t *cmd_packet = NULL;
+
+        hci_context.transport = &hci_transport_h4;
+        hci_context.transport->init(hci_event_packet_handle, hci_acl_packet_handle);
+        // reset control
+        hci_context.init_state = HCI_INITIALIZING;
+        cmd_packet = (hci_cmd_packet_t *)hci_context.transport->send_buffer_get();
+        cmd_packet->header.OpCode = HCI_RESET_OPCODE;
+        cmd_packet->header.Parameter_Total_Length = sizeof(HCI_Reset_t);
+        hci_context.transport->cmd_send(cmd_packet, sizeof(cmd_packet->header)+sizeof(HCI_Reset_t), NULL);
     }
     else {
-        DBG_EPRINTF("hci_init: error!!! transport_type=0x%x is not supported.", hci_context.transport_type);
+        DBG_WPRINTF("hci_init: transport_type=%x unknow!!!\n", transport_type);
     }
 }

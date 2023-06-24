@@ -1,5 +1,5 @@
 #include <stdio.h>
-#define DBG_INFO_ENABLE (1)
+#define DBG_LEVEL  (DBG_LEVEL_INFO)
 #include "port_ui.h"
 #include "debug_log.h"
 

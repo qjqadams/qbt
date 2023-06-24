@@ -43,3 +43,14 @@ uint8_t remove_node_form_list(node_t **list, node_t *node)
     }
     return 1;
 }
+
+node_t *pop_node_form_head(node_t **list)
+{
+    node_t *node_tmp = *list;
+
+    if(list && node_tmp) {
+        *list = node_tmp->next;
+        return node_tmp;
+    }
+    return NULL;
+}

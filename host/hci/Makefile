@@ -5,4 +5,4 @@ INCLUDE_PATH := -I$(PROJ_PATH)/host/include \
 SUBDIR :=   
 
 SRC :=  hci.c \
-
+		hci_transport_h4.c

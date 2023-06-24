@@ -1,12 +1,14 @@
 #ifndef _HCI_UI_H
 #define _HCI_UI_H
 
-#include <stdint.h>
 #include "hci_common.h"
+#include "hci_cmd_packet.h"
 
+hci_cmd_packet_t *hci_cmd_send_buffer_get(void);
+void hci_cmd_packet_send(hci_cmd_packet_t *cmd_packet, uint16_t cmd_packet_len);
+void hci_cmd_can_send_notification_add(hci_cmd_notification_node_t *notification_node);
 uint8_t hci_event_handler_register(hci_handler_node_t *handler_node);
-void *hci_send_bufer_get(void);
-uint16_t hci_send_buffer_len_get(void);
+uint8_t hci_event_handler_unregister(hci_handler_node_t *handler_node);
 void hci_init(transport_type_t transport_type);
 
-#endif //_HCI_UI_H
+#endif  // _HCI_UI_H

@@ -65,6 +65,7 @@ struct termios hci_uart_termios;
 
 static void posix_transport_send(uint8_t *data, uint16_t data_len, cb_fun_t sent_cb)
 {
+    // printf("posix_transport_send %x %x %x %x data_len=%d\n", data[0], data[1], data[2], data[3], data_len);
     send_para_record.need_to_send = 1;
     send_para_record.data = data;
     send_para_record.data_len = data_len;
@@ -305,7 +306,9 @@ void posix_loop_execute(void)
                 else {
                     receive_para_record.received_real_len = 0;
                     receive_para_record.need_to_receive = 0; //It has to be put before received_cb(), because received_cb() might also receive data.
-                    receive_para_record.received_cb();
+                    if(receive_para_record.received_cb) {
+                        receive_para_record.received_cb();
+                    }
                 }
             }
             if (FD_ISSET(s_uart_fd, &s_descriptors_write)) {
@@ -315,7 +318,9 @@ void posix_loop_execute(void)
                     printf("posix_loop_execute: write s_uart_fd error\n");
                 }
                 else {
-                    send_para_record.sent_cb();
+                    if(send_para_record.sent_cb) {
+                        send_para_record.sent_cb();
+                    }
                 }
             }
         }

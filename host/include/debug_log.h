@@ -9,16 +9,14 @@
 #define DBG_LEVEL_WARNING  (3)
 #define DBG_LEVEL_INFO  (4)
 
-#if DBG_INFO_ENABLE
-#define DBG_LEVEL DBG_LEVEL_INFO
-#elif DBG_WARNING_ENABLE
-#define DBG_LEVEL DBG_LEVEL_WARNING
-#elif DBG_ERROR_ENABLE
-#define DBG_LEVEL DBG_LEVEL_ERROR
-#elif DBG_ASSERT_ENABLE
-#define DBG_LEVEL DBG_LEVEL_ASSERT
+#ifndef DBG_LEVEL
+#define DBG_LEVEL  (DBG_LEVEL_ASSERT)
+#endif 
+
+#if (DBG_LEVEL_ASSERT <= DBG_LEVEL)
+#define DBG_ASSERT(condition)         if (condition) {} else { dbg_printf("assert: %s %x", __FILE__, __LINE__); }
 #else
-#define DBG_LEVEL DBG_LEVEL_NULL
+#define DBG_ASSERT(...)
 #endif
 
 #if (DBG_LEVEL_ERROR <= DBG_LEVEL)
@@ -37,10 +35,6 @@
 #define DBG_IPRINTF(format, ...) dbg_printf(format,  ## __VA_ARGS__)
 #else
 #define DBG_IPRINTF(...)
-#endif
-
-#if (DBG_LEVEL_ASSERT <= DBG_LEVEL)
-#define DBG_ASSERT(condition)         if (condition) {} else { dbg_printf("assert: %s %x", __FILE__, __LINE__); }
 #endif
 
 void dbg_printf(const char* str, ...);
