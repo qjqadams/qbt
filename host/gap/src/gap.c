@@ -20,6 +20,7 @@ typedef struct gap_observer_role_info_s {
 typedef struct gap_peripheral_role_info_s {
     uint8_t is_valid;
     uint8_t Advertising_Handle;
+
 } gap_peripheral_role_info_t;
 
 typedef struct gap_central_role_info_s {
@@ -73,20 +74,41 @@ static gap_role_info_t *gap_empty_role_info_get(uint8_t *role_index)
 
 uint8_t gap_role_create(gap_role_t role, uint8_t *gap_role_handle)
 {
-	gap_role_info_t *info = NULL;
+	gap_role_info_t *role_info = NULL;
 	uint8_t role_index = 0;
 
-	info = gap_empty_role_info_get(&role_index);
-	if(!info) {
+	role_info = gap_empty_role_info_get(&role_index);
+	if(!role_info) {
 		return false;
 	}
 	gap_role_handle = role_index;
     switch(role) {
     case GAP_PERIPHERAL_ROLE:
-		info.role = role;
+		role_info->role = role;
+        role_info->info.peripheral.Advertising_Handle = role_index;
 		break;
     default:
         break;
+    }
+    return true;
+}
+
+uint8_t gap_role_delete(uint8_t gap_role_handle)
+{
+
+}
+
+uint8_t gap_undirected_connectable_mode_enter(uint8_t gap_role_handle)
+{
+	gap_role_info_t *role_info = NULL;
+
+    role_info = gap_role_info_get_by_handle(gap_role_handle);
+    if() {
+        
+    }
+    if(role_info) {
+
+
     }
 }
 
