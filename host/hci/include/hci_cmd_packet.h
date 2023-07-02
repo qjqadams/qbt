@@ -35,6 +35,25 @@ typedef struct HCI_LE_Read_Local_Supported_Features_s {
 typedef struct HCI_LE_Read_Supported_States_s {
 } __attribute__((packed)) HCI_LE_Read_Supported_States_t;
 
+// HCI_LE_SET_EXTENDED_ADVERTISING_PARAMETERS_V1_OPCODE = (0x0036 | (0x08 << 10))
+typedef struct HCI_LE_Set_Extended_Advertising_Parameters_v1_s {
+    uint8_t Advertising_Handle;
+    uint16_t Advertising_Event_Properties;
+    uint8_t Primary_Advertising_Interval_Min[3];
+    uint8_t Primary_Advertising_Interval_Max[3];
+    uint8_t Primary_Advertising_Channel_Map;
+    uint8_t Own_Address_Type;
+    uint8_t Peer_Address_Type;
+    uint8_t Peer_Address[6];
+    uint8_t Advertising_Filter_Policy;
+    uint8_t Advertising_TX_Power;
+    uint8_t Primary_Advertising_PHY;
+    uint8_t Secondary_Advertising_Max_Skip;
+    uint8_t Secondary_Advertising_PHY;
+    uint8_t Advertising_SID;
+    uint8_t Scan_Request_Notification_Enable;
+} __attribute__((packed)) HCI_LE_Set_Extended_Advertising_Parameters_v1_t;
+
 // HCI_LE_SET_EXTENDED_ADVERTISING_DATA_OPCODE = (0x0037 | (0x08 << 10)),
 typedef struct HCI_LE_Set_Extended_Advertising_Data_s {
     uint8_t Advertising_Handle;
@@ -67,8 +86,8 @@ typedef struct HCI_LE_Set_Host_Feature_s {
     uint8_t Bit_Value;
 } __attribute__((packed)) HCI_LE_Set_Host_Feature_t;
 
-// HCI_LE_SET_EXTENDED_ADVERTISING_PARAMETERS  (0x007F)
-typedef struct HCI_LE_Set_Extended_Advertising_Parameters_s {
+// HCI_LE_SET_EXTENDED_ADVERTISING_PARAMETERS_V2_OPCODE = (0x007F | (0x08 << 10))
+typedef struct HCI_LE_Set_Extended_Advertising_Parameters_v2_s {
     uint8_t Advertising_Handle;
     uint16_t Advertising_Event_Properties;
     uint8_t Primary_Advertising_Interval_Min[3];
@@ -84,7 +103,9 @@ typedef struct HCI_LE_Set_Extended_Advertising_Parameters_s {
     uint8_t Secondary_Advertising_PHY;
     uint8_t Advertising_SID;
     uint8_t Scan_Request_Notification_Enable;
-} __attribute__((packed)) HCI_LE_Set_Extended_Advertising_Parameters_t;
+    uint8_t Primary_Advertising_PHY_Options;
+    uint8_t Secondary_Advertising_PHY_Options;
+} __attribute__((packed)) HCI_LE_Set_Extended_Advertising_Parameters_v2_t;
 
 typedef union hci_cmd_param_u {
     HCI_Set_Event_Mask_t HCI_Set_Event_Mask;
@@ -93,11 +114,12 @@ typedef union hci_cmd_param_u {
     HCI_LE_Set_Event_Mask_t HCI_LE_Set_Event_Mask;
     HCI_LE_Read_Local_Supported_Features_t HCI_LE_Read_Local_Supported_Features;
     HCI_LE_Read_Supported_States_t HCI_LE_Read_Supported_States;
+    HCI_LE_Set_Extended_Advertising_Parameters_v1_t HCI_LE_Set_Extended_Advertising_Parameters_v1;
     HCI_LE_Set_Extended_Advertising_Data_t HCI_LE_Set_Extended_Advertising_Data;
     HCI_LE_Set_Extended_Advertising_Enable_t HCI_LE_Set_Extended_Advertising_Enable;
     HCI_LE_Read_Buffer_Size_v2_t HCI_LE_Read_Buffer_Size_v2;
     HCI_LE_Set_Host_Feature_t HCI_LE_Set_Host_Feature;
-    HCI_LE_Set_Extended_Advertising_Parameters_t HCI_LE_Set_Extended_Advertising_Parameters;
+    HCI_LE_Set_Extended_Advertising_Parameters_v2_t HCI_LE_Set_Extended_Advertising_Parameters_v2;
 } __attribute__((packed)) hci_cmd_param_t;
 
 typedef struct hci_cmd_packet_s {

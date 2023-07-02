@@ -54,6 +54,12 @@ typedef struct HCI_LE_Read_Supported_States_Return_s {
     uint8_t LE_States[8];
 } __attribute__((packed)) HCI_LE_Read_Supported_States_Return_t;
 
+// HCI_LE_SET_EXTENDED_ADVERTISING_PARAMETERS_V1_OPCODE = (0x0036 | (0x08 << 10)),
+typedef struct HCI_LE_Set_Extended_Advertising_Parameters_v1_Return_s {
+    uint8_t Status;
+    uint8_t Selected_TX_Power;
+} __attribute__((packed)) HCI_LE_Set_Extended_Advertising_Parameters_Return_v1_t;
+
 // HCI_LE_SET_EXTENDED_ADVERTISING_DATA_OPCODE = (0x0037 | (0x08 << 10)),
 typedef struct HCI_LE_Set_Extended_Advertising_Data_Return_s {
     uint8_t Status;
@@ -78,11 +84,11 @@ typedef struct HCI_LE_Set_Host_Feature_Return_s {
     uint8_t Status;
 } __attribute__((packed)) HCI_LE_Set_Host_Feature_Return_t;
 
-// HCI_LE_SET_EXTENDED_ADVERTISING_PARAMETERS_OPCODE = (0x007F | (0x08 << 10))
-typedef struct HCI_LE_Set_Extended_Advertising_Parameters_Return_s {
+// HCI_LE_SET_EXTENDED_ADVERTISING_PARAMETERS_V2_OPCODE = (0x007F | (0x08 << 10))
+typedef struct HCI_LE_Set_Extended_Advertising_Parameters_v2_Return_s {
     uint8_t Status;
     uint8_t Selected_TX_Power;
-} __attribute__((packed)) HCI_LE_Set_Extended_Advertising_Parameters_Return_t;
+} __attribute__((packed)) HCI_LE_Set_Extended_Advertising_Parameters_Return_v2_t;
 
 typedef union Return_Parameters_u {
     HCI_Set_Event_Mask_Return_t HCI_Set_Event_Mask_Return;
@@ -95,7 +101,7 @@ typedef union Return_Parameters_u {
     HCI_LE_Set_Extended_Advertising_Enable_Return_t HCI_LE_Set_Extended_Advertising_Enable_Return;
     HCI_LE_Read_Buffer_Size_v2_Return_t HCI_LE_Read_Buffer_Size_v2_Return;
     HCI_LE_Set_Host_Feature_Return_t HCI_LE_Set_Host_Feature_Return;
-    HCI_LE_Set_Extended_Advertising_Parameters_Return_t HCI_LE_Set_Extended_Advertising_Parameters_Return;
+    HCI_LE_Set_Extended_Advertising_Parameters_Return_v2_t HCI_LE_Set_Extended_Advertising_Parameters_Return;
 } __attribute__((packed)) Return_Parameters_t;
 
 typedef struct HCI_Command_Complete_s {

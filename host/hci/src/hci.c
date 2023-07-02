@@ -82,10 +82,28 @@ static void hci_call_event_handler(uint8_t event_id, void *param)
 
     while(node_tmp) {
         handler_node = (hci_handler_node_t *)node_tmp;
-        if(handler_node->event_id == event_id) {
-            handler_node->handle(&param);
-        }
+        handler_node->handle(&param);
         node_tmp = node_tmp->next;
+    }
+}
+
+static uint8_t hci_cmd_can_send_now(void)
+{
+    if(hci_context.Num_HCI_Command_Packets && hci_context.hci_send_ready) {
+        return true;
+    }
+    return false;
+}
+
+static void hci_try_to_send_next_cmd(void)
+{
+    hci_cmd_notification_node_t *notification_node = NULL;
+
+    if(hci_cmd_can_send_now()) {
+        notification_node = (hci_cmd_notification_node_t *)pop_node_form_head(&hci_context.cmd_notification_list);
+        if(notification_node) {
+            notification_node->cb(notification_node->param);
+        }
     }
 }
 
@@ -154,6 +172,7 @@ static void hci_event_packet_handle(hci_event_packet_t *event_packet)
                 // init complete
                 hci_context.init_state = HCI_INIT_COMPLETE;
                 hci_context.hci_send_ready = true;
+                hci_call_event_handler(HCI_EVT_OPENED, NULL);
                 break;
             }
             default:
@@ -166,11 +185,13 @@ static void hci_event_packet_handle(hci_event_packet_t *event_packet)
             DBG_IPRINTF("HCI_COMMAND_COMPLETE_EVENT Received: Num_HCI_Command_Packets=%x Command_Opcode=%x\n", event_packet->Event_Parameter.HCI_Command_Complete.Num_HCI_Command_Packets
                 , event_packet->Event_Parameter.HCI_Command_Complete.Command_Opcode);
             hci_context.Num_HCI_Command_Packets = event_packet->Event_Parameter.HCI_Command_Complete.Num_HCI_Command_Packets;
+            hci_try_to_send_next_cmd();
         }
         else if(event_packet->header.Event_Code == HCI_COMMAND_STATUS_EVENT_CODE) {
             DBG_IPRINTF("HCI_COMMAND_STATUS_EVENT Received: Status=%x Num_HCI_Command_Packets=%x Command_Opcode=%x\n", event_packet->Event_Parameter.HCI_Command_Status.Status
                 , event_packet->Event_Parameter.HCI_Command_Status.Num_HCI_Command_Packets, event_packet->Event_Parameter.HCI_Command_Complete.Command_Opcode);
             hci_context.Num_HCI_Command_Packets = event_packet->Event_Parameter.HCI_Command_Status.Num_HCI_Command_Packets;
+            hci_try_to_send_next_cmd();
         }
         else if(event_packet->header.Event_Code == HCI_HARDWARE_ERROR_EVENT_CODE) {
             DBG_IPRINTF("HCI_HARDWARE_ERROR_EVENT Received: Hardware_Code=%x\n", event_packet->Event_Parameter.HCI_Hardware_Error.Hardware_Code);
@@ -247,25 +268,12 @@ static void hci_acl_packet_handle(hci_acl_packet_t *acl_packet)
 
 }
 
-static uint8_t hci_cmd_can_send_now(void)
-{
-    if(hci_context.Num_HCI_Command_Packets && hci_context.hci_send_ready) {
-        return true;
-    }
-    return false;
-}
-
 static void hci_cmd_packet_sent_cb(void)
 {
     hci_cmd_notification_node_t *notification_node = NULL;
 
     hci_context.hci_send_ready = true;
-    if(hci_cmd_can_send_now()) {
-        notification_node = (hci_cmd_notification_node_t *)pop_node_form_head(&hci_context.cmd_notification_list);
-        if(notification_node) {
-            notification_node->cb(notification_node->param);
-        }
-    }
+    hci_try_to_send_next_cmd();
 }
 
 hci_cmd_packet_t *hci_cmd_send_buffer_get(void)
@@ -290,7 +298,7 @@ void hci_cmd_can_send_notification_add(hci_cmd_notification_node_t *notification
     }
 }
 
-uint8_t hci_event_handler_register(hci_handler_node_t *handler_node)
+uint8_t hci_events_handler_register(hci_handler_node_t *handler_node)
 {
     if(!add_node_to_tail(&hci_context.handler_list, (node_t *)handler_node)) {
         return false;
@@ -298,7 +306,7 @@ uint8_t hci_event_handler_register(hci_handler_node_t *handler_node)
     return true;
 }
 
-uint8_t hci_event_handler_unregister(hci_handler_node_t *handler_node)
+uint8_t hci_events_handler_unregister(hci_handler_node_t *handler_node)
 {
     if(!remove_node_form_list(&hci_context.handler_list, (node_t *)handler_node)) {
         return false;

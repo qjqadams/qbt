@@ -9,16 +9,17 @@ uint8_t hci_test_data_tmp[4] = {0x01, 0x03, 0x0c, 0x00};
 
 void hci_test_cb(void *param);
 
-static void hci_test_handle(void *param)
+static void hci_test_handle(uint16_t event_id, void *param)
 {
-    hci_evt_event_packet_received_param_t *event_packet = param;
-    HCI_Command_Complete_t *HCI_Command_Complete = NULL;
-    
-    if(event_packet->header.Event_Code == HCI_COMMAND_COMPLETE_EVENT_CODE) {
-        HCI_Command_Complete = &event_packet->Event_Parameter.HCI_Command_Complete;
+    if(event_id == HCI_EVT_EVENT_PACKET_RECEIVED) {
+        hci_evt_event_packet_received_param_t *event_packet = param;
+        HCI_Command_Complete_t *HCI_Command_Complete = NULL;
 
-        DBG_IPRINTF("receive event: Num_HCI_Command_Packets=%x Command_Opcode=%x\n", 
-            HCI_Command_Complete->Num_HCI_Command_Packets, HCI_Command_Complete->Command_Opcode);
+        if(event_packet->header.Event_Code == HCI_COMMAND_COMPLETE_EVENT_CODE) {
+            HCI_Command_Complete = &event_packet->Event_Parameter.HCI_Command_Complete;
+            DBG_IPRINTF("receive event: Num_HCI_Command_Packets=%x Command_Opcode=%x\n", 
+                HCI_Command_Complete->Num_HCI_Command_Packets, HCI_Command_Complete->Command_Opcode);
+        }
     }
 }
 
@@ -40,8 +41,8 @@ void hci_test(void)
     hci_init(TRANSPORT_H4);
     hci_handler_node.handle = hci_test_handle;
     hci_handler_node.event_id = HCI_EVT_EVENT_PACKET_RECEIVED;
-    if(hci_event_handler_register(&hci_handler_node)) {
-        DBG_IPRINTF("hci_event_handler_register failed!!!\n");
+    if(hci_events_handler_register(&hci_handler_node)) {
+        DBG_IPRINTF("hci_events_handler_register failed!!!\n");
     }
     DBG_IPRINTF("hci_test finished!!!\n");
 }
