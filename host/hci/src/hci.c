@@ -82,7 +82,8 @@ static void hci_call_event_handler(uint8_t event_id, void *param)
 
     while(node_tmp) {
         handler_node = (hci_handler_node_t *)node_tmp;
-        handler_node->handle(&param);
+        DBG_IPRINTF("hci_call_event_handler\n");
+        handler_node->handle(event_id, param);
         node_tmp = node_tmp->next;
     }
 }
@@ -270,8 +271,6 @@ static void hci_acl_packet_handle(hci_acl_packet_t *acl_packet)
 
 static void hci_cmd_packet_sent_cb(void)
 {
-    hci_cmd_notification_node_t *notification_node = NULL;
-
     hci_context.hci_send_ready = true;
     hci_try_to_send_next_cmd();
 }

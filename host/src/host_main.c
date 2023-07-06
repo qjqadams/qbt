@@ -1,12 +1,15 @@
+#define DBG_LEVEL  (DBG_LEVEL_INFO)
+#include "debug_log.h"
 #include "port_ui.h"
 #include "debug_log.h"
 
 extern void hci_test(void);
 extern void hci_out_test(void);
+extern void gap_test(void);
 
 void host_main(void)
 {
-    hci_test();
+    gap_test();
     // host stack init
-    dbg_printf("host_main finished!!!\n");
+    DBG_IPRINTF("host_main finished!!!\n");
 }

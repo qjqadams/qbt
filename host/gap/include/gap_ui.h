@@ -5,6 +5,8 @@
 #include "gap_common.h"
 
 void gap_init(void);
+uint8_t gap_event_handler_register(gap_handler_node_t *handler_node);
+uint8_t gap_event_handler_unregister(gap_handler_node_t *handler_node);
 uint8_t gap_role_create(gap_role_t role, uint8_t *gap_role_handle);
 uint8_t gap_role_delete(uint8_t gap_role_handle);
 uint8_t gap_undirected_connectable_mode_enter(uint8_t gap_role_handle);

@@ -40,7 +40,6 @@ void hci_test(void)
 {
     hci_init(TRANSPORT_H4);
     hci_handler_node.handle = hci_test_handle;
-    hci_handler_node.event_id = HCI_EVT_EVENT_PACKET_RECEIVED;
     if(hci_events_handler_register(&hci_handler_node)) {
         DBG_IPRINTF("hci_events_handler_register failed!!!\n");
     }

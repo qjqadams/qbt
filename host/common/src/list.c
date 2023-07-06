@@ -1,5 +1,6 @@
 #include <stddef.h>
 #include <stdint.h>
+#include <stdbool.h>
 #include "list_common.h"
 
 uint8_t add_node_to_tail(node_t **list, node_t *node)
@@ -8,19 +9,19 @@ uint8_t add_node_to_tail(node_t **list, node_t *node)
     if(list && node && (node_tmp != node)) {
         if(!node_tmp) {
             *list = node;
-            return 0;
+            return true;
         }
         while(node_tmp->next) {
             node_tmp = node_tmp->next;
             if(node_tmp == node) {
-                return 1;
+                return false;
             }
         }
         node_tmp->next = node;
         node->next = NULL;
-        return 0;
+        return true;
     }
-    return 1;
+    return false;
 }
 
 
@@ -31,17 +32,17 @@ uint8_t remove_node_form_list(node_t **list, node_t *node)
     if(list && node_tmp && node) {
         if(node_tmp == node) {
             *list = NULL;
-            return 0;
+            return true;
         }
         while(node_tmp->next) {
             node_tmp = node_tmp->next;
             if(node_tmp == node) {
                 node_tmp->next = NULL;
-                return 0;
+                return true;
             }
         }
     }
-    return 1;
+    return false;
 }
 
 node_t *pop_node_form_head(node_t **list)

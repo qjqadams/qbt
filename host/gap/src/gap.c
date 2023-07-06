@@ -8,6 +8,10 @@
 
 #define MAX_NUM_GAP_ROLE  (2)
 
+typedef enum gap_broadcaster_state_e {
+    GAP_BROADCASTER_IDLE,
+} gap_broadcaster_state_t;
+
 typedef enum gap_peripheral_state_e {
     GAP_PERIPHERAL_IDLE,
     GAP_PERIPHERAL_WAITING_TO_SEND_ADV_PARAM,
@@ -24,14 +28,13 @@ typedef enum gap_ind_e {
     GAP_HCI_CMD_COMPLETE_EVENT_RECEIVED_IND,
 } gap_ind_t;
 
-typedef void (*gap_broadcaster_fsm_t)(struct gap_broadcaster_role_info_s *broadcaster_info);
-typedef void (*gap_peripheral_fsm_t)(struct gap_peripheral_role_info_s *peripheral_info);
+typedef void (*gap_mode_fsm_t)(void *role_info);
 
 typedef struct gap_broadcaster_role_info_s {
     uint8_t Advertising_Handle;
     gap_broadcaster_state_t state;
     gap_ind_t indication;
-    gap_broadcaster_fsm_t mode_fsm;
+    gap_mode_fsm_t mode_fsm;
     void *param;
     hci_cmd_notification_node_t notification_node;
 } gap_broadcaster_role_info_t;
@@ -43,8 +46,8 @@ typedef struct gap_peripheral_role_info_s {
     uint8_t Advertising_Handle;
     gap_peripheral_state_t state;
     gap_ind_t indication;
-    gap_peripheral_fsm_t mode_fsm;
-    void *param
+    gap_mode_fsm_t mode_fsm;
+    void *param;
     hci_cmd_notification_node_t notification_node;
 } gap_peripheral_role_info_t;
 
@@ -79,12 +82,14 @@ static gap_role_info_container_t *gap_role_info_container_get_by_handle(uint8_t 
     return NULL;
 }
 
+#if 0
 static void gap_role_info_container_remove_by_handle(uint8_t gap_role_handle)
 {
     if(gap_role_handle < MAX_NUM_GAP_ROLE && gap_context.role_info_container[gap_role_handle].is_valid) {
         gap_context.role_info_container[gap_role_handle].is_valid = false;
     }
 }
+#endif
 
 static gap_role_info_container_t *gap_empty_role_info_container_get(uint8_t *role_index)
 {
@@ -107,7 +112,8 @@ static void gap_call_event_handler(uint8_t event_id, void *param)
 
     while(node_tmp) {
         handler_node = (gap_handler_node_t *)node_tmp;
-        handler_node->handle(&param);
+        DBG_IPRINTF("gap_call_event_handler\n");
+        handler_node->handle(event_id, param);
         node_tmp = node_tmp->next;
     }
 }
@@ -129,8 +135,8 @@ void gap_undirected_connectable_mode_fsm(gap_peripheral_role_info_t *peripheral_
         && (peripheral_info->indication == GAP_UNDIRECTED_CONNECTABLE_MODE_ENTER_IND)) {
         // change state
         peripheral_info->state = GAP_PERIPHERAL_WAITING_TO_SEND_ADV_PARAM;
-        peripheral_info->notification_node->cb = gap_peripheral_hci_can_send_notification_cb;
-        peripheral_info->notification_node->param = peripheral_info;
+        peripheral_info->notification_node.cb = gap_peripheral_hci_can_send_notification_cb;
+        peripheral_info->notification_node.param = peripheral_info;
         hci_cmd_can_send_notification_add(&peripheral_info->notification_node);
     }
     else if((peripheral_info->state == GAP_PERIPHERAL_WAITING_TO_SEND_ADV_PARAM) 
@@ -142,7 +148,7 @@ void gap_undirected_connectable_mode_fsm(gap_peripheral_role_info_t *peripheral_
         // send cmd
         cmd_packet = hci_cmd_send_buffer_get();
         cmd_packet->header.OpCode = HCI_LE_SET_EXTENDED_ADVERTISING_PARAMETERS_V1_OPCODE;
-        cmd_packet->header.Parameter_Total_Length = sizeof(HCI_LE_Set_Extended_Advertising_Parameters_v2_t)
+        cmd_packet->header.Parameter_Total_Length = sizeof(HCI_LE_Set_Extended_Advertising_Parameters_v2_t);
         cmd_param = &cmd_packet->Parameter.HCI_LE_Set_Extended_Advertising_Parameters_v1;
         cmd_param->Advertising_Handle = peripheral_info->Advertising_Handle;
         cmd_param->Advertising_Event_Properties = 0x1;  // externded Connectable advertising
@@ -171,7 +177,7 @@ void gap_undirected_connectable_mode_fsm(gap_peripheral_role_info_t *peripheral_
 
         if(HCI_Command_Complete->Command_Opcode == HCI_LE_SET_EXTENDED_ADVERTISING_PARAMETERS_V1_OPCODE) {
             // TODO: send adv data
-
+            DBG_IPRINTF("TODO: send adv data\n");
         }
     }
 }
@@ -183,8 +189,8 @@ uint8_t gap_undirected_connectable_mode_enter(uint8_t gap_role_handle)
     role_info_container = gap_role_info_container_get_by_handle(gap_role_handle);
     if(role_info_container && (role_info_container->role == GAP_PERIPHERAL_ROLE)
         && !role_info_container->role_info.peripheral.mode_fsm
-        && (role_info_container->peripheral.state == GAP_PERIPHERAL_IDLE)) {
-            role_info_container->role_info.peripheral.mode_fsm = gap_undirected_connectable_mode_fsm;
+        && (role_info_container->role_info.peripheral.state == GAP_PERIPHERAL_IDLE)) {
+            role_info_container->role_info.peripheral.mode_fsm = (gap_mode_fsm_t)gap_undirected_connectable_mode_fsm;
             role_info_container->role_info.peripheral.indication = GAP_UNDIRECTED_CONNECTABLE_MODE_ENTER_IND;
             role_info_container->role_info.peripheral.param = NULL;
             role_info_container->role_info.peripheral.mode_fsm(&role_info_container->role_info.peripheral);
@@ -197,6 +203,7 @@ uint8_t gap_undirected_connectable_mode_enter(uint8_t gap_role_handle)
 
 static void gap_hci_events_handler(uint16_t event_id, void *param)
 {
+    DBG_IPRINTF("gap_hci_events_handler: event_id=%x\n", event_id);
     if(event_id == HCI_EVT_OPENED) {
         gap_call_event_handler(GAP_EVT_OPENED, NULL);
     }
@@ -204,7 +211,7 @@ static void gap_hci_events_handler(uint16_t event_id, void *param)
         hci_event_packet_t *event_packet = param;
 
         if(event_packet->header.Event_Code == HCI_COMMAND_COMPLETE_EVENT_CODE) {
-            switch(event_packet->header.Event_Code == HCI_COMMAND_COMPLETE_EVENT_CODE) {
+            switch(event_packet->Event_Parameter.HCI_Command_Complete.Command_Opcode) {
             case HCI_LE_SET_EXTENDED_ADVERTISING_PARAMETERS_V1_OPCODE:{
                 gap_role_info_container_t *role_info_container = NULL;
                 uint8_t i = 0;
@@ -216,12 +223,12 @@ static void gap_hci_events_handler(uint16_t event_id, void *param)
                     if(role_info_container[i].is_valid) {
                         if((role_info_container[i].role == GAP_PERIPHERAL_ROLE) && role_info_container[i].role_info.peripheral.mode_fsm) {
                             role_info_container[i].role_info.peripheral.indication = GAP_HCI_CMD_COMPLETE_EVENT_RECEIVED_IND;
-                            role_info_container[i].role_info.peripheral.param = event_packet->Event_Parameter.HCI_Command_Complete;
+                            role_info_container[i].role_info.peripheral.param = &event_packet->Event_Parameter.HCI_Command_Complete;
                             role_info_container[i].role_info.peripheral.mode_fsm(&role_info_container[i].role_info.peripheral);
                         }
                         else if((role_info_container[i].role == GAP_BROADCASTER_ROLE) && role_info_container[i].role_info.broadcaster.mode_fsm) {
-                            role_info_container[i].role_info.broadcaster.indication == GAP_HCI_CMD_COMPLETE_EVENT_RECEIVED_IND;
-                            role_info_container[i].role_info.broadcaster.param = event_packet->Event_Parameter.HCI_Command_Complete;
+                            role_info_container[i].role_info.broadcaster.indication = GAP_HCI_CMD_COMPLETE_EVENT_RECEIVED_IND;
+                            role_info_container[i].role_info.broadcaster.param = &event_packet->Event_Parameter.HCI_Command_Complete;
                             role_info_container[i].role_info.broadcaster.mode_fsm(&role_info_container[i].role_info.broadcaster);
                         }
                     }
@@ -237,7 +244,6 @@ static void gap_hci_events_handler(uint16_t event_id, void *param)
 
 void gap_init(void)
 {
-    gap_context.hci_handler_node.event_id = HCI_EVT_EVENT_PACKET_RECEIVED;
     gap_context.hci_handler_node.handle = gap_hci_events_handler;
     hci_events_handler_register(&gap_context.hci_handler_node);
 }
@@ -267,11 +273,11 @@ uint8_t gap_role_create(gap_role_t role, uint8_t *gap_role_handle)
 	if(!role_info_container) {
 		return false;
 	}
-	gap_role_handle = role_index;
+	*gap_role_handle = role_index;
     switch(role) {
     case GAP_PERIPHERAL_ROLE:
-		role_info_container->peripheral.role = role;
-        role_info_container->peripheral.Advertising_Handle = role_index;
+		role_info_container->role = role;
+        role_info_container->role_info.peripheral.Advertising_Handle = role_index;
 		break;
     default:
         break;
@@ -281,7 +287,5 @@ uint8_t gap_role_create(gap_role_t role, uint8_t *gap_role_handle)
 
 uint8_t gap_role_delete(uint8_t gap_role_handle)
 {
-
+    return true;
 }
-
-
