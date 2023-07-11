@@ -18,12 +18,12 @@ typedef enum gap_peripheral_state_e {
     GAP_PERIPHERAL_WAITING_TO_SEND_ADV_DATA,
     GAP_PERIPHERAL_WAITING_TO_ENABLE_ADV,
     GAP_PERIPHERAL_WAITING_CMD_COMPLETED,
-    GAP_PERIPHERAL_NON_CONNECTABLE_MODE,
-    GAP_PERIPHERAL_UNDIRECTED_CONNECTABLE_MODE,
+    GAP_PERIPHERAL_ADVERTISING,
 } gap_peripheral_state_t;
 
 typedef enum gap_ind_e {
     GAP_UNDIRECTED_CONNECTABLE_MODE_ENTER_IND,
+    GAP_GENERAL_DISCOVERABLE_MODE_ENTER_IND,
     GAP_HCI_CMD_CAN_SEND_NOW_IND,
     GAP_HCI_CMD_COMPLETE_EVENT_RECEIVED_IND,
 } gap_ind_t;
@@ -32,6 +32,7 @@ typedef void (*gap_mode_fsm_t)(void *role_info);
 
 typedef struct gap_broadcaster_role_info_s {
     uint8_t Advertising_Handle;
+    uint16_t modes;
     gap_broadcaster_state_t state;
     gap_ind_t indication;
     gap_mode_fsm_t mode_fsm;
@@ -44,6 +45,7 @@ typedef struct gap_observer_role_info_s {
 
 typedef struct gap_peripheral_role_info_s {
     uint8_t Advertising_Handle;
+    uint16_t modes;
     gap_peripheral_state_t state;
     gap_ind_t indication;
     gap_mode_fsm_t mode_fsm;
@@ -145,7 +147,7 @@ void gap_undirected_connectable_mode_fsm(gap_peripheral_role_info_t *peripheral_
 
         // change state
         peripheral_info->state = GAP_PERIPHERAL_WAITING_CMD_COMPLETED;
-        // send cmd
+        // send adv param
         cmd_packet = hci_cmd_send_buffer_get();
         cmd_packet->header.OpCode = HCI_LE_SET_EXTENDED_ADVERTISING_PARAMETERS_V1_OPCODE;
         cmd_packet->header.Parameter_Total_Length = sizeof(HCI_LE_Set_Extended_Advertising_Parameters_v2_t);
@@ -176,13 +178,80 @@ void gap_undirected_connectable_mode_fsm(gap_peripheral_role_info_t *peripheral_
         HCI_Command_Complete_t *HCI_Command_Complete = peripheral_info->param;
 
         if(HCI_Command_Complete->Command_Opcode == HCI_LE_SET_EXTENDED_ADVERTISING_PARAMETERS_V1_OPCODE) {
-            // TODO: send adv data
-            DBG_IPRINTF("TODO: send adv data\n");
+            // change state
+            peripheral_info->state = GAP_PERIPHERAL_WAITING_TO_SEND_ADV_DATA;
+            peripheral_info->notification_node.cb = gap_peripheral_hci_can_send_notification_cb;
+            peripheral_info->notification_node.param = peripheral_info;
+            hci_cmd_can_send_notification_add(&peripheral_info->notification_node);
+        }
+        else if(HCI_Command_Complete->Command_Opcode == HCI_LE_SET_EXTENDED_ADVERTISING_DATA_OPCODE) {
+            // change state
+            peripheral_info->state = GAP_PERIPHERAL_WAITING_TO_ENABLE_ADV;
+            peripheral_info->notification_node.cb = gap_peripheral_hci_can_send_notification_cb;
+            peripheral_info->notification_node.param = peripheral_info;
+            hci_cmd_can_send_notification_add(&peripheral_info->notification_node);
+        }
+        else if(HCI_Command_Complete->Command_Opcode == HCI_LE_SET_EXTENDED_ADVERTISING_ENABLE_OPCODE) {
+            // change state
+            peripheral_info->state = GAP_PERIPHERAL_ADVERTISING;
+            peripheral_info->modes |= GAP_UNDIRECTED_CONNECTABLE_MODE;
+            DBG_IPRINTF("Enter GAP_UNDIRECTED_CONNECTABLE_MODE\n");
         }
     }
+    else if((peripheral_info->state == GAP_PERIPHERAL_WAITING_TO_SEND_ADV_DATA) 
+        && (peripheral_info->indication == GAP_HCI_CMD_CAN_SEND_NOW_IND)) {
+        HCI_LE_Set_Extended_Advertising_Data_t *cmd_param = NULL;
+        DBG_IPRINTF("send adv data\n");
+        // change state
+        peripheral_info->state = GAP_PERIPHERAL_WAITING_CMD_COMPLETED;
+        // send adv data
+        cmd_packet = hci_cmd_send_buffer_get();
+        cmd_packet->header.OpCode = HCI_LE_SET_EXTENDED_ADVERTISING_DATA_OPCODE;
+        cmd_packet->header.Parameter_Total_Length = sizeof(HCI_LE_Set_Extended_Advertising_Data_t);
+        cmd_param = &cmd_packet->Parameter.HCI_LE_Set_Extended_Advertising_Data;
+        cmd_param->Advertising_Handle = peripheral_info->Advertising_Handle;
+        cmd_param->Operation = 0x3;
+        cmd_param->Fragment_Preference = 0;
+        cmd_param->Advertising_Data[0] = 0x2;  // L
+        cmd_param->Advertising_Data[1] = 0x01;  // T=flag
+        cmd_param->Advertising_Data[2] = 0x1;
+        // cmd_param->Advertising_Data[3] = 0x4;  // L
+        // cmd_param->Advertising_Data[4] = 0x9;  // T=Complete local name
+        // cmd_param->Advertising_Data[5] = 'q';
+        // cmd_param->Advertising_Data[6] = 'j';
+        // cmd_param->Advertising_Data[7] = 'q';
+        cmd_param->Advertising_Data_Length = 3;
+        hci_cmd_packet_send(cmd_packet, sizeof(cmd_packet->header)+sizeof(HCI_LE_Set_Extended_Advertising_Data_t)+cmd_param->Advertising_Data_Length-1);
+    }
+    else if((peripheral_info->state == GAP_PERIPHERAL_WAITING_TO_ENABLE_ADV) 
+        && (peripheral_info->indication == GAP_HCI_CMD_CAN_SEND_NOW_IND)) {
+        HCI_LE_Set_Extended_Advertising_Enable_t *cmd_param = NULL;
+        DBG_IPRINTF("enable adv\n");
+        // change state
+        peripheral_info->state = GAP_PERIPHERAL_WAITING_CMD_COMPLETED;
+        // enable adv
+        cmd_packet = hci_cmd_send_buffer_get();
+        cmd_packet->header.OpCode = HCI_LE_SET_EXTENDED_ADVERTISING_ENABLE_OPCODE;
+        cmd_packet->header.Parameter_Total_Length = sizeof(HCI_LE_Set_Extended_Advertising_Enable_t);
+        cmd_param = &cmd_packet->Parameter.HCI_LE_Set_Extended_Advertising_Enable;
+        cmd_param->Enable = 1;  // enable
+        cmd_param->Num_Sets = 1;
+        cmd_param->Sets[0].Advertising_Handle = peripheral_info->Advertising_Handle;
+        cmd_param->Sets[0].Duration = 0;
+        cmd_param->Sets[0].Max_Extended_Advertising_Events = 0;
+        hci_cmd_packet_send(cmd_packet, sizeof(cmd_packet->header)+sizeof(HCI_LE_Set_Extended_Advertising_Enable_t));
+    }
+    else if((peripheral_info->state == GAP_PERIPHERAL_ADVERTISING) 
+        && (peripheral_info->indication == GAP_GENERAL_DISCOVERABLE_MODE_ENTER_IND)) {
+
+    }
+    else {
+        DBG_WPRINTF("gap_undirected_connectable_mode_fsm: unkonw state=%x and indication%x\n", peripheral_info->state, peripheral_info->indication);
+    }
+
 }
 
-uint8_t gap_undirected_connectable_mode_enter(uint8_t gap_role_handle)
+uint8_t gap_undirected_connectable_mode_enter(uint8_t gap_role_handle, gap_mode_fsm_t mode)
 {
 	gap_role_info_container_t *role_info_container = NULL;
 
@@ -212,12 +281,14 @@ static void gap_hci_events_handler(uint16_t event_id, void *param)
 
         if(event_packet->header.Event_Code == HCI_COMMAND_COMPLETE_EVENT_CODE) {
             switch(event_packet->Event_Parameter.HCI_Command_Complete.Command_Opcode) {
-            case HCI_LE_SET_EXTENDED_ADVERTISING_PARAMETERS_V1_OPCODE:{
+            case HCI_LE_SET_EXTENDED_ADVERTISING_PARAMETERS_V1_OPCODE:
+            case HCI_LE_SET_EXTENDED_ADVERTISING_DATA_OPCODE:
+            case HCI_LE_SET_EXTENDED_ADVERTISING_ENABLE_OPCODE:{
                 gap_role_info_container_t *role_info_container = NULL;
                 uint8_t i = 0;
 
                 role_info_container = gap_context.role_info_container;
-                DBG_IPRINTF("HCI_LE_SET_EXTENDED_ADVERTISING_PARAMETERS_V1_OPCODE: status=%x\n", event_packet->Event_Parameter.HCI_Command_Complete.Return_Parameters.HCI_Reset_Return.Status);
+                DBG_IPRINTF("HCI_COMMAND_COMPLETE_EVENT_CODE: status=%x\n", event_packet->Event_Parameter.HCI_Command_Complete.Return_Parameters.HCI_Reset_Return.Status);
                 // find fsm
                 for(; i < MAX_NUM_GAP_ROLE; i++) {
                     if(role_info_container[i].is_valid) {

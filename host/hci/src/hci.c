@@ -75,14 +75,14 @@ static hci_data_flow_info_t *hci_empty_data_flow_info_get(void)
     return NULL;
 }
 
-static void hci_call_event_handler(uint8_t event_id, void *param)
+static void hci_call_events_handler(uint8_t event_id, void *param)
 {
     node_t *node_tmp = hci_context.handler_list;
     hci_handler_node_t *handler_node = NULL;
 
     while(node_tmp) {
         handler_node = (hci_handler_node_t *)node_tmp;
-        DBG_IPRINTF("hci_call_event_handler\n");
+        DBG_IPRINTF("hci_call_events_handler\n");
         handler_node->handle(event_id, param);
         node_tmp = node_tmp->next;
     }
@@ -173,7 +173,7 @@ static void hci_event_packet_handle(hci_event_packet_t *event_packet)
                 // init complete
                 hci_context.init_state = HCI_INIT_COMPLETE;
                 hci_context.hci_send_ready = true;
-                hci_call_event_handler(HCI_EVT_OPENED, NULL);
+                hci_call_events_handler(HCI_EVT_OPENED, NULL);
                 break;
             }
             default:
@@ -260,7 +260,7 @@ static void hci_event_packet_handle(hci_event_packet_t *event_packet)
                 info->Num_Data_Packets_Can_Send += Tuple[0].Num_Completed_Packets;
             }
         }
-        hci_call_event_handler(HCI_EVT_EVENT_PACKET_RECEIVED, event_packet);
+        hci_call_events_handler(HCI_EVT_EVENT_PACKET_RECEIVED, event_packet);
     }
 }
 

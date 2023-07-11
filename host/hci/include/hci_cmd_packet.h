@@ -74,11 +74,11 @@ typedef struct HCI_LE_Set_Extended_Advertising_Enable_s {
     uint8_t Enable;
     uint8_t Num_Sets;
     HCI_LE_Set_Extended_Advertising_Enable_Set_t Sets[1];
-}HCI_LE_Set_Extended_Advertising_Enable_t;
+}__attribute__((packed)) HCI_LE_Set_Extended_Advertising_Enable_t;
 
 // HCI_LE_READ_BUFFER_SIZE_V2_OPCODE = (0x0060 | (0x08 << 10)),
 typedef struct HCI_LE_Read_Buffer_Size_v2_s {
-}HCI_LE_Read_Buffer_Size_v2_t;
+}__attribute__((packed)) HCI_LE_Read_Buffer_Size_v2_t;
 
 // HCI_LE_SET_HOST_FEATURE_OPCODE = (0x0074) | (0x08 << 10),
 typedef struct HCI_LE_Set_Host_Feature_s {
