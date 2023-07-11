@@ -44,7 +44,7 @@ void port_debug_out(uint8_t *data, uint16_t data_len)
 	}
 }
 
-void port_hci_out(void *data, uint16_t data_len)
+void port_btsnoop_out(void *data, uint16_t data_len)
 {
 	if(s_port_ui->hci_out) {
 		s_port_ui->hci_out(data, data_len);
