@@ -10,7 +10,9 @@ uint8_t port_ui_register(port_ui_t *port_ui)
 		&& port_ui->transport_send
 		&& port_ui->transport_receive
 		&& port_ui->async_call_func
-		&& port_ui->add_timer) {
+		&& port_ui->add_timer
+		&& port_ui->debug_out
+		&& port_ui->btsnoop_out) {
 		s_port_ui = port_ui;
 		return 0;
 	}
@@ -39,15 +41,15 @@ void port_add_timer(uint32_t timeout_ms, timeout_cb_t cb, void *param)
 
 void port_debug_out(uint8_t *data, uint16_t data_len)
 {
-	if(s_port_ui->debug_out) {
-		s_port_ui->debug_out(data, data_len);
-	}
+	s_port_ui->debug_out(data, data_len);
 }
 
-void port_btsnoop_out(void *data, uint16_t data_len)
+void port_btsnoop_out(uint8_t *data, uint16_t data_len)
 {
-	if(s_port_ui->hci_out) {
-		s_port_ui->hci_out(data, data_len);
-	}
+	s_port_ui->btsnoop_out(data, data_len);
 }
 
+uint64_t port_time_get(void)
+{
+	return s_port_ui->time_get();
+}

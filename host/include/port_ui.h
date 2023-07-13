@@ -10,6 +10,6 @@ void port_async_call_func(async_func_t func, void *param);
 void port_add_timer(uint32_t timeout_ms, timeout_cb_t cb, void *param);
 void port_debug_out(uint8_t *data, uint16_t data_len);
 void port_btsnoop_out(uint8_t *data, uint16_t data_len);
-// uint64_t port_time_get(void);
+uint64_t port_time_get(void);
 
 #endif //_PORT_UI_H

@@ -12,7 +12,8 @@ typedef struct {
 	void (*add_timer)(uint32_t timeout_ms, timeout_cb_t cb, void *param); //ms
 	void (*debug_out)(uint8_t *data, uint16_t data_len);
 	// void (*debug_out)(uint8_t* str, ...);
-	void (*hci_out)(uint8_t *data, uint16_t data_len);
+	void (*btsnoop_out)(uint8_t *data, uint16_t data_len);
+	uint64_t (*time_get)(void);
 } port_ui_t;
 
 uint8_t port_ui_register(port_ui_t *port_ui);

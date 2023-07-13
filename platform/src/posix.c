@@ -40,6 +40,8 @@ static fd_set s_descriptors_read = {0};
 static fd_set s_descriptors_write = {0};
 static int32_t s_pipe_fd[2] = {0};
 static int32_t s_uart_fd = 0;
+static int32_t s_btsnoop_fd = 0;
+static struct timeval start_tv = {0};
 
 typedef struct send_para_record_s {
     uint8_t need_to_send;
@@ -118,16 +120,25 @@ void posix_add_timer(uint32_t timeout_ms, timeout_cb_t cb, void *param)
     }
 }
 
-static void posix_debug_log(uint8_t *data, uint16_t data_len)
+static void posix_debug_out(uint8_t *data, uint16_t data_len)
 {
     // stdout
     write(1, data, data_len);
     return;
 }
 
-static void posix_hci_log(uint8_t *data, uint16_t data_len)
+static void posix_btsnoop_out(uint8_t *data, uint16_t data_len)
 {
+    write(s_btsnoop_fd, data, data_len);
     return;
+}
+
+uint64_t posix_time_get(void)
+{
+    struct timeval tv = {0};
+
+    gettimeofday(&tv, NULL);
+    return (((start_tv.tv_sec - tv.tv_sec) * 1000000) + (start_tv.tv_usec - tv.tv_usec)) / 1000; // ms
 }
 
 static port_ui_t posix_port_ui =  {
@@ -135,8 +146,8 @@ static port_ui_t posix_port_ui =  {
     .transport_receive = &posix_transport_receive,
     .async_call_func = &posix_async_call_func,
     .add_timer = &posix_add_timer,
-    .debug_out = &posix_debug_log,
-    .hci_out = &posix_hci_log
+    .debug_out = &posix_debug_out,
+    .btsnoop_out = &posix_btsnoop_out
 };
 
 static uint8_t hci_uart_open(void){
@@ -207,6 +218,9 @@ int32_t posix_loop_init(void)
 {
 	int32_t ret = 0;
 
+    // record start time
+    gettimeofday(&start_tv, NULL);
+    
 	// create pipe
     ret = pipe(s_pipe_fd);
     if (ret != 0){
@@ -215,6 +229,8 @@ int32_t posix_loop_init(void)
     }
 	// open uart
     hci_uart_open();
+    // open btsnoop file
+    s_btsnoop_fd = open("../../btsnoop.cfa", O_WRONLY | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
 	// start loop
 	is_loop = 1;
     // register port_ui
