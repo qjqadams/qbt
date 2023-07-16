@@ -1,9 +1,10 @@
 #include <stddef.h>
-#define DBG_LEVEL  (DBG_LEVEL_ASSERT)
+#define DBG_LEVEL  (DBG_LEVEL_INFO)
 #include "port_ui.h"
 #include "debug_log.h"
 #include "hci_h4_packet.h"
 #include "hci_transport_common.h" 
+#include "btsnoop_ui.h"
 
 #define HCI_RECEICE_BUFFER_SIZE (256)
 #define HCI_SEND_BUFFER_SIZE (256)
@@ -17,6 +18,7 @@ typedef enum parse_state_e {
     RECEIVE_PLAYLOAD,
 } parse_state_t;
 static uint8_t parse_st = 0;  // parse_state_t
+static hci_transport_sent_cb_t transport_h4_sent_cb = NULL;
 static uint8_t receive_data[HCI_RECEICE_BUFFER_SIZE] = {0};
 static uint8_t send_data[HCI_SEND_BUFFER_SIZE] = {0};
 
@@ -59,10 +61,15 @@ static void hci_transport_h4_parse_data(void)
             }
             break;
         case RECEIVE_PLAYLOAD:
+            // TODO: Determine packet type
             // call event handlers
-            DBG_IPRINTF("hci_transport_event_handle=%x\n", hci_transport_event_handle);
-            if(hci_transport_event_handle) {
-                hci_transport_event_handle(&h4_packet->hci_data.event_packet);
+            if(h4_packet->packet_type == HCI_EVENT_PACKET) {
+                btsnoop_recored_out(PACKET_DIRECTION_FLAG_RECEIVED | PACKET_COMMAND_FLAG_CMD_EVENT, (uint8_t *)h4_packet
+                    , sizeof(h4_packet->packet_type) + sizeof(h4_packet->hci_data.event_packet.header) + h4_packet->hci_data.event_packet.header.Parameter_Total_Length);
+                DBG_IPRINTF("hci_transport_event_handle=%x\n", hci_transport_event_handle);
+                if(hci_transport_event_handle) {
+                    hci_transport_event_handle(&h4_packet->hci_data.event_packet);
+                }
             }
             receive_len = sizeof(h4_packet->packet_type);
             receive_addr = (uint8_t *)h4_packet;
@@ -95,14 +102,31 @@ uint16_t hci_transport_h4_send_buffer_len_get(void)
     return HCI_SEND_BUFFER_SIZE - sizeof(((hci_h4_packet_t *)0)->packet_type);
 }
 
-static void hci_transport_h4_cmd_send(hci_cmd_packet_t *cmd_packet, uint16_t cmd_len, hci_transport_cmd_sent_cb_t sent_cb)
+static void hci_transport_h4_transport_sent_cb(void)
+{
+    hci_h4_packet_t *h4_packet = (hci_h4_packet_t *)send_data;
+
+    if(h4_packet->packet_type == HCI_CMD_PACKET) {
+        btsnoop_recored_out(PACKET_DIRECTION_FLAG_SENT | PACKET_COMMAND_FLAG_CMD_EVENT, (uint8_t *)h4_packet
+            , sizeof(h4_packet->packet_type) + sizeof(h4_packet->hci_data.cmd_packet.header) + h4_packet->hci_data.cmd_packet.header.Parameter_Total_Length);
+        if(transport_h4_sent_cb) {
+            transport_h4_sent_cb();
+        }
+    }
+}
+
+static void hci_transport_h4_cmd_send(hci_cmd_packet_t *cmd_packet, hci_transport_sent_cb_t sent_cb)
 {
     hci_h4_packet_t *h4_packet = (hci_h4_packet_t *)send_data;
 
     if(cmd_packet == &h4_packet->hci_data.cmd_packet) {
         h4_packet->packet_type = HCI_CMD_PACKET;
-        DBG_IPRINTF("hci_transport_h4_cmd_send %x %x %x %x len=%x\n", send_data[0], send_data[1], send_data[2], send_data[3], cmd_len);
-        port_transport_send((uint8_t *)h4_packet, cmd_len + sizeof(h4_packet->packet_type), sent_cb);
+        DBG_IPRINTF("hci_transport_h4_cmd_send %x %x %x %x len=%x\n", send_data[0], send_data[1], send_data[2], send_data[3]
+            , sizeof(h4_packet->packet_type) + sizeof(h4_packet->hci_data.cmd_packet.header) + h4_packet->hci_data.cmd_packet.header.Parameter_Total_Length);
+        transport_h4_sent_cb = sent_cb;
+        port_transport_send((uint8_t *)h4_packet
+            , sizeof(h4_packet->packet_type) + sizeof(h4_packet->hci_data.cmd_packet.header) + h4_packet->hci_data.cmd_packet.header.Parameter_Total_Length
+            , hci_transport_h4_transport_sent_cb);
     }
     else {
         DBG_WPRINTF("hci_transport_h4_send_buffer_get: cmd_packet addr error!!!\n");
@@ -113,8 +137,12 @@ static void hci_transport_h4_init(hci_transport_event_handle_t event_handle, hci
 {
     hci_h4_packet_t *h4_packet = (hci_h4_packet_t *)receive_data;
 
+    // init btsnoop
+    btsnoop_init(HCI_UART);
+    // set handle 
     hci_transport_event_handle = event_handle;
     hci_transport_acl_handle = acl_handle;
+    // start
     parse_st = RECEIVE_PACKET_TYPE;
     port_transport_receive((uint8_t *)h4_packet, sizeof(h4_packet->packet_type), hci_transport_h4_parse_data);
     DBG_IPRINTF("hci_transport_h4_init\n");

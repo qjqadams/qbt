@@ -1,7 +1,6 @@
 #ifndef _BTSNOOP_PACKET_H
 #define _BTSNOOP_PACKET_H
 
-
 #if 0
 
 // header
@@ -26,27 +25,16 @@ Timestamp_Microseconds  // 毫秒，此部分是是从公元0年1月1号午夜�
 packet_data  // 就是transport数据了，此部分我们是H4，所以就是H4数据
 #endif
 
-#define UN_ENCAPSULATED_HCI  (1001)  // H1 1001
-#define HCI_UART  (1002)  // H4 1002
-#define HCI_BSCP  (1003)  // 1003
-#define HCI_SERIAL  (1004)  // H5 1004
-// Unassigned  // 1005-4294967295
-
 typedef struct btsnoop_file_header_s {
     uint8_t Identification_Pattern[8];
     uint32_t Verdion_Number_Be;
     uint32_t Datalink_Type_Be;
 } __attribute__((packed)) brsnoop_file_header_t;
 
-#define PACKET_DIRECTION_FLAG_SENT  (0)
-#define PACKET_DIRECTION_FLAG_RECEIVED  (1)
-#define PACKET_COMMAND_FLAG_DATA  (0 << 1)
-#define PACKET_COMMAND_FLAG_CMD_EVENT  (1 << 1)
-
 typedef struct btsnoop_recored_header_s {
     uint32_t Original_Length_Be;
     uint32_t Included_Length_Be;
-    uint32_t Packet_Flags_Be;
+    uint32_t Packet_Flags_Be;  // 
     uint32_t Cumulative_Drops_Be;
     uint64_t Timestamp_Microseconds_Be;
 } __attribute__((packed)) btsnoop_recored_header_t;

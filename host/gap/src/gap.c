@@ -171,7 +171,7 @@ void gap_undirected_connectable_mode_fsm(gap_peripheral_role_info_t *peripheral_
         cmd_param->Secondary_Advertising_PHY = 2;  // PHY_LE_2M
         cmd_param->Advertising_SID = 1;
         cmd_param->Scan_Request_Notification_Enable = false;
-        hci_cmd_packet_send(cmd_packet, sizeof(cmd_packet->header)+sizeof(HCI_LE_Set_Extended_Advertising_Parameters_v2_t));
+        hci_cmd_packet_send(cmd_packet);
     }
     else if((peripheral_info->state == GAP_PERIPHERAL_WAITING_CMD_COMPLETED) 
         && (peripheral_info->indication == GAP_HCI_CMD_COMPLETE_EVENT_RECEIVED_IND)) {
@@ -192,10 +192,16 @@ void gap_undirected_connectable_mode_fsm(gap_peripheral_role_info_t *peripheral_
             hci_cmd_can_send_notification_add(&peripheral_info->notification_node);
         }
         else if(HCI_Command_Complete->Command_Opcode == HCI_LE_SET_EXTENDED_ADVERTISING_ENABLE_OPCODE) {
+            gap_evt_modes_changed_param_t param = {0};
+
             // change state
             peripheral_info->state = GAP_PERIPHERAL_ADVERTISING;
             peripheral_info->modes |= GAP_UNDIRECTED_CONNECTABLE_MODE;
+            peripheral_info->mode_fsm = NULL;
             DBG_IPRINTF("Enter GAP_UNDIRECTED_CONNECTABLE_MODE\n");
+            param.Advertising_Handle = peripheral_info->Advertising_Handle;
+            param.modes = peripheral_info->modes;
+            gap_call_event_handler(GAP_EVT_MODES_CHANGED, &param);
         }
     }
     else if((peripheral_info->state == GAP_PERIPHERAL_WAITING_TO_SEND_ADV_DATA) 
@@ -207,7 +213,6 @@ void gap_undirected_connectable_mode_fsm(gap_peripheral_role_info_t *peripheral_
         // send adv data
         cmd_packet = hci_cmd_send_buffer_get();
         cmd_packet->header.OpCode = HCI_LE_SET_EXTENDED_ADVERTISING_DATA_OPCODE;
-        cmd_packet->header.Parameter_Total_Length = sizeof(HCI_LE_Set_Extended_Advertising_Data_t);
         cmd_param = &cmd_packet->Parameter.HCI_LE_Set_Extended_Advertising_Data;
         cmd_param->Advertising_Handle = peripheral_info->Advertising_Handle;
         cmd_param->Operation = 0x3;
@@ -215,13 +220,14 @@ void gap_undirected_connectable_mode_fsm(gap_peripheral_role_info_t *peripheral_
         cmd_param->Advertising_Data[0] = 0x2;  // L
         cmd_param->Advertising_Data[1] = 0x01;  // T=flag
         cmd_param->Advertising_Data[2] = 0x1;
-        // cmd_param->Advertising_Data[3] = 0x4;  // L
-        // cmd_param->Advertising_Data[4] = 0x9;  // T=Complete local name
-        // cmd_param->Advertising_Data[5] = 'q';
-        // cmd_param->Advertising_Data[6] = 'j';
-        // cmd_param->Advertising_Data[7] = 'q';
-        cmd_param->Advertising_Data_Length = 3;
-        hci_cmd_packet_send(cmd_packet, sizeof(cmd_packet->header)+sizeof(HCI_LE_Set_Extended_Advertising_Data_t)+cmd_param->Advertising_Data_Length-1);
+        cmd_param->Advertising_Data[3] = 0x4;  // L
+        cmd_param->Advertising_Data[4] = 0x9;  // T=Complete local name
+        cmd_param->Advertising_Data[5] = 'q';
+        cmd_param->Advertising_Data[6] = 'j';
+        cmd_param->Advertising_Data[7] = 'q';
+        cmd_param->Advertising_Data_Length = 8;
+        cmd_packet->header.Parameter_Total_Length = sizeof(HCI_LE_Set_Extended_Advertising_Data_t) - 1 + cmd_param->Advertising_Data_Length;
+        hci_cmd_packet_send(cmd_packet);
     }
     else if((peripheral_info->state == GAP_PERIPHERAL_WAITING_TO_ENABLE_ADV) 
         && (peripheral_info->indication == GAP_HCI_CMD_CAN_SEND_NOW_IND)) {
@@ -239,11 +245,7 @@ void gap_undirected_connectable_mode_fsm(gap_peripheral_role_info_t *peripheral_
         cmd_param->Sets[0].Advertising_Handle = peripheral_info->Advertising_Handle;
         cmd_param->Sets[0].Duration = 0;
         cmd_param->Sets[0].Max_Extended_Advertising_Events = 0;
-        hci_cmd_packet_send(cmd_packet, sizeof(cmd_packet->header)+sizeof(HCI_LE_Set_Extended_Advertising_Enable_t));
-    }
-    else if((peripheral_info->state == GAP_PERIPHERAL_ADVERTISING) 
-        && (peripheral_info->indication == GAP_GENERAL_DISCOVERABLE_MODE_ENTER_IND)) {
-
+        hci_cmd_packet_send(cmd_packet);
     }
     else {
         DBG_WPRINTF("gap_undirected_connectable_mode_fsm: unkonw state=%x and indication%x\n", peripheral_info->state, peripheral_info->indication);

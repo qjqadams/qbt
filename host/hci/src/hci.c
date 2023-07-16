@@ -113,7 +113,7 @@ static void hci_event_packet_handle(hci_event_packet_t *event_packet)
     // for(uint16_t tmp=0; tmp < event_packet->header.Parameter_Total_Length; tmp++) {
 	// 	DBG_IPRINTF("%x-", *((uint8_t *)&event_packet->Event_Parameter + tmp));
 	// }
-    DBG_IPRINTF("hci_event_packet_handle: init_state=%x event_code=%x\n", hci_context.init_state, event_packet->header.Event_Code);
+    DBG_IPRINTF("hci_event_packet_handle: init_state=%x event_code=%x event_packet=%x\n", hci_context.init_state, event_packet->header.Event_Code, event_packet);
     if(hci_context.init_state != HCI_INIT_COMPLETE) {
         if(event_packet->header.Event_Code == HCI_COMMAND_COMPLETE_EVENT_CODE) {
             hci_cmd_packet_t *cmd_packet = (hci_cmd_packet_t *)hci_context.transport->send_buffer_get();
@@ -126,7 +126,7 @@ static void hci_event_packet_handle(hci_event_packet_t *event_packet)
                 DBG_IPRINTF("HCI_RESET_OPCODE: status=%x\n", event_packet->Event_Parameter.HCI_Command_Complete.Return_Parameters.HCI_Reset_Return.Status);
                 cmd_packet->header.OpCode = HCI_LE_READ_SUPPORTED_STATES_OPCODE;
                 cmd_packet->header.Parameter_Total_Length = sizeof(HCI_LE_Read_Supported_States_t);
-                hci_context.transport->cmd_send(cmd_packet, sizeof(cmd_packet->header)+sizeof(HCI_LE_Read_Supported_States_t), NULL);
+                hci_context.transport->cmd_send(cmd_packet, NULL);
                 break;
             case HCI_LE_READ_SUPPORTED_STATES_OPCODE:{
                 uint8_t *LE_States = event_packet->Event_Parameter.HCI_Command_Complete.Return_Parameters.HCI_LE_Read_Supported_States_Return.LE_States;
@@ -135,7 +135,7 @@ static void hci_event_packet_handle(hci_event_packet_t *event_packet)
                     , LE_States[0], LE_States[1], LE_States[2], LE_States[3], LE_States[4], LE_States[5], LE_States[6], LE_States[7]);
                 cmd_packet->header.OpCode = HCI_READ_BD_ADDR_OPCODE;
                 cmd_packet->header.Parameter_Total_Length = sizeof(HCI_Read_BD_ADDR_t);
-                hci_context.transport->cmd_send(cmd_packet, sizeof(cmd_packet->header)+sizeof(HCI_Read_BD_ADDR_t), NULL);
+                hci_context.transport->cmd_send(cmd_packet, NULL);
                 break;
             }
             case HCI_READ_BD_ADDR_OPCODE:{
@@ -145,7 +145,7 @@ static void hci_event_packet_handle(hci_event_packet_t *event_packet)
                 memcpy(hci_context.BD_ADDR, BD_ADDR, sizeof(hci_context.BD_ADDR));
                 cmd_packet->header.OpCode = HCI_LE_READ_BUFFER_SIZE_V2_OPCODE;
                 cmd_packet->header.Parameter_Total_Length = sizeof(HCI_LE_Read_Buffer_Size_v2_t);
-                hci_context.transport->cmd_send(cmd_packet, sizeof(cmd_packet->header)+sizeof(HCI_LE_Read_Buffer_Size_v2_t), NULL);
+                hci_context.transport->cmd_send(cmd_packet, NULL);
                 break;
             }
             case HCI_LE_READ_BUFFER_SIZE_V2_OPCODE:{
@@ -162,7 +162,7 @@ static void hci_event_packet_handle(hci_event_packet_t *event_packet)
                     , hci_context.LE_ACL_Data_Packet_Length, hci_context.Total_Num_LE_ACL_Data_Packets, hci_context.ISO_Data_Packet_Length, hci_context.Total_Num_ISO_Data_Packets);
                 cmd_packet->header.OpCode = HCI_LE_READ_LOCAL_SUPPORTED_FEATURES_OPCODE;
                 cmd_packet->header.Parameter_Total_Length = sizeof(HCI_LE_Read_Local_Supported_Features_t);
-                hci_context.transport->cmd_send(cmd_packet, sizeof(cmd_packet->header)+sizeof(HCI_LE_Read_Local_Supported_Features_t), NULL);
+                hci_context.transport->cmd_send(cmd_packet, NULL);
                 break;
             }
             case HCI_LE_READ_LOCAL_SUPPORTED_FEATURES_OPCODE:{
@@ -280,9 +280,9 @@ hci_cmd_packet_t *hci_cmd_send_buffer_get(void)
     return (hci_cmd_packet_t *)hci_context.transport->send_buffer_get();
 }
 
-void hci_cmd_packet_send(hci_cmd_packet_t *cmd_packet, uint16_t cmd_packet_len)
+void hci_cmd_packet_send(hci_cmd_packet_t *cmd_packet)
 {
-    hci_context.transport->cmd_send(cmd_packet, cmd_packet_len, hci_cmd_packet_sent_cb);
+    hci_context.transport->cmd_send(cmd_packet, hci_cmd_packet_sent_cb);
 }
 
 void hci_cmd_can_send_notification_add(hci_cmd_notification_node_t *notification_node)
@@ -325,7 +325,7 @@ void hci_init(transport_type_t transport_type)
         cmd_packet = (hci_cmd_packet_t *)hci_context.transport->send_buffer_get();
         cmd_packet->header.OpCode = HCI_RESET_OPCODE;
         cmd_packet->header.Parameter_Total_Length = sizeof(HCI_Reset_t);
-        hci_context.transport->cmd_send(cmd_packet, sizeof(cmd_packet->header)+sizeof(HCI_Reset_t), NULL);
+        hci_context.transport->cmd_send(cmd_packet, NULL);
     }
     else {
         DBG_WPRINTF("hci_init: transport_type=%x unknow!!!\n", transport_type);

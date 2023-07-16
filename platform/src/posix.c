@@ -138,7 +138,7 @@ uint64_t posix_time_get(void)
     struct timeval tv = {0};
 
     gettimeofday(&tv, NULL);
-    return (((start_tv.tv_sec - tv.tv_sec) * 1000000) + (start_tv.tv_usec - tv.tv_usec)) / 1000; // ms
+    return (((tv.tv_sec - start_tv.tv_sec) * 1000000) + (tv.tv_usec - start_tv.tv_usec)) / 1000; // ms
 }
 
 static port_ui_t posix_port_ui =  {
@@ -147,7 +147,8 @@ static port_ui_t posix_port_ui =  {
     .async_call_func = &posix_async_call_func,
     .add_timer = &posix_add_timer,
     .debug_out = &posix_debug_out,
-    .btsnoop_out = &posix_btsnoop_out
+    .btsnoop_out = &posix_btsnoop_out,
+    .time_get = &posix_time_get,
 };
 
 static uint8_t hci_uart_open(void){
@@ -230,7 +231,7 @@ int32_t posix_loop_init(void)
 	// open uart
     hci_uart_open();
     // open btsnoop file
-    s_btsnoop_fd = open("../../btsnoop.cfa", O_WRONLY | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
+    s_btsnoop_fd = open("./btsnoop.cfa", O_WRONLY | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
 	// start loop
 	is_loop = 1;
     // register port_ui
