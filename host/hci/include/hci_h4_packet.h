@@ -8,11 +8,11 @@
 
 // h4 packet
 typedef enum hci_h4_packet_type_e {
-    HCI_CMD_PACKET = 0x1,
-    HCI_ACL_PACKET = 0x2,
-    HCI_SCO_PACKET = 0x3,
-    HCI_EVENT_PACKET = 0x4,
-    HCI_ISO_PACKET = 0x5,
+    HCI_H4_CMD_PACKET = 0x1,
+    HCI_H4_ACL_PACKET = 0x2,
+    HCI_H4_SCO_PACKET = 0x3,
+    HCI_H4_EVENT_PACKET = 0x4,
+    HCI_H4_ISO_PACKET = 0x5,
 } hci_h4_packet_type_t;
 
 typedef union hci_data_u {

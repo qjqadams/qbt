@@ -24,4 +24,11 @@ typedef struct hci_cmd_notification_node_s {
     void *param;
 } hci_cmd_notification_node_t;
 
+typedef struct hci_acl_notification_node_s {
+    struct node_s *next;
+    uint16_t Connection_Handle;
+    hci_notification_cb_t cb;
+    void *param;
+} hci_acl_notification_node_t;
+
 #endif  // _HCI_COMMON_H
