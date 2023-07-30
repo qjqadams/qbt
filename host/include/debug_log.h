@@ -18,13 +18,13 @@
 #endif
 
 #if (DBG_LEVEL_ERROR <= DBG_LEVEL)
-#define DBG_EPRINTF(format, ...) dbg_printf(format,  ## __VA_ARGS__)
+#define DBG_EPRINTF(format, ...) dbg_printf("error:"format,  ## __VA_ARGS__)
 #else
 #define DBG_EPRINTF(...)
 #endif
 
 #if (DBG_LEVEL_WARNING <= DBG_LEVEL)
-#define DBG_WPRINTF(format, ...) dbg_printf(format,  ## __VA_ARGS__)
+#define DBG_WPRINTF(format, ...) dbg_printf("warnning:"format,  ## __VA_ARGS__)
 #else
 #define DBG_WPRINTF(...)
 #endif
