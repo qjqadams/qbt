@@ -7,13 +7,13 @@
 #include "hci_iso_packet.h"
 
 // h4 packet
-typedef enum hci_packet_type_e {
+typedef enum hci_h4_packet_type_e {
     HCI_CMD_PACKET = 0x1,
     HCI_ACL_PACKET = 0x2,
     HCI_SCO_PACKET = 0x3,
     HCI_EVENT_PACKET = 0x4,
     HCI_ISO_PACKET = 0x5,
-} hci_packet_type_t;
+} hci_h4_packet_type_t;
 
 typedef union hci_data_u {
     hci_cmd_packet_t cmd_packet;
@@ -23,7 +23,7 @@ typedef union hci_data_u {
 } __attribute__((packed)) hci_data_t;
 
 typedef struct hci_h4_packet_s {
-    uint8_t packet_type;  // hci_packet_type_t
+    uint8_t packet_type;  // hci_h4_packet_type_t
     hci_data_t hci_data;
 } __attribute__((packed)) hci_h4_packet_t;
 

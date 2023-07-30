@@ -170,6 +170,50 @@ static void hci_event_packet_handle(hci_event_packet_t *event_packet)
 
                 DBG_IPRINTF("HCI_LE_READ_LOCAL_SUPPORTED_FEATURES_OPCODE LE_Features=%x %x %x %x %x %x %x %x\n"
                     , LE_Features[0], LE_Features[1], LE_Features[2], LE_Features[3], LE_Features[4], LE_Features[5], LE_Features[6], LE_Features[7]);
+                cmd_packet->header.OpCode = HCI_SET_EVENT_MASK_OPCODE;
+                cmd_packet->header.Parameter_Total_Length = sizeof(HCI_Set_Event_Mask_t);
+                cmd_packet->Parameter.HCI_Set_Event_Mask.Event_Mask[0] = 0xFF;
+                cmd_packet->Parameter.HCI_Set_Event_Mask.Event_Mask[1] = 0xFF;
+                cmd_packet->Parameter.HCI_Set_Event_Mask.Event_Mask[2] = 0xFF;
+                cmd_packet->Parameter.HCI_Set_Event_Mask.Event_Mask[3] = 0xFF;
+                cmd_packet->Parameter.HCI_Set_Event_Mask.Event_Mask[4] = 0xFF;
+                cmd_packet->Parameter.HCI_Set_Event_Mask.Event_Mask[5] = 0xFF;
+                cmd_packet->Parameter.HCI_Set_Event_Mask.Event_Mask[6] = 0xFF;
+                cmd_packet->Parameter.HCI_Set_Event_Mask.Event_Mask[7] = 0x3F;
+                hci_context.transport->cmd_send(cmd_packet, NULL);
+                break;
+            }
+            case HCI_SET_EVENT_MASK_OPCODE: {
+                uint8_t Status = event_packet->Event_Parameter.HCI_Command_Complete.Return_Parameters.HCI_Set_Event_Mask_Return.Status;
+
+                DBG_IPRINTF("HCI_SET_EVENT_MASK_OPCODE Status=0x%x\n", Status);
+                cmd_packet->header.OpCode = HCI_LE_SET_EVENT_MASK_OPCODE;
+                cmd_packet->header.Parameter_Total_Length = sizeof(HCI_LE_Set_Event_Mask_t);
+                cmd_packet->Parameter.HCI_LE_Set_Event_Mask.LE_Event_Mask[0] = 0xFF;
+                cmd_packet->Parameter.HCI_LE_Set_Event_Mask.LE_Event_Mask[1] = 0xFF;
+                cmd_packet->Parameter.HCI_LE_Set_Event_Mask.LE_Event_Mask[2] = 0xFF;
+                cmd_packet->Parameter.HCI_LE_Set_Event_Mask.LE_Event_Mask[3] = 0x7F;
+                cmd_packet->Parameter.HCI_LE_Set_Event_Mask.LE_Event_Mask[4] = 0x06;
+                cmd_packet->Parameter.HCI_LE_Set_Event_Mask.LE_Event_Mask[5] = 0x00;
+                cmd_packet->Parameter.HCI_LE_Set_Event_Mask.LE_Event_Mask[6] = 0x00;
+                cmd_packet->Parameter.HCI_LE_Set_Event_Mask.LE_Event_Mask[7] = 0x00;
+                hci_context.transport->cmd_send(cmd_packet, NULL);
+                break;
+            }
+            case HCI_LE_SET_EVENT_MASK_OPCODE: {
+                uint8_t Status = event_packet->Event_Parameter.HCI_Command_Complete.Return_Parameters.HCI_LE_Set_Event_Mask_Return.Status;
+
+                DBG_IPRINTF("HCI_LE_SET_EVENT_MASK_OPCODE Status=0x%x\n", Status);
+                cmd_packet->header.OpCode = HCI_LE_SET_HOST_FEATURE_OPCODE;
+                cmd_packet->Parameter.HCI_LE_Set_Host_Feature.Bit_Number = 0x26;
+                cmd_packet->Parameter.HCI_LE_Set_Host_Feature.Bit_Value = 0x01;
+                hci_context.transport->cmd_send(cmd_packet, NULL);
+                break;
+            }
+            case HCI_LE_SET_HOST_FEATURE_OPCODE: {
+                uint8_t Status = event_packet->Event_Parameter.HCI_Command_Complete.Return_Parameters.HCI_LE_Set_Host_Feature_Return.Status;
+
+                DBG_IPRINTF("HCI_LE_SET_HOST_FEATURE_OPCODE Status=0x%x\n", Status);
                 // init complete
                 hci_context.init_state = HCI_INIT_COMPLETE;
                 hci_context.hci_send_ready = true;

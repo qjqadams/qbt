@@ -65,7 +65,7 @@ static void gap_events_handle(uint16_t event_id, void *param)
     }
     else if(event_id == GAP_EVT_PERIPHERAL_MODES_ENTER_FINISHED) {
         DBG_IPRINTF("GAP_EVT_PERIPHERAL_MODES_ENTER_FINISHED\n");
-        port_add_timer(20000, gap_test_timeout_cb, (void *)(uintptr_t)event_id);
+        // port_add_timer(20000, gap_test_timeout_cb, (void *)(uintptr_t)event_id);
     }
     else if(event_id == GAP_EVT_PERIPHERAL_MODES_EXIT_FINISHED) {
         DBG_IPRINTF("GAP_EVT_PERIPHERAL_MODES_EXIT_FINISHED\n");

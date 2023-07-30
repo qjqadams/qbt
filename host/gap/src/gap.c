@@ -21,6 +21,7 @@ typedef enum gap_peripheral_state_e {
     GAP_PERIPHERAL_WAITING_CMD_COMPLETED,
     GAP_PERIPHERAL_ADVERTISING,
     GAP_PERIPHERAL_WAITING_TO_DISABLE_ADV,
+    GAP_PERIPHERAL_ACL_CONNECTED,
 } gap_peripheral_state_t;
 
 typedef enum gap_peripheral_procedure_e {
@@ -28,6 +29,7 @@ typedef enum gap_peripheral_procedure_e {
     GAP_PERIPHERAL_PROCEDURE_MODES_ENTER,
     GAP_PERIPHERAL_PROCEDURE_MODES_EXIT,
     GAP_PERIPHERAL_PROCEDURE_CONNECTION_PARAMETER_UPDATE,
+    GAP_PERIPHERAL_PROCEDURE_CONNECTION_COMPLETE,
 } gap_peripheral_procedure_t;
 
 typedef enum gap_ind_e {
@@ -36,6 +38,7 @@ typedef enum gap_ind_e {
     GAP_HCI_CMD_CAN_SEND_NOW_IND,
     GAP_HCI_CMD_COMPLETE_EVENT_RECEIVED_IND,
     GAP_PERIPHERAL_MODES_EXIT_IND,
+    HCI_LE_ENHANCED_CONNECTION_COMPLETE_V1_RECEIVED_IND,
 } gap_ind_t;
 
 typedef void (*gap_mode_fsm_t)(void *role_info);
@@ -50,6 +53,7 @@ typedef struct gap_peripheral_role_info_s {
     uint8_t Advertising_Handle;
     gap_peripheral_procedure_t ingoning_procedure;
     uint8_t name[16];
+    uint16_t Connection_Handle;
     gap_peripheral_modes_t modes;
     gap_peripheral_state_t state;
     gap_ind_t indication;
@@ -167,12 +171,12 @@ static void gap_peripheral_mode_fsm(gap_peripheral_role_info_t *peripheral_info)
         else {
             cmd_param->Advertising_Event_Properties = 0x1;  // externded Connectable advertising
         }
-        cmd_param->Primary_Advertising_Interval_Min[0] = 0x000032 & 0xFF;
-        cmd_param->Primary_Advertising_Interval_Min[1] = (0x000032 >> 8) & 0xFF;
-        cmd_param->Primary_Advertising_Interval_Min[2] = (0x000032 >> 16) & 0xFF;
-        cmd_param->Primary_Advertising_Interval_Max[0] = 0x000032 & 0xFF;
-        cmd_param->Primary_Advertising_Interval_Max[1] = (0x000032 >> 8) & 0xFF;
-        cmd_param->Primary_Advertising_Interval_Max[2] = (0x000032 >> 16) & 0xFF;
+        cmd_param->Primary_Advertising_Interval_Min[0] = 0x000200 & 0xFF;
+        cmd_param->Primary_Advertising_Interval_Min[1] = (0x000200 >> 8) & 0xFF;
+        cmd_param->Primary_Advertising_Interval_Min[2] = (0x000200 >> 16) & 0xFF;
+        cmd_param->Primary_Advertising_Interval_Max[0] = 0x000300 & 0xFF;
+        cmd_param->Primary_Advertising_Interval_Max[1] = (0x000300 >> 8) & 0xFF;
+        cmd_param->Primary_Advertising_Interval_Max[2] = (0x000300 >> 16) & 0xFF;
         cmd_param->Primary_Advertising_Channel_Map = 0x7;
         cmd_param->Own_Address_Type = 0;  // public
         cmd_param->Peer_Address_Type = 0;
@@ -258,6 +262,7 @@ static void gap_peripheral_mode_fsm(gap_peripheral_role_info_t *peripheral_info)
         // 3    Simultaneous LE and BR/EDR to Same Device Capable (Controller). Bit 49 of LMP Feature Mask Definitions (Page 0)
         // 4    Previously Used
         // 5..7 Reserved for future use
+        cmd_param->Advertising_Data[2] = 0x4;
         if(peripheral_info->modes.discovery_mode == GAP_NON_DISCOVERABLE_MODE) {
             cmd_param->Advertising_Data[2] &= 0x0C;
         }
@@ -326,6 +331,14 @@ static void gap_peripheral_mode_fsm(gap_peripheral_role_info_t *peripheral_info)
         cmd_param->Sets[0].Duration = 0;
         cmd_param->Sets[0].Max_Extended_Advertising_Events = 0;
         hci_cmd_packet_send(cmd_packet);
+    }
+    else if((peripheral_info->state == GAP_PERIPHERAL_ADVERTISING)
+        && (peripheral_info->indication == HCI_LE_ENHANCED_CONNECTION_COMPLETE_V1_RECEIVED_IND)) {
+        HCI_LE_Enhanced_Connection_Complete_v1_t *HCI_LE_Enhanced_Connection_Complete_v1 = peripheral_info->param;
+        
+        peripheral_info->state = GAP_PERIPHERAL_ACL_CONNECTED;
+        peripheral_info->ingoning_procedure = GAP_PERIPHERAL_PROCEDURE_NULL;
+        peripheral_info->Connection_Handle = HCI_LE_Enhanced_Connection_Complete_v1->Connection_Handle;
     }
     else {
         DBG_WPRINTF("gap_peripheral_mode_fsm: unkonw state=%x and indication%x\n", peripheral_info->state, peripheral_info->indication);
@@ -412,6 +425,25 @@ static void gap_hci_events_handler(uint16_t event_id, void *param)
             }
             default:
                 break;
+            }
+        }
+        else if(event_packet->header.Event_Code == HCI_LE_ENHANCED_CONNECTION_COMPLETE_V1_SUBEVENT_CODE) {
+            gap_role_info_container_t *role_info_container = NULL;
+            uint8_t i = 0;
+
+            role_info_container = gap_context.role_info_container;
+            DBG_IPRINTF("HCI_LE_ENHANCED_CONNECTION_COMPLETE_V1_SUBEVENT_CODE: Connection_Handle=%x\n", event_packet->Event_Parameter.HCI_LE_Enhanced_Connection_Complete_v1.Connection_Handle);
+            // find fsm
+            for(; i < MAX_NUM_GAP_ROLE; i++) {
+                if(role_info_container[i].is_valid) {
+                    if((role_info_container[i].role == GAP_PERIPHERAL_ROLE) && !role_info_container[i].role_info.peripheral.ingoning_procedure
+                        && (role_info_container[i].role_info.peripheral.state == GAP_PERIPHERAL_ADVERTISING)) {
+                        role_info_container->role_info.peripheral.ingoning_procedure = GAP_PERIPHERAL_PROCEDURE_CONNECTION_COMPLETE;
+                        role_info_container[i].role_info.peripheral.indication = HCI_LE_ENHANCED_CONNECTION_COMPLETE_V1_RECEIVED_IND;
+                        role_info_container[i].role_info.peripheral.param = &event_packet->Event_Parameter.HCI_LE_Enhanced_Connection_Complete_v1;
+                        gap_peripheral_mode_fsm(&role_info_container[i].role_info.peripheral);
+                    }
+                }
             }
         }
     }

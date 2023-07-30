@@ -1,5 +1,5 @@
 #include <stddef.h>
-#define DBG_LEVEL  (DBG_LEVEL_INFO)
+#define DBG_LEVEL  (DBG_LEVEL_WARNING)
 #include "port_ui.h"
 #include "debug_log.h"
 #include "hci_h4_packet.h"
@@ -28,38 +28,53 @@ static void hci_transport_h4_parse_data(void)
     uint8_t *receive_addr = NULL;
     hci_h4_packet_t *h4_packet = (hci_h4_packet_t *)receive_data;
 
+    DBG_IPRINTF("hci_transport_h4_parse_data: parse_st=0x%x\n", parse_st);
     switch (parse_st) {
         case RECEIVE_PACKET_TYPE:
+            DBG_IPRINTF("packet_type=0x%x\n", h4_packet->packet_type);
             if(h4_packet->packet_type == HCI_EVENT_PACKET) {
                 receive_len = sizeof(h4_packet->hci_data.event_packet.header);
                 receive_addr = (uint8_t *)&h4_packet->hci_data.event_packet.header;
-                parse_st = RECEIVE_EVENT_HEADER;
             }
             else if(h4_packet->packet_type == HCI_ACL_PACKET) {
-
+                receive_len = sizeof(h4_packet->hci_data.acl_packet.header);
+                receive_addr = (uint8_t *)&h4_packet->hci_data.acl_packet.header;
             }
-            else if(h4_packet->packet_type == HCI_SCO_PACKET) {
+            // else if(h4_packet->packet_type == HCI_SCO_PACKET) {
 
-            }
-            else if(h4_packet->packet_type == HCI_ISO_PACKET) {
+            // }
+            // else if(h4_packet->packet_type == HCI_ISO_PACKET) {
 
-            }
+            // }
             else {
                 DBG_EPRINTF("hci_transport_h4_parse_data: error!!! unknow packet type!!!\n");
             }
+            parse_st = RECEIVE_EVENT_HEADER;
             break;
-        case RECEIVE_EVENT_HEADER:
-            receive_len = h4_packet->hci_data.event_packet.header.Parameter_Total_Length;
-            if(receive_len > (HCI_RECEICE_BUFFER_SIZE - sizeof(h4_packet->hci_data.event_packet.header))) {
-                receive_len = sizeof(h4_packet->packet_type);
-                receive_addr = (uint8_t *)h4_packet;
-                parse_st = RECEIVE_PACKET_TYPE;
+        case RECEIVE_EVENT_HEADER: {
+            uint8_t header_len = 0;
+
+            if(h4_packet->packet_type == HCI_EVENT_PACKET) {
+                receive_len = h4_packet->hci_data.event_packet.header.Parameter_Total_Length;
+                header_len = sizeof(h4_packet->hci_data.event_packet.header);
+                receive_addr = (uint8_t *)&h4_packet->hci_data.event_packet.Event_Parameter;
+            }
+            else if(h4_packet->packet_type == HCI_ACL_PACKET) {
+                receive_len = h4_packet->hci_data.acl_packet.header.Data_Total_Length;
+                header_len = sizeof(h4_packet->hci_data.acl_packet.header);
+                receive_addr = (uint8_t *)&h4_packet->hci_data.acl_packet.Data;
             }
             else {
-                receive_addr = (uint8_t *)&h4_packet->hci_data.event_packet.Event_Parameter;
+                DBG_EPRINTF("hci_transport_h4_parse_data: unknow packet type=0x%x\n", h4_packet->packet_type);
+            }
+            if((receive_len + header_len) > HCI_RECEICE_BUFFER_SIZE) {
+                DBG_EPRINTF("hci_transport_h4_parse_data: The packet length=0x%x is greater than HCI_RECEICE_BUFFER_SIZE=0x%x!!!\n", receive_len + header_len, HCI_RECEICE_BUFFER_SIZE);
+            }
+            else {
                 parse_st = RECEIVE_PLAYLOAD;
             }
             break;
+        }
         case RECEIVE_PLAYLOAD:
             // TODO: Determine packet type
             // call event handlers
@@ -70,6 +85,17 @@ static void hci_transport_h4_parse_data(void)
                 if(hci_transport_event_handle) {
                     hci_transport_event_handle(&h4_packet->hci_data.event_packet);
                 }
+            }
+            else if(h4_packet->packet_type == HCI_ACL_PACKET) {
+                btsnoop_recored_out(PACKET_DIRECTION_FLAG_RECEIVED | PACKET_COMMAND_FLAG_DATA, (uint8_t *)h4_packet
+                    , sizeof(h4_packet->packet_type) + sizeof(h4_packet->hci_data.acl_packet.header) + h4_packet->hci_data.acl_packet.header.Data_Total_Length);
+                DBG_IPRINTF("hci_transport_acl_handle=%x\n", hci_transport_acl_handle);
+                if(hci_transport_acl_handle) {
+                    hci_transport_acl_handle(&h4_packet->hci_data.acl_packet);
+                }
+            }
+            else {
+                DBG_EPRINTF("hci_transport_h4_parse_data: unknow packet type=0x%x\n", h4_packet->packet_type);
             }
             receive_len = sizeof(h4_packet->packet_type);
             receive_addr = (uint8_t *)h4_packet;
