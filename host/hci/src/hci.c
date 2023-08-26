@@ -24,7 +24,7 @@ typedef struct hci_context_s {
     uint8_t BD_ADDR[6];
     uint8_t hci_send_ready;
     uint8_t Num_HCI_Command_Packets;  // cmd flow control
-    uint16_t LE_ACL_Data_Packet_Length;
+    uint16_t ACL_Data_Packet_Length;
     uint8_t Total_Num_LE_ACL_Data_Packets;  // acl flow control
     uint16_t ISO_Data_Packet_Length;
     uint8_t Total_Num_ISO_Data_Packets;  // iso flow control
@@ -130,7 +130,7 @@ static void hci_try_to_send_next_acl(void)
     hci_acl_notification_node_t *notification_node = NULL;
 
     notification_node = (hci_acl_notification_node_t *)pop_node_form_head(&hci_context.acl_notification_list);
-    if(hci_acl_can_send_now(notification_node->Connection_Handle)) {
+    if(notification_node && hci_acl_can_send_now(notification_node->Connection_Handle)) {
         if(notification_node) {
             notification_node->cb(notification_node->param);
         }
@@ -181,14 +181,28 @@ static void hci_event_packet_handle(hci_event_packet_t *event_packet)
                 HCI_LE_Read_Buffer_Size_v2_Return_t *HCI_LE_Read_Buffer_Size_v2_Return = &event_packet->Event_Parameter.HCI_Command_Complete.Return_Parameters.HCI_LE_Read_Buffer_Size_v2_Return;
                 uint16_t transport_send_buffer_len = hci_context.transport->send_buffer_len_get();
 
-                hci_context.LE_ACL_Data_Packet_Length = (transport_send_buffer_len > HCI_LE_Read_Buffer_Size_v2_Return->LE_ACL_Data_Packet_Length) 
+                hci_context.ACL_Data_Packet_Length = (transport_send_buffer_len > HCI_LE_Read_Buffer_Size_v2_Return->LE_ACL_Data_Packet_Length) 
                     ? HCI_LE_Read_Buffer_Size_v2_Return->LE_ACL_Data_Packet_Length : transport_send_buffer_len;
                 hci_context.Total_Num_LE_ACL_Data_Packets = HCI_LE_Read_Buffer_Size_v2_Return->Total_Num_LE_ACL_Data_Packets;
                 hci_context.ISO_Data_Packet_Length = (transport_send_buffer_len > HCI_LE_Read_Buffer_Size_v2_Return->ISO_Data_Packet_Length) 
                     ? HCI_LE_Read_Buffer_Size_v2_Return->ISO_Data_Packet_Length : transport_send_buffer_len;
                 hci_context.Total_Num_ISO_Data_Packets = HCI_LE_Read_Buffer_Size_v2_Return->Total_Num_ISO_Data_Packets;
                 DBG_IPRINTF("HCI_LE_READ_BUFFER_SIZE_V2_OPCODE: LE_ACL_Data_Packet_Length=%x Total_Num_LE_ACL_Data_Packets=%x ISO_Data_Packet_Length=%x Total_Num_ISO_Data_Packets=%x\n"
-                    , hci_context.LE_ACL_Data_Packet_Length, hci_context.Total_Num_LE_ACL_Data_Packets, hci_context.ISO_Data_Packet_Length, hci_context.Total_Num_ISO_Data_Packets);
+                    , hci_context.ACL_Data_Packet_Length, hci_context.Total_Num_LE_ACL_Data_Packets, hci_context.ISO_Data_Packet_Length, hci_context.Total_Num_ISO_Data_Packets);
+                cmd_packet->header.OpCode = HCI_HOST_BUFFER_SIZE_OPCODE;
+                cmd_packet->Parameter.HCI_Host_Buffer_Size.Host_ACL_Data_Packet_Length = hci_context.transport->receive_buffer_len_get();
+                cmd_packet->Parameter.HCI_Host_Buffer_Size.Host_Synchronous_Data_Packet_Length = hci_context.transport->receive_buffer_len_get() > 0xFF 
+                    ? 0xFF : hci_context.transport->receive_buffer_len_get();
+                cmd_packet->Parameter.HCI_Host_Buffer_Size.Host_Total_Num_ACL_Data_Packets = 1;
+                cmd_packet->Parameter.HCI_Host_Buffer_Size.Host_Total_Num_Synchronous_Data_Packets = 1;
+                cmd_packet->header.Parameter_Total_Length = sizeof(HCI_Host_Buffer_Size_t);
+                hci_context.transport->packet_send(HCI_TRANSPORT_PACKET_CMD, (uint8_t *)cmd_packet, NULL, NULL);
+                break;
+            }
+            case HCI_HOST_BUFFER_SIZE_OPCODE:{
+                uint8_t Status = event_packet->Event_Parameter.HCI_Command_Complete.Return_Parameters.HCI_Host_Buffer_Size_Return.Status;
+
+                DBG_IPRINTF("HCI_HOST_BUFFER_SIZE_OPCODE Status=0x%x\n", Status);
                 cmd_packet->header.OpCode = HCI_LE_READ_LOCAL_SUPPORTED_FEATURES_OPCODE;
                 cmd_packet->header.Parameter_Total_Length = sizeof(HCI_LE_Read_Local_Supported_Features_t);
                 hci_context.transport->packet_send(HCI_TRANSPORT_PACKET_CMD, (uint8_t *)cmd_packet, NULL, NULL);
@@ -339,7 +353,7 @@ static void hci_event_packet_handle(hci_event_packet_t *event_packet)
 
 static void hci_acl_packet_handle(hci_acl_packet_t *acl_packet)
 {
-
+    hci_call_events_handler(HCI_EVT_ACL_PACKET_RECEIVED, acl_packet);
 }
 
 static void hci_cmd_packet_sent_cb(void *param)
@@ -362,19 +376,34 @@ hci_cmd_packet_t *hci_cmd_send_buffer_get(void)
     return (hci_cmd_packet_t *)hci_context.transport->send_buffer_get();
 }
 
+hci_acl_packet_t *hci_acl_send_buffer_get(void)
+{
+    return (hci_acl_packet_t *)hci_context.transport->send_buffer_get();
+}
+
+uint16_t hci_acl_max_len_get(void)
+{
+    return hci_context.ACL_Data_Packet_Length;
+}
+
 void hci_cmd_packet_send(hci_cmd_packet_t *cmd_packet)
 {
-    hci_context.transport->packet_send(HCI_TRANSPORT_PACKET_CMD, (uint8_t *)cmd_packet, hci_cmd_packet_sent_cb, NULL);
+    if(hci_cmd_can_send_now()) {
+        hci_context.transport->packet_send(HCI_TRANSPORT_PACKET_CMD, (uint8_t *)cmd_packet, hci_cmd_packet_sent_cb, NULL);
+    }
+    else {
+        DBG_EPRINTF("hci_acl_packet_send: Can't send now!!!\n");
+    }
 }
 
 void hci_acl_packet_send(hci_acl_packet_t *acl_packet)
 {
     hci_data_flow_info_t * info = hci_data_flow_info_get_by_handle(acl_packet->header.Handle);
-    if(info) {
+    if(info && hci_acl_can_send_now(info->Connection_Handle)) {
         hci_context.transport->packet_send(HCI_TRANSPORT_PACKET_ACL, (uint8_t *)acl_packet, hci_acl_packet_sent_cb, info);
     }
     else {
-        DBG_EPRINTF("hci_acl_packet_send: hci_data_flow_info_get_by_handle failed!!!\n");
+        DBG_EPRINTF("hci_acl_packet_send: Can't send now!!!\n");
     }
 }
 

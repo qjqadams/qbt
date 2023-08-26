@@ -31,6 +31,11 @@ typedef struct HCI_Reset_Return_s {
     uint8_t Status;
 } __attribute__((packed)) HCI_Reset_Return_t;
 
+//HCI_HOST_BUFFER_SIZE_OPCODE  (0x0033 | (0x03 << 10))
+typedef struct HCI_Host_Buffer_Size_Return_s {
+    uint8_t Status;
+} __attribute__((packed)) HCI_Host_Buffer_Size_Return_t;
+
 // HCI_READ_BD_ADDR_OPCODE = (0x0009 | 0x04 << 10)
 typedef struct HCI_Read_BD_ADDR_Return_s {
     uint8_t Status;
@@ -93,6 +98,7 @@ typedef struct HCI_LE_Set_Extended_Advertising_Parameters_v2_Return_s {
 typedef union Return_Parameters_u {
     HCI_Set_Event_Mask_Return_t HCI_Set_Event_Mask_Return;
     HCI_Reset_Return_t HCI_Reset_Return;
+    HCI_Host_Buffer_Size_Return_t HCI_Host_Buffer_Size_Return;
     HCI_Read_BD_ADDR_Return_t HCI_Read_BD_ADDR_Return;
     HCI_LE_Set_Event_Mask_Return_t HCI_LE_Set_Event_Mask_Return;
     HCI_LE_Read_Local_Supported_Features_Return_t HCI_LE_Read_Local_Supported_Features_Return;

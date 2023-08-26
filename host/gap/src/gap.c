@@ -360,7 +360,7 @@ uint8_t gap_peripheral_modes_enter(uint8_t gap_role_handle, gap_peripheral_modes
             return false;
         }
         memcpy(role_info_container->role_info.peripheral.name, name, i);
-        DBG_WPRINTF("gap_peripheral_modes_enter: name=%s\n", role_info_container->role_info.peripheral.name);
+        DBG_IPRINTF("gap_peripheral_modes_enter: name=%s\n", role_info_container->role_info.peripheral.name);
         role_info_container->role_info.peripheral.ingoning_procedure = GAP_PERIPHERAL_PROCEDURE_MODES_ENTER;
         memcpy(&role_info_container->role_info.peripheral.modes, peripheral_modes, sizeof(gap_peripheral_modes_t));
         role_info_container->role_info.peripheral.indication = GAP_PERIPHERAL_MODES_ENTER_IND;

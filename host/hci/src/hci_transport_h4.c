@@ -142,6 +142,11 @@ static void hci_transport_h4_transport_sent_cb(void)
     }
 }
 
+static uint16_t hci_transport_h4_receive_buffer_len_get(void)
+{
+    return HCI_RECEICE_BUFFER_SIZE;
+}
+
 static void hci_transport_h4_packet_send(hci_transport_packet_type_t packet_type, uint8_t *packet, hci_transport_sent_cb_t sent_cb, void *param)
 {
     hci_h4_packet_t *h4_packet = (hci_h4_packet_t *)send_data;
@@ -191,6 +196,7 @@ static void hci_transport_h4_init(hci_transport_event_handle_t event_handle, hci
 hci_transport_t hci_transport_h4 = {
     .send_buffer_get = hci_transport_h4_send_buffer_get,
     .send_buffer_len_get = hci_transport_h4_send_buffer_len_get,
+    .receive_buffer_len_get = hci_transport_h4_receive_buffer_len_get,
     .packet_send = hci_transport_h4_packet_send,
     .init = hci_transport_h4_init,
 };

@@ -18,6 +18,14 @@ typedef struct HCI_Set_Event_Mask_s {
 typedef struct HCI_Reset_s {
 } __attribute__((packed)) HCI_Reset_t;
 
+// HCI_HOST_BUFFER_SIZE_OPCODE = (0x0033 | 0x03 << 10)
+typedef struct HCI_Host_Buffer_Size_s {
+    uint16_t Host_ACL_Data_Packet_Length;
+    uint8_t Host_Synchronous_Data_Packet_Length;
+    uint16_t Host_Total_Num_ACL_Data_Packets;
+    uint16_t Host_Total_Num_Synchronous_Data_Packets;
+} __attribute__((packed)) HCI_Host_Buffer_Size_t;
+
 // HCI_READ_BD_ADDR_OPCODE = (0x0009 | 0x04 << 10)
 typedef struct HCI_Read_BD_ADDR_s {
 } __attribute__((packed)) HCI_Read_BD_ADDR_t;
@@ -110,6 +118,7 @@ typedef struct HCI_LE_Set_Extended_Advertising_Parameters_v2_s {
 typedef union hci_cmd_param_u {
     HCI_Set_Event_Mask_t HCI_Set_Event_Mask;
     HCI_Reset_t HCI_Reset;
+    HCI_Host_Buffer_Size_t HCI_Host_Buffer_Size;
     HCI_Read_BD_ADDR_t HCI_Read_BD_ADDR;
     HCI_LE_Set_Event_Mask_t HCI_LE_Set_Event_Mask;
     HCI_LE_Read_Local_Supported_Features_t HCI_LE_Read_Local_Supported_Features;

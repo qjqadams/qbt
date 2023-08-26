@@ -3,8 +3,11 @@
 
 #include "hci_common.h"
 #include "hci_cmd_packet.h"
+#include "hci_acl_packet.h"
 
 hci_cmd_packet_t *hci_cmd_send_buffer_get(void);
+hci_acl_packet_t *hci_acl_send_buffer_get(void);
+uint16_t hci_acl_max_len_get(void);
 void hci_cmd_packet_send(hci_cmd_packet_t *cmd_packet);
 void hci_acl_packet_send(hci_acl_packet_t *acl_packet);
 void hci_cmd_can_send_notification_add(hci_cmd_notification_node_t *notification_node);

@@ -1,6 +1,7 @@
 INCLUDE_PATH := -I$(PROJ_PATH)/host/include \
 				-I$(PROJ_PATH)/host/hci/include \
 				-I$(PROJ_PATH)/host/gap/include \
+				-I$(PROJ_PATH)/host/l2cap/include \
 				-I$(PROJ_PATH)/host/common/include \
 
 SUBDIR := 
@@ -8,5 +9,6 @@ SUBDIR :=
 SRC :=  debug_log_test.c \
 		gap_test.c \
 		hci_out_test.c \
-		hci_test.c
+		hci_test.c \
+		l2cap_test.c
 
