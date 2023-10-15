@@ -1,0 +1,473 @@
+#include <stddef.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <string.h>
+#define DBG_LEVEL  (DBG_LEVEL_INFO)
+#include "debug_log.h"
+#include "att_common.h"
+#include "att_pdu.h"
+#include "l2cap_ui.h"
+#include "hci_ui.h"
+#include "att_db_ui.h"
+
+#define MAX_NUM_ATT_BEARER  (4)
+#define ATT_MTU_DEFAULT  (23)
+#define ATT_RECEICE_BUFFER_SIZE (256)
+#define MIN_ATT_ATTRIBUTE_HANDLE  (0x0001)
+#define MAX_ATT_ATTRIBUTE_HANDLE  (0xFFFF)
+
+typedef enum att_bearer_type_e {
+    ATT_BEARER_NULL,
+    ATT_BEARER_ENHANCED,
+    ATT_BEARER_UNENHANCED,
+} att_bearer_type_t;
+
+typedef enum att_server_state_e {
+    ATT_SERVER_IDLE,
+    ATT_SERVER_TRANSACTION_ONGOING,
+} att_server_state_t;
+
+typedef enum att_server_ind_e {
+    ATT_SERVER_REQUEST_RECEIVED_IND,
+    ATT_SERVER_INDICATION_SENT_IND,
+    ATT_SERVER_L2CAP_CAN_SEND_NOW_IND,
+} att_server_ind_t;
+
+typedef struct att_server_request_received_ind_param_s {
+    uint16_t pdu_len;
+    att_pdu_t *att_pdu;
+} att_server_request_received_ind_param_t;
+
+typedef struct att_bearer_s {
+    att_bearer_type_t bearer_type;
+    uint16_t  Connection_Handle;
+    uint16_t Channel_ID;
+    l2cap_channel_node_t channel;
+    uint16_t mtu;
+    l2cap_can_send_notification_node_t l2cap_notification_node;
+    // server context
+    att_pdu_t *received_pdu;
+    uint16_t received_pdu_len;
+    att_server_state_t server_state;
+    uint8_t opcode_server_received;
+    att_server_ind_t server_indication;
+    void *server_param;
+
+    // client context
+    bool client_transaction_ongoing;
+    uint8_t opcode_client_sent;
+} att_bearer_t;
+att_bearer_t att_bearers[MAX_NUM_ATT_BEARER] = {0};
+
+typedef struct att_context_s {
+    l2cap_events_handler_node_t l2cap_events_handler_node;
+    hci_events_handler_node_t hci_events_handler_node;
+    node_t *events_handler_list;
+    node_t *can_send_notification_list;
+} att_context_t;
+static att_context_t att_context = {0};
+
+void att_server_fsm(att_bearer_t *bearer);
+
+static att_bearer_t *att_free_bearer_get(void)
+{
+    uint8_t i = 0;
+
+    for(;i < MAX_NUM_ATT_BEARER; i++) {
+        if(att_bearers[i].bearer_type == ATT_BEARER_NULL) {
+            return &att_bearers[i];
+        }
+    }
+    return NULL;
+}
+
+static att_bearer_t *att_bearer_find(uint16_t Connection_Handle, uint16_t Channel_ID)
+{
+    uint8_t i = 0;
+
+    for(;i < MAX_NUM_ATT_BEARER; i++) {
+        if((att_bearers[i].bearer_type != ATT_BEARER_NULL)
+            && (att_bearers[i].Connection_Handle == Connection_Handle)
+            && (att_bearers[i].Channel_ID == Channel_ID)) {
+            return &att_bearers[i];
+        }
+    }
+    return NULL;
+}
+
+// static void att_bearer_free(att_bearer_t *bearer)
+// {
+//     if(bearer) {
+//         bearer->bearer_type = ATT_BEARER_NULL;
+//     }
+// }
+
+uint8_t att_events_handler_register(att_events_handler_node_t *node)
+{
+    if(!add_node_to_tail(&att_context.events_handler_list, (node_t *)node)) {
+        return false;
+    }
+    return true;
+}
+
+static void att_call_events_handler(uint8_t event_id, void *param)
+{
+    node_t *node_tmp = att_context.events_handler_list;
+    att_events_handler_node_t *handler_node = NULL;
+
+    while(node_tmp) {
+        handler_node = (att_events_handler_node_t *)node_tmp;
+        DBG_IPRINTF("att_call_events_handler\n");
+        handler_node->handle(event_id, param);
+        node_tmp = node_tmp->next;
+    }
+}
+
+static uint8_t att_server_rsp_can_send_now(void *param)
+{
+    att_bearer_t *bearer = (att_bearer_t *)param;
+
+    return bearer->server_state == ATT_SERVER_TRANSACTION_ONGOING;
+}
+
+static void att_server_l2cap_can_send_notification_cb(void *param)
+{
+    att_bearer_t *bearer = (att_bearer_t *)param;
+
+    bearer->server_indication = ATT_SERVER_L2CAP_CAN_SEND_NOW_IND;
+    bearer->server_param = NULL;
+    att_server_fsm(bearer);
+}
+
+void att_server_fsm(att_bearer_t *bearer)
+{
+    DBG_IPRINTF("att_server_fsm: server_state=0x%x server_indication=0x%x received_pdu=0x%x\n", bearer->server_state, bearer->server_indication, bearer->received_pdu);
+    if((bearer->server_state == ATT_SERVER_IDLE) && (bearer->server_indication == ATT_SERVER_REQUEST_RECEIVED_IND)) {
+        att_server_request_received_ind_param_t *ind_param = bearer->server_param;
+
+        bearer->server_state = ATT_SERVER_TRANSACTION_ONGOING;
+        bearer->received_pdu = ind_param->att_pdu;
+        bearer->received_pdu_len = ind_param->pdu_len;
+        bearer->l2cap_notification_node.cb = att_server_l2cap_can_send_notification_cb;
+        bearer->l2cap_notification_node.cb_param = bearer;
+        bearer->l2cap_notification_node.can_send = att_server_rsp_can_send_now;
+        bearer->l2cap_notification_node.can_send_param = bearer;
+        l2cap_can_send_notification_add(&bearer->l2cap_notification_node);
+    }
+    else if((bearer->server_state == ATT_SERVER_TRANSACTION_ONGOING) && (bearer->server_indication = ATT_SERVER_L2CAP_CAN_SEND_NOW_IND)) {
+        att_pdu_t *received_pdu = bearer->received_pdu;
+        uint16_t received_pdu_len = bearer->received_pdu_len;
+        att_pdu_t *send_pdu = (att_pdu_t *)l2cap_send_buffer_get();
+        uint16_t send_pdu_len = 0;
+        uint16_t att_mtu = bearer->mtu ? bearer->mtu : ATT_MTU_DEFAULT;
+
+        if(received_pdu->Attribute_Opcode == ATT_READ_BY_GROUP_TYPE_REQ_OPCODE) {
+            if((received_pdu_len - sizeof(received_pdu->Attribute_Opcode) 
+                - sizeof(received_pdu->parameters.read_by_group_type_req.Starting_Handle)
+                - sizeof(received_pdu->parameters.read_by_group_type_req.Ending_Handle)) == 2) {
+                att_read_by_group_type_rsp_parameter_tuple_t *tuple = send_pdu->parameters.read_by_group_type_rsp.tuple;
+                uint16_t Starting_Handle = received_pdu->parameters.read_by_group_type_req.Starting_Handle;
+                uint8_t tuples_len = 0;
+                uint16_t group_start = 0;
+                uint16_t group_end = 0;
+                uint16_t attribute_value_len = 0;
+
+                for(;;) {
+                    if(att_db_attribute_find_by_group_type(Starting_Handle
+                        , received_pdu->parameters.read_by_group_type_req.Ending_Handle
+                        , *(uuid16_t *)received_pdu->parameters.read_by_group_type_req.Attribute_Group_Type
+                        , &group_start, &group_end)) {
+
+                        // If the attribute value is longer than (ATT_MTU - 6) or 251 octets, whichever is smaller, then
+                        // the first (ATT_MTU - 6) or 251 octets shall be included in this response.
+                        attribute_value_len = att_db_attribute_value_len_read(group_start);
+                        if((attribute_value_len > 251)) {
+                            attribute_value_len = 251;
+                        }
+                        if(attribute_value_len > (att_mtu - 6)) {
+                            attribute_value_len = (att_mtu - 6);
+                        }
+                        // Attribute Data List 4 to (ATT_MTU- 2)
+                        // The maximum length of an Attribute Data is 255 octets, bounded by the Length
+                        // parameter that is one octet.
+                        if(((tuples_len + sizeof(tuple->Attribute_Handle) + sizeof(tuple->End_Group_Handle) + attribute_value_len) > (att_mtu - 2)) 
+                            || ((tuples_len + sizeof(tuple->Attribute_Handle) + sizeof(tuple->End_Group_Handle) + attribute_value_len) > 255)) {
+                            break;
+                        }
+                        else {
+                            // TODO: permissions checkout
+                            tuple->Attribute_Handle = group_start;
+                            tuples_len += sizeof(tuple->Attribute_Handle);
+                            tuple->End_Group_Handle = group_end;
+                            tuples_len += sizeof(tuple->End_Group_Handle);
+                            att_db_attribute_value_read(tuple->Attribute_Handle, 0, attribute_value_len, tuple->Attribute_Value);
+                            tuples_len += attribute_value_len;
+                            if((tuple->End_Group_Handle != received_pdu->parameters.read_by_group_type_req.Ending_Handle)
+                                && (tuple->End_Group_Handle != 0xFFFF)) {
+                                Starting_Handle = tuple->End_Group_Handle + 1;
+                                tuple = (att_read_by_group_type_rsp_parameter_tuple_t *)((uint8_t *)tuple + sizeof(tuple->Attribute_Handle) + sizeof(tuple->End_Group_Handle) + attribute_value_len);
+                            }
+                            else {
+                                break;
+                            }
+                        }
+                    } 
+                    else {
+                        break;
+                    }
+                }
+                if(tuples_len) {
+                    send_pdu->Attribute_Opcode = ATT_READ_BY_GROUP_TYPE_RSP_OPCODE;
+                    send_pdu_len += sizeof(send_pdu->Attribute_Opcode);
+                    send_pdu->parameters.read_by_group_type_rsp.Length = sizeof(tuple->Attribute_Handle) + sizeof(tuple->End_Group_Handle) + attribute_value_len;
+                    send_pdu_len += sizeof(send_pdu->parameters.read_by_group_type_rsp.Length);
+                    send_pdu_len += tuples_len;
+                }
+                else {
+                    send_pdu->Attribute_Opcode = ATT_ERROR_RSP_OPCODE;
+                    send_pdu_len += sizeof(send_pdu->Attribute_Opcode);
+                    send_pdu->parameters.error_rsp.Request_Opcode_In_Error = ATT_READ_BY_GROUP_TYPE_REQ_OPCODE;
+                    send_pdu->parameters.error_rsp.Attribut_Handle_In_Error = Starting_Handle;
+                    send_pdu->parameters.error_rsp.Error_Code = ATT_ERR_CODE_ATTRIBUTE_NOT_FOUND;
+                    send_pdu_len += sizeof(send_pdu->parameters.error_rsp);
+                }
+                l2cap_packet_send(bearer->Connection_Handle, bearer->Channel_ID, (uint8_t *)send_pdu, send_pdu_len);
+            }
+            else {
+                DBG_EPRINTF("att_server_fsm: sizeof(Attribute_Group_Typed) != 2 is not supported!!!\n");
+            }
+        }
+        else if(received_pdu->Attribute_Opcode == ATT_READ_BY_TYPE_REQ_OPCODE) {
+            if((received_pdu_len - sizeof(received_pdu->Attribute_Opcode)
+                - sizeof(received_pdu->parameters.read_by_type_req.Starting_Handle)
+                - sizeof(received_pdu->parameters.read_by_type_req.Ending_Handle)) == 2) {
+                att_read_by_type_rsp_parameter_tuple_t *tuple = send_pdu->parameters.read_by_type_rsp.tuple;
+                uint16_t Starting_Handle = received_pdu->parameters.read_by_type_req.Starting_Handle;
+                uint8_t tuples_len = 0;
+                uint16_t Attribute_Handle = 0;
+                uint16_t attribute_value_len = 0;
+
+                for(;;) {
+                    if(att_db_attribute_find_by_type(Starting_Handle
+                        , received_pdu->parameters.read_by_type_req.Ending_Handle
+                        , *(uuid16_t *)received_pdu->parameters.read_by_type_req.Attribute_Type
+                        , &Attribute_Handle)) {
+                        
+                        // If the attribute value is longer than (ATT_MTU - 4) or 253 octets, whichever is
+                        // smaller, then the first (ATT_MTU - 4) or 253 octets shall be included in this response.
+                        attribute_value_len = att_db_attribute_value_len_read(Attribute_Handle);
+                        if((attribute_value_len > 253)) {
+                            attribute_value_len = 253;
+                        }
+                        if(attribute_value_len > (att_mtu - 4)) {
+                            attribute_value_len = (att_mtu - 4);
+                        }
+                        // Attribute Data List 2 to (ATT_MTU- 2)
+                        // The maximum length of an attribute handle-value pair is 255 octets, bounded
+                        // by the Length parameter that is one octet.
+                        if(((tuples_len + sizeof(tuple->Attribute_Handle) + attribute_value_len) > (att_mtu - 2)) 
+                            || ((tuples_len + sizeof(tuple->Attribute_Handle) + attribute_value_len) > 255)) {
+                            break;
+                        }
+                        else {
+                            // TODO: permissions checkout
+                            tuple->Attribute_Handle = Attribute_Handle;
+                            tuples_len += sizeof(tuple->Attribute_Handle);
+                            att_db_attribute_value_read(tuple->Attribute_Handle, 0, attribute_value_len, tuple->Attribute_Value);
+                            tuples_len += attribute_value_len;
+                            if((tuple->Attribute_Handle != received_pdu->parameters.read_by_type_req.Ending_Handle)
+                                && (tuple->Attribute_Handle != 0xFFFF)) {
+                                Starting_Handle = tuple->Attribute_Handle + 1;
+                                tuple = (att_read_by_type_rsp_parameter_tuple_t *)((uint8_t *)tuple + sizeof(tuple->Attribute_Handle) + attribute_value_len);
+                            }
+                            else {
+                                break;
+                            }
+                        }
+                    }
+                    else {
+                        break;
+                    }
+                }
+                if(tuples_len) {
+                    send_pdu->Attribute_Opcode = ATT_READ_BY_TYPE_RSP_OPCODE;
+                    send_pdu_len += sizeof(send_pdu->Attribute_Opcode);
+                    send_pdu->parameters.read_by_type_rsp.Length = sizeof(tuple->Attribute_Handle) + attribute_value_len;
+                    send_pdu_len += sizeof(send_pdu->parameters.read_by_type_rsp.Length);
+                    send_pdu_len += tuples_len;
+                }
+                else {
+                    send_pdu->Attribute_Opcode = ATT_ERROR_RSP_OPCODE;
+                    send_pdu_len += sizeof(send_pdu->Attribute_Opcode);
+                    send_pdu->parameters.error_rsp.Request_Opcode_In_Error = ATT_READ_BY_TYPE_REQ_OPCODE;
+                    send_pdu->parameters.error_rsp.Attribut_Handle_In_Error = Starting_Handle;
+                    send_pdu->parameters.error_rsp.Error_Code = ATT_ERR_CODE_ATTRIBUTE_NOT_FOUND;
+                    send_pdu_len += sizeof(send_pdu->parameters.error_rsp);
+                }
+                l2cap_packet_send(bearer->Connection_Handle, bearer->Channel_ID, (uint8_t *)send_pdu, send_pdu_len);
+            }
+            else {
+                DBG_EPRINTF("att_server_fsm: sizeof(Attribute_Type) != 2 is not supported!!!\n");
+            }
+        }
+        else if(received_pdu->Attribute_Opcode == ATT_FIND_INFORMATION_REQ_OPCODE) {
+            att_find_information_rsp_parameter_tuple_t *tuple = send_pdu->parameters.find_information_rsp.tuple;
+            uint16_t Starting_Handle = received_pdu->parameters.find_information_req.Starting_Handle;
+            uint8_t tuples_len = 0;
+            uint16_t Attribute_Handle = 0;
+
+            for(;;) {
+                if(att_db_attribute_find(Starting_Handle
+                    , received_pdu->parameters.find_information_req.Ending_Handle
+                    , &Attribute_Handle)) {
+                    
+                    if((tuples_len + sizeof(tuple->Format1)) > (att_mtu - 2)) {
+                        break;
+                    }
+                    else {
+                        tuple->Format1.Handle = Attribute_Handle;
+                        tuple->Format1.uuid16 = att_db_attribute_type_get(tuple->Format1.Handle);
+                        tuples_len += sizeof(tuple->Format1);
+                        if((tuple->Format1.Handle != received_pdu->parameters.find_information_req.Ending_Handle)
+                            && (tuple->Format1.Handle != 0xFFFF)) {
+                            Starting_Handle = tuple->Format1.Handle + 1;
+                            tuple = (att_find_information_rsp_parameter_tuple_t *)((uint8_t *)tuple + sizeof(tuple->Format1));
+                        }
+                        else {
+                            break;
+                        }
+                    }
+                }
+                else {
+                    break;
+                }
+            }
+            if(tuples_len) {
+                send_pdu->Attribute_Opcode = ATT_FIND_INFORMATION_RSP_OPCODE;
+                send_pdu_len += sizeof(send_pdu->Attribute_Opcode);
+                send_pdu->parameters.find_information_rsp.Format = 1;
+                send_pdu_len += sizeof(send_pdu->parameters.find_information_rsp.Format);
+                send_pdu_len += tuples_len;
+            }
+            else {
+                send_pdu->Attribute_Opcode = ATT_ERROR_RSP_OPCODE;
+                send_pdu_len += sizeof(send_pdu->Attribute_Opcode);
+                send_pdu->parameters.error_rsp.Request_Opcode_In_Error = ATT_FIND_INFORMATION_REQ_OPCODE;
+                send_pdu->parameters.error_rsp.Attribut_Handle_In_Error = Starting_Handle;
+                send_pdu->parameters.error_rsp.Error_Code = ATT_ERR_CODE_ATTRIBUTE_NOT_FOUND;
+                send_pdu_len += sizeof(send_pdu->parameters.error_rsp);
+            }
+            l2cap_packet_send(bearer->Connection_Handle, bearer->Channel_ID, (uint8_t *)send_pdu, send_pdu_len);
+        }
+        else {
+            DBG_EPRINTF("received_pdu->Attribute_Opcode=0x%x is not implemented!!!\n");
+        }
+        bearer->server_state = ATT_SERVER_IDLE;
+    }
+    
+}
+
+static void att_channel_handle(uint16_t Connection_Handle, uint16_t Channel_ID, uint8_t *channel_data, uint16_t data_len)
+{
+    att_bearer_t *bearer = NULL;
+
+    bearer = att_bearer_find(Connection_Handle, Channel_ID);
+    if(bearer) {
+        att_pdu_t *att_pdu = (att_pdu_t *)channel_data;
+
+        // TODO: check data_len
+        switch (att_pdu->Attribute_Opcode)
+        {
+        case ATT_EXCHANGE_MTU_REQ_OPCODE:
+        case ATT_FIND_INFORMATION_REQ_OPCODE:
+        case ATT_FIND_BY_TYPE_VALUE_REQ_OPCODE:
+        case ATT_READ_BY_TYPE_REQ_OPCODE:
+        case ATT_READ_REQ_OPCODE:
+        case ATT_READ_BLOB_REQ_OPCODE:
+        case ATT_READ_MULTIPLE_REQ_OPCODE:
+        case ATT_READ_BY_GROUP_TYPE_REQ_OPCODE:
+        case ATT_WRITE_REQ_OPCODE:
+        case ATT_PREPARE_WRITE_REQ_OPCODE:
+        case ATT_EXECUTE_WRITE_REQ_OPCODE:
+        case ATT_READ_MULTIPLE_VARIABLE_REQ_OPCODE:{
+            // server
+            att_server_request_received_ind_param_t ind_param = {0};
+
+            ind_param.pdu_len = data_len;
+            ind_param.att_pdu = att_pdu;
+            bearer->server_indication = ATT_SERVER_REQUEST_RECEIVED_IND;
+            bearer->server_param = &ind_param;
+            att_server_fsm(bearer);
+            break;
+        }
+        case ATT_ERROR_RSP_OPCODE:
+        case ATT_EXCHANGE_MTU_RSP_OPCODE:
+        case ATT_FIND_INFORMATION_RSP_OPCODE:
+        case ATT_FIND_BY_TYPE_VALUE_RSP_OPCODE:
+        case ATT_READ_BY_TYPE_RSP_OPCODE:
+        case ATT_READ_RSP_OPCODE:
+        case ATT_READ_BLOB_RSP_OPCODE:
+        case ATT_READ_MULTIPLE_RSP_OPCODE:
+        case ATT_READ_BY_GROUP_TYPE_RSP_OPCODE:
+        case ATT_WRITE_RSP_OPCODE:
+        case ATT_WRITE_CMD_OPCODE:
+        case ATT_PREPARE_WRITE_RSP_OPCODE:
+        case ATT_EXECUTE_WRITE_RSP_OPCODE:
+        case ATT_READ_MULTIPLE_VARIABLE_RSP_OPCODE:
+            //  client
+            break;
+        case ATT_MULTIPLE_HANDLE_VALUE_NTF_OPCODE:
+        case ATT_HANDLE_VALUE_NTF_OPCODE:
+        case ATT_HANDLE_VALUE_IND_OPCODE:
+        case ATT_HANDLE_VALUE_CFM_OPCODE:
+        case ATT_SIGNED_WRITE_CMD_OPCODE:
+
+            /* code */
+            break;
+        
+        default:
+            break;
+        }
+    }
+    else {
+        DBG_EPRINTF("att_channel_handle: att_bearer_find(0x%x, 0x%x)\n", Connection_Handle, Channel_ID);
+    }
+}
+
+static void att_hci_events_handler(uint16_t event_id, void *param)
+{
+    if(event_id == HCI_EVT_EVENT_PACKET_RECEIVED) {
+        hci_event_packet_t *event_packet = param;
+        if((event_packet->header.Event_Code == HCI_META_EVENT_CODE) 
+            && (event_packet->Event_Parameter.HCI_LE_Meta_event.Subevent_Code == HCI_LE_ENHANCED_CONNECTION_COMPLETE_V1_SUBEVENT_CODE)) {
+            att_bearer_t *bearer = NULL;
+
+            bearer = att_free_bearer_get();
+            if(!bearer) {
+                // TODO: disconnect
+                DBG_EPRINTF("att_hci_events_handler: att_free_bearer_get fialed!!!\n");
+            }
+            else {
+                att_bearer_connected_param_t param = {0};
+
+                bearer->bearer_type = ATT_BEARER_UNENHANCED;
+                bearer->Connection_Handle = event_packet->Event_Parameter.HCI_LE_Enhanced_Connection_Complete_v1.Connection_Handle;
+                bearer->Channel_ID = L2CAP_CID_LE_ATTRIBUTE_PROTOCOL;
+                bearer->channel.Connection_Handle = bearer->Connection_Handle;
+                bearer->channel.Channel_ID = bearer->Channel_ID;
+                bearer->channel.handle = att_channel_handle;
+                l2cap_channel_register(&bearer->channel);
+                param.Connection_Handle = bearer->Connection_Handle;
+                param.Channel_ID = bearer->Channel_ID;
+                att_call_events_handler(ATT_EVT_BEARER_CONNECTED, &param);
+            }
+        }
+    }
+}
+
+void att_init(void)
+{
+    DBG_IPRINTF("att_init start\r\n");
+    att_context.hci_events_handler_node.handle = att_hci_events_handler;
+    hci_events_handler_register(&att_context.hci_events_handler_node);
+}

@@ -4,6 +4,7 @@
 #include "gap_ui.h"
 #include "l2cap_ui.h"
 #include "port_ui.h"
+#include "gatt_ui.h"
 
 #define GAP_EVENT(event_id)    ((0<<16) | event_id)
 
@@ -50,28 +51,13 @@ static void gap_events_handle(uint16_t event_id, void *param)
     }
 }
 
-static void att_channel_handle(uint16_t Connection_Handle, uint8_t *channel_data)
-{
-    DBG_IPRINTF("att_channel_handle: Connection_Handle=0x%x channel_data=0x%x 0x%x 0x%x 0x%x 0x%x 0x%x\n"
-        , Connection_Handle
-        , channel_data[0], channel_data[1], channel_data[2]
-        , channel_data[3], channel_data[4], channel_data[5]);
-}
-
-static void sm_channel_handle(uint16_t Connection_Handle, uint8_t *channel_data)
-{
-    DBG_IPRINTF("sm_channel_handle: Connection_Handle=0x%x channel_data=0x%x 0x%x 0x%x 0x%x 0x%x 0x%x\n"
-        , Connection_Handle
-        , channel_data[0], channel_data[1], channel_data[2]
-        , channel_data[3], channel_data[4], channel_data[5]);
-}
-
 void l2cap_test(void)
 {
     hci_init(TRANSPORT_H4);
     gap_init();
     handler_node.handle = gap_events_handle;
     gap_event_handler_register(&handler_node);
-    l2cap_init(att_channel_handle, sm_channel_handle);
+    l2cap_init();
+    gatt_init();
     DBG_IPRINTF("l2cap_test finished!!!\n");
 }

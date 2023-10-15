@@ -79,10 +79,10 @@ static hci_data_flow_info_t *hci_empty_data_flow_info_get(void)
 static void hci_call_events_handler(uint8_t event_id, void *param)
 {
     node_t *node_tmp = hci_context.handler_list;
-    hci_handler_node_t *handler_node = NULL;
+    hci_events_handler_node_t *handler_node = NULL;
 
     while(node_tmp) {
-        handler_node = (hci_handler_node_t *)node_tmp;
+        handler_node = (hci_events_handler_node_t *)node_tmp;
         DBG_IPRINTF("hci_call_events_handler\n");
         handler_node->handle(event_id, param);
         node_tmp = node_tmp->next;
@@ -399,6 +399,8 @@ void hci_cmd_packet_send(hci_cmd_packet_t *cmd_packet)
 void hci_acl_packet_send(hci_acl_packet_t *acl_packet)
 {
     hci_data_flow_info_t * info = hci_data_flow_info_get_by_handle(acl_packet->header.Handle);
+
+    DBG_IPRINTF("info=0x%x Connection_Handle=0x%x\n", info, acl_packet->header.Handle);
     if(info && hci_acl_can_send_now(info->Connection_Handle)) {
         hci_context.transport->packet_send(HCI_TRANSPORT_PACKET_ACL, (uint8_t *)acl_packet, hci_acl_packet_sent_cb, info);
     }
@@ -431,7 +433,7 @@ void hci_acl_can_send_notification_add(hci_acl_notification_node_t *notification
     }
 }
 
-uint8_t hci_events_handler_register(hci_handler_node_t *handler_node)
+uint8_t hci_events_handler_register(hci_events_handler_node_t *handler_node)
 {
     if(!add_node_to_tail(&hci_context.handler_list, (node_t *)handler_node)) {
         return false;
@@ -439,7 +441,7 @@ uint8_t hci_events_handler_register(hci_handler_node_t *handler_node)
     return true;
 }
 
-uint8_t hci_events_handler_unregister(hci_handler_node_t *handler_node)
+uint8_t hci_events_handler_unregister(hci_events_handler_node_t *handler_node)
 {
     if(!remove_node_form_list(&hci_context.handler_list, (node_t *)handler_node)) {
         return false;

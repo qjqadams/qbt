@@ -1,5 +1,5 @@
 #include <stddef.h>
-#define DBG_LEVEL  (DBG_LEVEL_WARNING)
+#define DBG_LEVEL  (DBG_LEVEL_INFO)
 #include "port_ui.h"
 #include "debug_log.h"
 #include "hci_h4_packet.h"
@@ -136,9 +136,13 @@ static void hci_transport_h4_transport_sent_cb(void)
     if(h4_packet->packet_type == HCI_H4_CMD_PACKET) {
         btsnoop_recored_out(PACKET_DIRECTION_FLAG_SENT | PACKET_COMMAND_FLAG_CMD_EVENT, (uint8_t *)h4_packet
             , sizeof(h4_packet->packet_type) + sizeof(h4_packet->hci_data.cmd_packet.header) + h4_packet->hci_data.cmd_packet.header.Parameter_Total_Length);
-        if(transport_h4_sent_cb) {
-            transport_h4_sent_cb(transport_h4_sent_param);
-        }
+    }
+    else if(h4_packet->packet_type == HCI_H4_ACL_PACKET) {
+        btsnoop_recored_out(PACKET_DIRECTION_FLAG_SENT | PACKET_COMMAND_FLAG_DATA, (uint8_t *)h4_packet
+            , sizeof(h4_packet->packet_type) + sizeof(h4_packet->hci_data.acl_packet.header) + h4_packet->hci_data.acl_packet.header.Data_Total_Length);
+    }
+    if(transport_h4_sent_cb) {
+        transport_h4_sent_cb(transport_h4_sent_param);
     }
 }
 
@@ -152,17 +156,19 @@ static void hci_transport_h4_packet_send(hci_transport_packet_type_t packet_type
     hci_h4_packet_t *h4_packet = (hci_h4_packet_t *)send_data;
 
     if(packet == (uint8_t *)&h4_packet->hci_data) {
-        DBG_IPRINTF("hci_transport_h4_packet_send %x %x %x %x len=%x\n", send_data[0], send_data[1], send_data[2], send_data[3]
-            , sizeof(h4_packet->packet_type) + sizeof(h4_packet->hci_data.cmd_packet.header) + h4_packet->hci_data.cmd_packet.header.Parameter_Total_Length);
         transport_h4_sent_param = param;
         transport_h4_sent_cb = sent_cb;
         if(packet_type == HCI_TRANSPORT_PACKET_CMD) {
+            DBG_IPRINTF("send CMD %x %x %x %x len=%x\n", send_data[0], send_data[1], send_data[2], send_data[3]
+                , sizeof(h4_packet->packet_type) + sizeof(h4_packet->hci_data.cmd_packet.header) + h4_packet->hci_data.cmd_packet.header.Parameter_Total_Length);
             h4_packet->packet_type = HCI_H4_CMD_PACKET;
             port_transport_send((uint8_t *)h4_packet
                 , sizeof(h4_packet->packet_type) + sizeof(h4_packet->hci_data.cmd_packet.header) + h4_packet->hci_data.cmd_packet.header.Parameter_Total_Length
                 , hci_transport_h4_transport_sent_cb);
         }
         else if(packet_type == HCI_TRANSPORT_PACKET_ACL) {
+            DBG_IPRINTF("send ACL %x %x %x %x len=%x\n", send_data[0], send_data[1], send_data[2], send_data[3]
+                , sizeof(h4_packet->packet_type) + sizeof(h4_packet->hci_data.acl_packet.header) + h4_packet->hci_data.acl_packet.header.Data_Total_Length);
             h4_packet->packet_type = HCI_H4_ACL_PACKET;
             port_transport_send((uint8_t *)h4_packet
                 , sizeof(h4_packet->packet_type) + sizeof(h4_packet->hci_data.acl_packet.header) + h4_packet->hci_data.acl_packet.header.Data_Total_Length

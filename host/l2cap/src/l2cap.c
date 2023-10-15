@@ -8,65 +8,59 @@
 #include "l2cap_events.h"
 #include "hci_ui.h"
 
-#define L2CAP_RECEICE_BUFFER_SIZE (256)
-#define L2CAP_SEND_BUFFER_SIZE (256)
-
 typedef struct l2cap_context_s {
     uint16_t send_len;
     uint16_t wait_send_len;
-    uint16_t receive_len;
-    uint16_t wait_receive_len;
     uint16_t acl_max_len;
-    uint8_t receive_data[L2CAP_RECEICE_BUFFER_SIZE];
-    uint8_t send_data[L2CAP_SEND_BUFFER_SIZE];
+    uint8_t send_data[L2CAP_CHANNEL_TRANSPORT_BUFFER_SIZE];
     hci_acl_notification_node_t notification_node;
-    hci_handler_node_t hci_handler_node;
-    node_t *channel_handler_list;
-    node_t *event_handler_list;
+    hci_events_handler_node_t hci_events_handler_node;
+    node_t *channel_list;
+    node_t *events_handler_list;
     node_t *can_send_notification_list;
-    l2cap_channel_handle_t att_channel_handle;
     l2cap_channel_handle_t sm_channel_handle;
 } l2cap_context_t;
 static l2cap_context_t l2cap_context = {0};
 
-uint8_t l2cap_events_handler_register(l2cap_event_handler_node_t *node)
+uint8_t l2cap_events_handler_register(l2cap_events_handler_node_t *node)
 {
-    if(!add_node_to_tail(&l2cap_context.event_handler_list, (node_t *)node)) {
+    if(!add_node_to_tail(&l2cap_context.events_handler_list, (node_t *)node)) {
         return false;
     }
     return true;
 }
 
-uint8_t l2cap_channel_handler_register(l2cap_channel_handler_node_t *node)
+uint8_t l2cap_channel_register(l2cap_channel_node_t *node)
 {
-    if(!add_node_to_tail(&l2cap_context.channel_handler_list, (node_t *)node)) {
+    if(!add_node_to_tail(&l2cap_context.channel_list, (node_t *)node)) {
         return false;
     }
     return true;
 }
 
-static void l2cap_call_channel_handler(uint16_t Connection_Handle, uint16_t Channel_ID, uint8_t *channel_data)
+static l2cap_channel_node_t *l2cap_channel_find(uint16_t Connection_Handle, uint16_t Channel_ID)
 {
-    node_t *node_tmp = l2cap_context.channel_handler_list;
-    l2cap_channel_handler_node_t *handler_node = NULL;
+    node_t *node_tmp = l2cap_context.channel_list;
+    l2cap_channel_node_t *channel_node = NULL;
 
-    if(Channel_ID == 0x0001) {
+    while(node_tmp) {
+        channel_node = (l2cap_channel_node_t *)node_tmp;
+        if((channel_node->Connection_Handle == Connection_Handle) && (channel_node->Channel_ID == Channel_ID)) {
+            return channel_node;
+        }
+        node_tmp = node_tmp->next;
+    }
+    return NULL;
+}
+
+static void l2cap_call_channel_handler(l2cap_channel_node_t *channel_node, uint8_t *channel_data, uint16_t data_len)
+{
+    if(channel_node->Channel_ID == L2CAP_CID_LE_SIGNALING_CHANNEL) {
         // signaling channel
     }
-    else if(Channel_ID == 0x0004) {
-        l2cap_context.att_channel_handle(Connection_Handle, channel_data);
-    }
-    else if(Channel_ID == 0x0006) {
-        l2cap_context.sm_channel_handle(Connection_Handle, channel_data);
-    }
     else {
-        while(node_tmp) {
-            handler_node = (l2cap_channel_handler_node_t *)node_tmp;
-            if(handler_node->Channel_ID == Channel_ID) {
-                handler_node->handle(Connection_Handle, channel_data);
-                break;
-            }
-            node_tmp = node_tmp->next;
+        if(channel_node) {
+            channel_node->handle(channel_node->Connection_Handle, channel_node->Channel_ID, channel_data, data_len);
         }
     }
 }
@@ -80,10 +74,14 @@ static void l2cap_try_to_send_next(void)
 {
     l2cap_can_send_notification_node_t *notification_node = NULL;
 
-    notification_node = (l2cap_can_send_notification_node_t *)pop_node_form_head(&l2cap_context.can_send_notification_list);
-    if(notification_node && l2cap_can_send_now()) {
-        if(notification_node) {
-            notification_node->cb(notification_node->param);
+    notification_node = (l2cap_can_send_notification_node_t *)l2cap_context.can_send_notification_list;
+    while(notification_node) {
+        if(notification_node->can_send(notification_node->can_send_param) && l2cap_can_send_now()) {
+            remove_node_form_list(&l2cap_context.can_send_notification_list, (node_t *)notification_node);
+            notification_node->cb(notification_node->cb_param);
+        }
+        else {
+            notification_node = (l2cap_can_send_notification_node_t *)notification_node->next;
         }
     }
 }
@@ -94,6 +92,7 @@ static void l2cap_hci_acl_can_send_notification_cb(void *param)
     uint16_t real_send_len = 0;
     uint16_t Connection_Handle = (uint16_t)(uintptr_t)param;
 
+    DBG_IPRINTF("Connection_Handle=0x%x\n", Connection_Handle);
     // Fragmentation
     acl_packet = hci_acl_send_buffer_get();
     acl_packet->header.Handle = Connection_Handle;
@@ -113,6 +112,7 @@ static void l2cap_hci_acl_can_send_notification_cb(void *param)
         ? l2cap_context.wait_send_len : l2cap_context.acl_max_len;
     memcpy(acl_packet->Data, l2cap_context.send_data + l2cap_context.send_len - l2cap_context.wait_send_len, real_send_len);
     l2cap_context.wait_send_len -= real_send_len;
+    acl_packet->header.Data_Total_Length = real_send_len;
     hci_acl_packet_send(acl_packet);
     if(l2cap_context.wait_send_len) {
         l2cap_context.notification_node.Connection_Handle = Connection_Handle;
@@ -128,13 +128,25 @@ static void l2cap_hci_acl_can_send_notification_cb(void *param)
     }
 }
 
+uint16_t l2cap_send_buffer_len_get(void)
+{
+    return sizeof(l2cap_context.send_data) - sizeof(((l2cap_b_frame_packet_t *)0)->header);
+}
+
+uint8_t *l2cap_send_buffer_get(void)
+{
+    return l2cap_context.send_data + sizeof(((l2cap_b_frame_packet_t *)0)->header);
+}
+
 void l2cap_packet_send(uint16_t Connection_Handle, uint16_t Channel_ID, uint8_t *data, uint16_t data_len)
 {
     l2cap_b_frame_packet_t *packet = (l2cap_b_frame_packet_t *)l2cap_context.send_data;
 
-    if(l2cap_can_send_now()) {
+    DBG_IPRINTF("Connection_Handle=0x%x Channel_ID=0x%x data=0x%x 0x%x data_len=0x%x\n", Connection_Handle, Channel_ID, data[0], data[1], data_len);
+    if(l2cap_can_send_now() && (packet->Information_Payload == data) 
+        && (data_len <= (sizeof(l2cap_context.send_data) - sizeof(packet->header)))) {
         // send packet now
-        if(data_len > (L2CAP_SEND_BUFFER_SIZE - sizeof(packet->header))) {
+        if(data_len > (sizeof(l2cap_context.send_data) - sizeof(packet->header))) {
             DBG_ASSERT(false);
         }
         l2cap_context.send_len = sizeof(packet->header) + data_len;
@@ -154,8 +166,8 @@ void l2cap_packet_send(uint16_t Connection_Handle, uint16_t Channel_ID, uint8_t 
 
 void l2cap_can_send_notification_add(l2cap_can_send_notification_node_t *notification_node)
 {
-    if(l2cap_can_send_now()) {
-        notification_node->cb(notification_node->param);
+    if(l2cap_can_send_now() && notification_node->can_send(notification_node->can_send_param)) {
+        notification_node->cb(notification_node->cb_param);
     }
     else {
         if(!add_node_to_tail(&l2cap_context.can_send_notification_list, (node_t *)notification_node)) {
@@ -173,56 +185,57 @@ static void l2cap_hci_events_handler(uint16_t event_id, void *param)
     else if(event_id == HCI_EVT_ACL_PACKET_RECEIVED) {
         hci_acl_packet_t *acl_packet = (hci_acl_packet_t *)param;
         l2cap_b_frame_packet_t *l2cap_packet = (l2cap_b_frame_packet_t *)acl_packet->Data;
+        l2cap_channel_node_t *channel_node = NULL;
 
-        // Recombination
-        DBG_IPRINTF("l2cap_hci_events_handler: Data_Total_Length=0x%x L2CAP_RECEICE_BUFFER_SIZE=0x%x wait_receive_len=0x%x\n"
-            , acl_packet->header.Data_Total_Length, L2CAP_RECEICE_BUFFER_SIZE, l2cap_context.wait_receive_len);
-        if(acl_packet->header.Data_Total_Length <= (L2CAP_RECEICE_BUFFER_SIZE - l2cap_context.wait_receive_len)) {
-            if(acl_packet->header.PB == 0x02) {
-                // first acl packet of controller to host
-                if(!l2cap_context.wait_receive_len) {
-                    l2cap_context.receive_len = l2cap_packet->header.PDU_Length + sizeof(l2cap_packet->header);
-                    l2cap_context.wait_receive_len = l2cap_context.receive_len;
+        channel_node = l2cap_channel_find(acl_packet->header.Handle, l2cap_packet->header.Channel_ID);
+        if(channel_node) {
+            // Recombination
+            DBG_IPRINTF("l2cap_hci_events_handler: Data_Total_Length=0x%x L2CAP_CHANNEL_TRANSPORT_BUFFER_SIZE=0x%x wait_receive_len=0x%x\n"
+                , acl_packet->header.Data_Total_Length, sizeof(l2cap_context.send_data), channel_node->wait_receive_len);
+            if(acl_packet->header.Data_Total_Length <= (sizeof(l2cap_context.send_data) - channel_node->wait_receive_len)) {
+                if(acl_packet->header.PB == 0x02) {
+                    // first acl packet of controller to host
+                    if(!channel_node->wait_receive_len) {
+                        channel_node->receive_len = l2cap_packet->header.PDU_Length + sizeof(l2cap_packet->header);
+                        channel_node->wait_receive_len = channel_node->receive_len;
+                    }
+                    else {
+                        DBG_ASSERT(false);
+                    }
+                }
+                else if(acl_packet->header.PB == 0x01){
+                    // continue acl packet of controller to host
+                    // nothing to do
                 }
                 else {
                     DBG_ASSERT(false);
                 }
-            }
-            else if(acl_packet->header.PB == 0x01){
-                // continue acl packet of controller to host
-                // nothing to do
+                memcpy(channel_node->receive_data + (channel_node->receive_len - channel_node->wait_receive_len), acl_packet->Data, acl_packet->header.Data_Total_Length);
+                channel_node->wait_receive_len = channel_node->receive_len - acl_packet->header.Data_Total_Length;
+                DBG_IPRINTF("l2cap_hci_events_handler: wait_receive_len=0x%x receive_len=0x%x Data_Total_Length=0x%x\n"
+                    , channel_node->wait_receive_len, channel_node->receive_len, acl_packet->header.Data_Total_Length);
+                if(!channel_node->wait_receive_len) {
+                    l2cap_packet = (l2cap_b_frame_packet_t *)channel_node->receive_data;
+
+                    channel_node->receive_len = 0;
+                    DBG_IPRINTF("l2cap_hci_events_handler: Handle=0x%x Channel_ID=0x%x Information_Payload=0x%x PDU_Length=0x%x\n"
+                        , acl_packet->header.Handle, l2cap_packet->header.Channel_ID, l2cap_packet->Information_Payload, l2cap_packet->header.PDU_Length);
+                    l2cap_call_channel_handler(channel_node, l2cap_packet->Information_Payload, l2cap_packet->header.PDU_Length);
+                }
             }
             else {
                 DBG_ASSERT(false);
             }
-            memcpy(l2cap_context.receive_data + (l2cap_context.receive_len - l2cap_context.wait_receive_len), acl_packet->Data, acl_packet->header.Data_Total_Length);
-            l2cap_context.wait_receive_len = l2cap_context.receive_len - acl_packet->header.Data_Total_Length;
-            DBG_IPRINTF("l2cap_hci_events_handler: wait_receive_len=0x%x receive_len=0x%x Data_Total_Length=0x%x\n"
-                , l2cap_context.wait_receive_len, l2cap_context.receive_len, acl_packet->header.Data_Total_Length);
-            if(!l2cap_context.wait_receive_len) {
-                l2cap_packet = (l2cap_b_frame_packet_t *)l2cap_context.receive_data;
 
-                l2cap_context.receive_len = 0;
-                DBG_IPRINTF("l2cap_hci_events_handler: Handle=0x%x Channel_ID=0x%x Information_Payload=0x%x\n"
-                    , acl_packet->header.Handle, l2cap_packet->header.Channel_ID, l2cap_packet->Information_Payload);
-                l2cap_call_channel_handler(acl_packet->header.Handle, l2cap_packet->header.Channel_ID, l2cap_packet->Information_Payload);
-            }
         }
         else {
-            DBG_ASSERT(false);
+            DBG_EPRINTF("l2cap_hci_events_handler: l2cap_channel_find(0x%x, 0x%x) fialed!!!\n", acl_packet->header.Handle, l2cap_packet->header.Channel_ID);
         }
     }
 }
 
-void l2cap_init(l2cap_channel_handle_t att_channel_handle, l2cap_channel_handle_t sm_channel_handle)
+void l2cap_init(void)
 {
-    if(att_channel_handle && sm_channel_handle) {
-        l2cap_context.att_channel_handle = att_channel_handle;
-        l2cap_context.sm_channel_handle = sm_channel_handle;
-        l2cap_context.hci_handler_node.handle = l2cap_hci_events_handler;
-        hci_events_handler_register(&l2cap_context.hci_handler_node);
-    }
-    else {
-        DBG_WPRINTF("l2cap_init: att_channel_handle=0x%x sm_channel_handle=0x%x\n", att_channel_handle, sm_channel_handle);
-    }
+    l2cap_context.hci_events_handler_node.handle = l2cap_hci_events_handler;
+    hci_events_handler_register(&l2cap_context.hci_events_handler_node);
 }

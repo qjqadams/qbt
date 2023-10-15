@@ -4,7 +4,7 @@
 #include "hci_ui.h"
 #include "port_ui.h"
 
-static hci_handler_node_t hci_handler_node = {0};
+static hci_events_handler_node_t hci_handler_node = {0};
 uint8_t hci_test_data_tmp[4] = {0x01, 0x03, 0x0c, 0x00};
 
 void hci_test_cb(void *param);

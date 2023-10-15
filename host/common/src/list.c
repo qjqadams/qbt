@@ -55,3 +55,19 @@ node_t *pop_node_form_head(node_t **list)
     }
     return NULL;
 }
+
+node_t *get_list_head(node_t **list)
+{
+    if(list) {
+        return *list;
+    }
+    return NULL;
+}
+
+node_t *get_next_node(node_t *node)
+{
+    if(node) {
+        return node->next;
+    }
+    return NULL;
+}

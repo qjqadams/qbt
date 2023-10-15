@@ -12,8 +12,8 @@ void hci_cmd_packet_send(hci_cmd_packet_t *cmd_packet);
 void hci_acl_packet_send(hci_acl_packet_t *acl_packet);
 void hci_cmd_can_send_notification_add(hci_cmd_notification_node_t *notification_node);
 void hci_acl_can_send_notification_add(hci_acl_notification_node_t *notification_node);
-uint8_t hci_events_handler_register(hci_handler_node_t *handler_node);
-uint8_t hci_events_handler_unregister(hci_handler_node_t *handler_node);
+uint8_t hci_events_handler_register(hci_events_handler_node_t *handler_node);
+uint8_t hci_events_handler_unregister(hci_events_handler_node_t *handler_node);
 void hci_init(transport_type_t transport_type);
 
 #endif  // _HCI_UI_H

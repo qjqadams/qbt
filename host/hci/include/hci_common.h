@@ -11,10 +11,10 @@ typedef enum transport_type_e {
 
 typedef void (*hci_events_handle_t)(uint16_t event_id, void *param);
 
-typedef struct hci_handler_node_s {
+typedef struct hci_events_handler_node_s {
     struct node_s *next;
     hci_events_handle_t handle;
-} hci_handler_node_t;
+} hci_events_handler_node_t;
 
 typedef void (*hci_notification_cb_t)(void *param);
 

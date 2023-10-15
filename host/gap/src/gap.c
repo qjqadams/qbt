@@ -79,7 +79,7 @@ typedef struct gap_role_info_container_s {
 
 typedef struct gap_context_s {
     gap_role_info_container_t role_info_container[MAX_NUM_GAP_ROLE];
-    hci_handler_node_t hci_handler_node;
+    hci_events_handler_node_t hci_handler_node;
     node_t *handler_list;
 } gap_context_t;
 static gap_context_t gap_context = {0};
@@ -117,14 +117,14 @@ static gap_role_info_container_t *gap_empty_role_info_container_get(uint8_t *rol
 	return NULL;
 }
 
-static void gap_call_event_handler(uint8_t event_id, void *param)
+static void gap_call_events_handler(uint8_t event_id, void *param)
 {
     node_t *node_tmp = gap_context.handler_list;
     gap_handler_node_t *handler_node = NULL;
 
     while(node_tmp) {
         handler_node = (gap_handler_node_t *)node_tmp;
-        DBG_IPRINTF("gap_call_event_handler\n");
+        DBG_IPRINTF("gap_call_events_handler\n");
         handler_node->handle(event_id, param);
         node_tmp = node_tmp->next;
     }
@@ -218,7 +218,7 @@ static void gap_peripheral_mode_fsm(gap_peripheral_role_info_t *peripheral_info)
                 peripheral_info->ingoning_procedure = GAP_PERIPHERAL_PROCEDURE_NULL;
                 param.Advertising_Handle = peripheral_info->Advertising_Handle;
                 memcpy(&param.modes, &peripheral_info->modes, sizeof(param.modes));
-                gap_call_event_handler(GAP_EVT_PERIPHERAL_MODES_ENTER_FINISHED, &param);
+                gap_call_events_handler(GAP_EVT_PERIPHERAL_MODES_ENTER_FINISHED, &param);
             }
             else if(peripheral_info->ingoning_procedure == GAP_PERIPHERAL_PROCEDURE_MODES_EXIT) {
                 gap_peripheral_modes_exit_finished_param_t param = {0};
@@ -227,7 +227,7 @@ static void gap_peripheral_mode_fsm(gap_peripheral_role_info_t *peripheral_info)
                 peripheral_info->state = GAP_PERIPHERAL_IDLE;
                 peripheral_info->ingoning_procedure = GAP_PERIPHERAL_PROCEDURE_NULL;
                 param.Advertising_Handle = peripheral_info->Advertising_Handle;
-                gap_call_event_handler(GAP_EVT_PERIPHERAL_MODES_EXIT_FINISHED, &param);
+                gap_call_events_handler(GAP_EVT_PERIPHERAL_MODES_EXIT_FINISHED, &param);
             }
             else {
                 DBG_WPRINTF("gap_peripheral_mode_fsm: unknow ingoning_procedure=0x%x\n", peripheral_info->ingoning_procedure);
@@ -396,7 +396,7 @@ static void gap_hci_events_handler(uint16_t event_id, void *param)
 {
     DBG_IPRINTF("gap_hci_events_handler: event_id=%x\n", event_id);
     if(event_id == HCI_EVT_OPENED) {
-        gap_call_event_handler(GAP_EVT_OPENED, NULL);
+        gap_call_events_handler(GAP_EVT_OPENED, NULL);
     }
     else if(event_id == HCI_EVT_EVENT_PACKET_RECEIVED) {
         hci_event_packet_t *event_packet = param;
