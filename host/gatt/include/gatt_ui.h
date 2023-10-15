@@ -2,6 +2,7 @@
 #define _GATT_UI_H
 
 #include "gatt_common.h"
+#include "assigned_numbers.h"
 
 uint16_t gatt_permary_service_define(uuid16_t service_uuid);
 uint16_t gatt_include_define(uint16_t service_handle, uint16_t end_group_handle, uuid16_t service_uuid);

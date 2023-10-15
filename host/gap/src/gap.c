@@ -6,6 +6,7 @@
 #include "debug_log.h"
 #include "gap_common.h"
 #include "hci_ui.h"
+#include "gatt_ui.h"
 
 #define MAX_NUM_GAP_ROLE  (2)
 
@@ -83,6 +84,30 @@ typedef struct gap_context_s {
     node_t *handler_list;
 } gap_context_t;
 static gap_context_t gap_context = {0};
+
+static uint8_t Device_Name[16] = {'t', 'e', 's', 't', '_', 'q', 'j', 'q'};
+static uint8_t device_name_len = sizeof("test_qjq") - 1;
+static uint8_t Appearance[2] = {0};
+typedef struct peripheral_preferred_connection_parameters_s {
+    uint16_t Interval_Min;
+    uint16_t Interval_Max;
+    uint16_t Latency;
+    uint16_t Timeout;
+} __attribute__((packed)) peripheral_preferred_connection_parameters_t;
+static peripheral_preferred_connection_parameters_t peripheral_preferred_connection_parameters = {0};
+static uint8_t Central_Address_Resolution = 0;
+static uint8_t Resolvable_Private_Address_Only = 0;
+typedef struct key_material_format_s {
+    uint8_t Session_Key[16];
+    uint8_t IV[8];
+} __attribute__((packed)) key_material_format_t;
+key_material_format_t Encrypted_Data_Key_Material = {0};
+// Each Security Level Requirement consists of a Security Mode field followed by a Security Level field. 
+typedef struct security_level_requirements_s {
+    uint8_t Security_Mode;
+    uint8_t Security_Level;
+} __attribute__((packed)) security_level_requirements_t;
+security_level_requirements_t LE_GATT_Security_Levels[1];
 
 static void gap_peripheral_mode_fsm(gap_peripheral_role_info_t *peripheral_info);
 
@@ -449,10 +474,74 @@ static void gap_hci_events_handler(uint16_t event_id, void *param)
     }
 }
 
+static void gap_service_add(void)
+{
+    attribute_value_access_t access = {0};
+
+    gatt_permary_service_define(UUID16_GENERIC_ACCESS_SERVICE);
+    access.access_mode = ATT_ACCESS_MODE_BY_ADDR;
+    access.u.by_addr.len = device_name_len;
+    access.u.by_addr.addr = Device_Name;
+    gatt_characteristic_definition(
+        GATT_CHARACTERISTIC_PROPERTIES_READ
+        , UUID16_DEVICE_NAME, &access
+        , ATT_PERMISSIONS_READABLE
+        , GATT_DESCRIPTOR_TYPE_NULL, NULL);
+    access.access_mode = ATT_ACCESS_MODE_BY_ADDR;
+    access.u.by_addr.len = sizeof(Appearance);
+    access.u.by_addr.addr = Appearance;
+    gatt_characteristic_definition(
+        GATT_CHARACTERISTIC_PROPERTIES_READ
+        , UUID16_APPEARANCE, &access
+        , ATT_PERMISSIONS_READABLE
+        , GATT_DESCRIPTOR_TYPE_NULL, NULL);
+    access.access_mode = ATT_ACCESS_MODE_BY_ADDR;
+    access.u.by_addr.len = sizeof(peripheral_preferred_connection_parameters);
+    access.u.by_addr.addr = (uint8_t *)&peripheral_preferred_connection_parameters;
+    gatt_characteristic_definition(
+        GATT_CHARACTERISTIC_PROPERTIES_READ
+        , UUID16_PERIPHERAL_PREFERRED_CONNECTION_PARAMETERS, &access
+        , ATT_PERMISSIONS_READABLE
+        , GATT_DESCRIPTOR_TYPE_NULL, NULL);
+    access.access_mode = ATT_ACCESS_MODE_BY_ADDR;
+    access.u.by_addr.len = sizeof(Central_Address_Resolution);
+    access.u.by_addr.addr = &Central_Address_Resolution;
+    gatt_characteristic_definition(
+        GATT_CHARACTERISTIC_PROPERTIES_READ
+        , UUID16_CENTRAL_ADDRESS_RESOLUTION, &access
+        , ATT_PERMISSIONS_READABLE
+        , GATT_DESCRIPTOR_TYPE_NULL, NULL);
+    access.access_mode = ATT_ACCESS_MODE_BY_ADDR;
+    access.u.by_addr.len = sizeof(Resolvable_Private_Address_Only);
+    access.u.by_addr.addr = &Resolvable_Private_Address_Only;
+    gatt_characteristic_definition(
+        GATT_CHARACTERISTIC_PROPERTIES_READ
+        , UUID16_RESOLVABLE_PRIVATE_ADDRESS_ONLY, &access
+        , ATT_PERMISSIONS_READABLE
+        , GATT_DESCRIPTOR_TYPE_NULL, NULL);
+    access.access_mode = ATT_ACCESS_MODE_BY_ADDR;
+    access.u.by_addr.len = sizeof(Encrypted_Data_Key_Material);
+    access.u.by_addr.addr = (uint8_t *)&Encrypted_Data_Key_Material;
+    gatt_characteristic_definition(
+        GATT_CHARACTERISTIC_PROPERTIES_READ
+        , UUID16_ENCRYPTED_DATA_KEY_MATERIAL, &access
+        , ATT_PERMISSIONS_READABLE
+        , GATT_DESCRIPTOR_TYPE_NULL, NULL);
+    access.access_mode = ATT_ACCESS_MODE_BY_ADDR;
+    access.u.by_addr.len = sizeof(LE_GATT_Security_Levels);
+    access.u.by_addr.addr = (uint8_t *)&LE_GATT_Security_Levels;
+    gatt_characteristic_definition(
+        GATT_CHARACTERISTIC_PROPERTIES_READ
+        , UUID16_LE_GATT_SECURITY_LEVELS, &access
+        , ATT_PERMISSIONS_READABLE
+        , GATT_DESCRIPTOR_TYPE_NULL, NULL);
+}
+
 void gap_init(void)
 {
     gap_context.hci_handler_node.handle = gap_hci_events_handler;
     hci_events_handler_register(&gap_context.hci_handler_node);
+    gap_service_add();
 }
 
 uint8_t gap_event_handler_register(gap_handler_node_t *handler_node)
