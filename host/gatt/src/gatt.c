@@ -40,7 +40,7 @@ typedef struct server_supported_features_value_s {
     uint8_t value;
 } __attribute__((packed)) server_supported_features_value_t;
 
-service_change_value_t service_change = {0};
+service_change_value_t service_changed = {0};
 gatt_client_characteristic_configuration_value_t sevice_change_ccc = {0};
 client_supported_features_value_t client_supported_features = {0};
 database_hash_value_t database_hash = {0};
@@ -137,26 +137,77 @@ uint16_t gatt_characteristic_definition(uint8_t properties, uuid16_t characteris
 
 static uint16_t gatt_service_changed_access_cb(att_access_type_t type, uint16_t offset, uint16_t len, uint8_t *value, void *param)
 {
+    uint16_t ret = 0;
+
     if(type == ATT_ACCESS_TYPE_READ_VALUE_LEN) {
-        return sizeof(service_change);
+        ret = sizeof(service_changed);
     }
     else if(type == ATT_ACCESS_TYPE_READ_VALUE) {
-
+        if(offset < sizeof(service_changed)) {
+            ret = (offset + len) > sizeof(service_changed) ? (sizeof(service_changed) - offset) : len;
+            memcpy(value, (uint8_t *)&service_changed + offset, ret);
+        }
+        else {
+            DBG_WPRINTF("type=0x%x offset=0x%x < sizeof(service_changed)=0x%x\n", type, offset, sizeof(service_changed));
+        }
     }
-    else {
-        DBG_EPRINTF("type=0x%x is not supported!!!\n");
+    if(!ret) {
+        DBG_WPRINTF("access fialed!!!, ret=0x%x!!!\n", ret);
     }
-    return 0;
+    return ret;
 }
 
 static uint16_t gatt_client_supported_features_access_cb(att_access_type_t type, uint16_t offset, uint16_t len, uint8_t *value, void *param)
 {
-    return 0;
+    uint16_t ret = 0;
+
+    if(type == ATT_ACCESS_TYPE_READ_VALUE_LEN) {
+        ret = sizeof(client_supported_features);
+    }
+    else if(type == ATT_ACCESS_TYPE_READ_VALUE) {
+        if(offset < sizeof(client_supported_features)) {
+            ret = (offset + len) > sizeof(client_supported_features) ? (sizeof(client_supported_features) - offset) : len;
+            memcpy(value, (uint8_t *)&client_supported_features + offset, ret);
+        }
+        else {
+            DBG_WPRINTF("type=0x%x offset=0x%x < sizeof(client_supported_features)=0x%x\n", type, offset, sizeof(client_supported_features));
+        }
+    }
+    else {
+        if(offset < sizeof(client_supported_features)) {
+            ret = (offset + len) > sizeof(client_supported_features) ? (sizeof(client_supported_features) - offset) : len;
+            memcpy(value, (uint8_t *)&client_supported_features + offset, ret);
+        }
+        else {
+            DBG_WPRINTF("type=0x%x offset=0x%x < sizeof(client_supported_features)=0x%x\n", type, offset, sizeof(client_supported_features));
+        }
+    }
+    if(!ret) {
+        DBG_WPRINTF("access fialed!!!, ret=0x%x!!!\n", ret);
+    }
+    return ret;
 }
 
 static uint16_t gatt_database_hash_access_cb(att_access_type_t type, uint16_t offset, uint16_t len, uint8_t *value, void *param)
 {
-    return 0;
+    uint16_t ret = 0;
+
+    if(type == ATT_ACCESS_TYPE_READ_VALUE_LEN) {
+        return sizeof(database_hash);
+    }
+    else if(type == ATT_ACCESS_TYPE_READ_VALUE) {
+        if(offset < sizeof(database_hash)) {
+            ret = (offset + len) > sizeof(database_hash) ? (sizeof(database_hash) - offset) : len;
+            memcpy(value, (uint8_t *)&database_hash + offset, ret);
+        }
+        else {
+            DBG_WPRINTF("type=0x%x offset=0x%x < sizeof(database_hash)=0x%x\n", type, offset, sizeof(database_hash));
+        }
+    }
+    if(!ret) {
+        DBG_WPRINTF("access fialed!!!, ret=0x%x!!!\n", ret);
+    }
+    return ret;
 }
 
 static void gatt_service_add(void)

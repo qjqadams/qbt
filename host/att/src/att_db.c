@@ -30,25 +30,35 @@ uint16_t att_db_attribute_add(uuid16_t type, uint8_t permissions, attribute_valu
 uint16_t att_db_attribute_value_read(uint16_t handle, uint16_t offset, uint16_t len, uint8_t *value)
 {
     uint16_t ret = 0;
-    if(handle && (handle < att_db_attribute_num)) {
+    if(handle && (handle <= att_db_attribute_num)) {
         attribute_value_access_t *access = NULL;
 
         handle--;
         access = &att_data_base[handle].access;
         if(access->access_mode == ATT_ACCESS_MODE_DIRECTLY) {
-            ret = len > access->u.directly.len ? access->u.directly.len : len;
-            memcpy(value, access->u.directly.value + offset, ret);
+            if(offset < access->u.directly.len) {
+                ret = (offset + len) > access->u.directly.len ? (access->u.directly.len - offset) : len;
+                memcpy(value, access->u.directly.value + offset, ret);
+            }
+            else {
+                DBG_WPRINTF("offset=0x%x < access->u.directly.len=0x%x\n", offset, access->u.directly.len);
+            }
         }
         else if(access->access_mode == ATT_ACCESS_MODE_BY_ADDR) {
-            ret = len > access->u.by_addr.len ? access->u.by_addr.len : len;
-            memcpy(value, access->u.by_addr.addr + offset, ret);
+            if(offset < access->u.by_addr.len) {
+                ret = (offset + len) > access->u.by_addr.len ? (access->u.by_addr.len - offset) : len;
+                memcpy(value, access->u.by_addr.addr + offset, ret);
+            }
+            else {
+                DBG_WPRINTF("offset=0x%x < access->u.by_addr.len=0x%x\n", offset, access->u.by_addr.len);
+            }
         }
         else {
             ret = access->u.by_cb.cb(ATT_ACCESS_TYPE_READ_VALUE, offset, len, value, access->u.by_cb.param);
         }
     }
-    else {
-        DBG_EPRINTF("att_db_attribute_value_read: fialed!!!");
+    if(!ret) {
+        DBG_WPRINTF("ret=0x%x handle=0x%x att_db_attribute_num=0x%x\n", ret, handle, att_db_attribute_num);
     }
     return ret;
 }
@@ -57,25 +67,35 @@ uint16_t att_db_attribute_value_write(uint16_t handle, uint16_t offset, uint16_t
 {
     uint16_t ret = 0;
 
-    if(handle && (handle < att_db_attribute_num)) {
+    if(handle && (handle <= att_db_attribute_num)) {
         attribute_value_access_t *access = NULL;
 
         handle--;
         access = &att_data_base[handle].access;
         if(access->access_mode == ATT_ACCESS_MODE_DIRECTLY) {
-            ret = len > access->u.directly.len ? access->u.directly.len : len;
-            memcpy(access->u.directly.value + offset, value, ret);
+            if(offset < access->u.directly.len) {
+                ret = (offset + len) > access->u.directly.len ? (access->u.directly.len - offset) : len;
+                memcpy(access->u.directly.value + offset, value, ret);
+            }
+            else {
+                DBG_WPRINTF("offset=0x%x < access->u.directly.len=0x%x\n", offset, access->u.directly.len);
+            }
         }
         else if(access->access_mode == ATT_ACCESS_MODE_BY_ADDR) {
-            ret = len > access->u.by_addr.len ? access->u.by_addr.len : len;
-            memcpy(access->u.by_addr.addr + offset, value, ret);
+            if(offset < access->u.by_addr.len) {
+                ret = (offset + len) > access->u.by_addr.len ? (access->u.by_addr.len - offset) : len;
+                memcpy(access->u.by_addr.addr + offset, value, ret);
+            }
+            else {
+                DBG_WPRINTF("offset=0x%x < access->u.by_addr.len=0x%x\n", offset, access->u.by_addr.len);
+            }
         }
         else {
             ret = access->u.by_cb.cb(ATT_ACCESS_TYPE_WRITE_VALUE, offset, len, value, access->u.by_cb.param);
         }
     }
-    else {
-        DBG_EPRINTF("att_db_attribute_value_write: fialed!!! handle = 0x%x\n", handle);
+    if(!ret) {
+        DBG_WPRINTF("ret=0x%x handle=0x%x att_db_attribute_num=0x%x\n", ret, handle, att_db_attribute_num);
     }
     return ret;
 }
@@ -84,7 +104,7 @@ uint16_t att_db_attribute_value_len_read(uint16_t handle)
 {
     uint16_t ret = 0;
 
-    if(handle && (handle < att_db_attribute_num)) {
+    if(handle && (handle <= att_db_attribute_num)) {
         attribute_value_access_t *access = NULL;
 
         handle--;
@@ -99,8 +119,8 @@ uint16_t att_db_attribute_value_len_read(uint16_t handle)
             ret = access->u.by_cb.cb(ATT_ACCESS_TYPE_READ_VALUE_LEN, 0, 0, NULL, access->u.by_cb.param);
         }
     }
-    else {
-        DBG_EPRINTF("att_db_attribute_value_len_read: fialed!!! handle = 0x%x\n", handle);
+    if(!ret) {
+        DBG_WPRINTF("ret=0x%x handle=0x%x att_db_attribute_num=0x%x\n", ret, handle, att_db_attribute_num);
     }
     return ret;
 }
@@ -108,7 +128,7 @@ uint16_t att_db_attribute_value_len_read(uint16_t handle)
 
 uint8_t att_db_attribute_permissions_get(uint16_t handle)
 {
-    if(handle && (handle < att_db_attribute_num)) {
+    if(handle && (handle <= att_db_attribute_num)) {
         handle--;
         return att_data_base[handle].permissions;
     }
@@ -118,7 +138,7 @@ uint8_t att_db_attribute_permissions_get(uint16_t handle)
 
 uuid16_t att_db_attribute_type_get(uint16_t handle)
 {
-    if(handle && (handle < att_db_attribute_num)) {
+    if(handle && (handle <= att_db_attribute_num)) {
         handle--;
         return att_data_base[handle].type;
     }

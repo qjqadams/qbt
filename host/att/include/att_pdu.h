@@ -138,6 +138,27 @@ typedef struct att_read_by_type_rsp_parameter_s {
     att_read_by_type_rsp_parameter_tuple_t tuple[1];
 } __attribute__((packed)) att_read_by_type_rsp_parameter_t;
 
+// ATT_READ_REQ_OPCODE  (0x0A)
+typedef struct att_read_req_parameter_s {
+    uint16_t Attribute_Handle;
+} __attribute__((packed)) att_read_req_parameter_t;
+
+// ATT_READ_RSP_OPCODE  (0x0B)
+typedef struct att_read_rsp_parameter_s {
+    uint8_t Attribute_Value[1];
+} __attribute__((packed)) att_read_rsp_parameter_t;
+
+// ATT_READ_BLOB_REQ_OPCODE  (0x0C)
+typedef struct att_read_blob_req_parameter_s {
+    uint16_t Attribute_Handle;
+    uint16_t Value_Offset;
+} __attribute__((packed)) att_read_blob_req_parameter_t;
+
+// ATT_READ_BLOB_RSP_OPCODE  (0x0D)
+typedef struct att_read_blob_rsp_parameter_s {
+    uint8_t Part_Attribute_Value[1];
+} __attribute__((packed)) att_read_blob_rsp_parameter_t;
+
 // ATT_READ_BY_GROUP_TYPE_REQ_OPCODE  (0x10)
 typedef struct att_read_by_group_type_req_parameter_s {
     uint16_t Starting_Handle;
@@ -168,6 +189,10 @@ typedef union att_pdu_parameters_u {
     att_find_by_type_value_rsp_parameter_t find_by_type_value_rsp;
     att_read_by_type_req_parameter_t read_by_type_req;
     att_read_by_type_rsp_parameter_t read_by_type_rsp;
+    att_read_req_parameter_t att_read_req;
+    att_read_rsp_parameter_t att_read_rsp;
+    att_read_blob_req_parameter_t att_read_blob_req;
+    att_read_blob_rsp_parameter_t att_read_blob_rsp;
     att_read_by_group_type_req_parameter_t read_by_group_type_req;
     att_read_by_group_type_rsp_parameter_t read_by_group_type_rsp;
 } __attribute__((packed)) att_pdu_parameters_t;

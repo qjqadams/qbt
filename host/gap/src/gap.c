@@ -307,7 +307,7 @@ static void gap_peripheral_mode_fsm(gap_peripheral_role_info_t *peripheral_info)
         cmd_param->Advertising_Data[3] = i+1;  // L
         cmd_param->Advertising_Data[4] = 0x9;  // T=Complete local name
         memcpy(&cmd_param->Advertising_Data[5], peripheral_info->name, i);
-        DBG_WPRINTF("gap_peripheral_mode_fsm: Advertising name=%s %s i=0x%x\n", &cmd_param->Advertising_Data[5], peripheral_info->name, i);
+        DBG_IPRINTF("gap_peripheral_mode_fsm: Advertising name=%s %s i=0x%x\n", &cmd_param->Advertising_Data[5], peripheral_info->name, i);
         
         cmd_param->Advertising_Data_Length = 0x2+1 + i+1+1;
         cmd_packet->header.Parameter_Total_Length = sizeof(HCI_LE_Set_Extended_Advertising_Data_t) - 1 + cmd_param->Advertising_Data_Length;

@@ -161,6 +161,7 @@ void att_server_fsm(att_bearer_t *bearer)
         uint16_t send_pdu_len = 0;
         uint16_t att_mtu = bearer->mtu ? bearer->mtu : ATT_MTU_DEFAULT;
 
+        DBG_IPRINTF("Attribute_Opcode=0x%x\n", received_pdu->Attribute_Opcode);
         if(received_pdu->Attribute_Opcode == ATT_READ_BY_GROUP_TYPE_REQ_OPCODE) {
             if((received_pdu_len - sizeof(received_pdu->Attribute_Opcode) 
                 - sizeof(received_pdu->parameters.read_by_group_type_req.Starting_Handle)
@@ -355,6 +356,64 @@ void att_server_fsm(att_bearer_t *bearer)
                 send_pdu->parameters.error_rsp.Request_Opcode_In_Error = ATT_FIND_INFORMATION_REQ_OPCODE;
                 send_pdu->parameters.error_rsp.Attribut_Handle_In_Error = Starting_Handle;
                 send_pdu->parameters.error_rsp.Error_Code = ATT_ERR_CODE_ATTRIBUTE_NOT_FOUND;
+                send_pdu_len += sizeof(send_pdu->parameters.error_rsp);
+            }
+            l2cap_packet_send(bearer->Connection_Handle, bearer->Channel_ID, (uint8_t *)send_pdu, send_pdu_len);
+        }
+        else if(received_pdu->Attribute_Opcode == ATT_READ_REQ_OPCODE) {
+            att_read_rsp_parameter_t *att_read_rsp = &send_pdu->parameters.att_read_rsp;
+            uint16_t Attribute_Handle = received_pdu->parameters.att_read_req.Attribute_Handle;
+            uint16_t attribute_value_len = 0;
+
+            // TODO: permissions checkout
+            attribute_value_len = att_db_attribute_value_len_read(Attribute_Handle);
+            DBG_IPRINTF("Attribute_Handle=0x%x attribute_value_len=0x%x\n", Attribute_Handle, attribute_value_len);
+            if(attribute_value_len > (att_mtu - 1)) {
+                attribute_value_len = att_mtu - 1;
+            }
+            if(attribute_value_len) {
+                send_pdu->Attribute_Opcode = ATT_READ_RSP_OPCODE;
+                send_pdu_len += sizeof(send_pdu->Attribute_Opcode);
+                att_db_attribute_value_read(Attribute_Handle, 0, attribute_value_len, att_read_rsp->Attribute_Value);
+                send_pdu_len += attribute_value_len;
+            }
+            else {
+                send_pdu->Attribute_Opcode = ATT_ERROR_RSP_OPCODE;
+                send_pdu_len += sizeof(send_pdu->Attribute_Opcode);
+                send_pdu->parameters.error_rsp.Request_Opcode_In_Error = ATT_READ_REQ_OPCODE;
+                send_pdu->parameters.error_rsp.Attribut_Handle_In_Error = Attribute_Handle;
+                send_pdu->parameters.error_rsp.Error_Code = ATT_ERR_CODE_INVALID_HANDLE;
+                send_pdu_len += sizeof(send_pdu->parameters.error_rsp);
+            }
+            l2cap_packet_send(bearer->Connection_Handle, bearer->Channel_ID, (uint8_t *)send_pdu, send_pdu_len);
+        }
+        else if(received_pdu->Attribute_Opcode == ATT_READ_BLOB_REQ_OPCODE) {
+            att_read_blob_rsp_parameter_t *att_read_blob_rsp = &send_pdu->parameters.att_read_blob_rsp;
+            att_read_blob_req_parameter_t *att_read_blob_req = &received_pdu->parameters.att_read_blob_req;
+            uint16_t attribute_value_len = 0;
+
+            // TODO: permissions checkout
+            attribute_value_len = att_db_attribute_value_len_read(att_read_blob_req->Attribute_Handle);
+            // If the attribute value is longer than (Value Offset + ATT_MTU-1) then (ATT_MTU-1) octets from 
+            // Value Offset shall be included in this response.
+            if(attribute_value_len > (att_read_blob_req->Value_Offset + att_mtu - 1)) {
+                attribute_value_len = att_mtu - 1;
+            }
+            else {
+                attribute_value_len -= att_read_blob_req->Value_Offset;
+            }
+            if(attribute_value_len) {
+                send_pdu->Attribute_Opcode = ATT_READ_BLOB_RSP_OPCODE;
+                send_pdu_len += sizeof(send_pdu->Attribute_Opcode);
+                att_db_attribute_value_read(att_read_blob_req->Attribute_Handle, att_read_blob_req->Value_Offset, attribute_value_len, att_read_blob_rsp->Part_Attribute_Value);
+                send_pdu_len += attribute_value_len;
+            }
+            else {
+                send_pdu->Attribute_Opcode = ATT_ERROR_RSP_OPCODE;
+                send_pdu_len += sizeof(send_pdu->Attribute_Opcode);
+                send_pdu->parameters.error_rsp.Request_Opcode_In_Error = ATT_READ_BLOB_REQ_OPCODE;
+                send_pdu->parameters.error_rsp.Attribut_Handle_In_Error = att_read_blob_req->Attribute_Handle;
+                send_pdu->parameters.error_rsp.Error_Code = ATT_ERR_CODE_INVALID_HANDLE;
                 send_pdu_len += sizeof(send_pdu->parameters.error_rsp);
             }
             l2cap_packet_send(bearer->Connection_Handle, bearer->Channel_ID, (uint8_t *)send_pdu, send_pdu_len);
