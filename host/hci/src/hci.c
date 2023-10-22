@@ -444,6 +444,7 @@ void hci_acl_can_send_notification_add(hci_acl_notification_node_t *notification
 uint8_t hci_events_handler_register(hci_events_handler_node_t *handler_node)
 {
     if(!add_node_to_tail(&hci_context.handler_list, (node_t *)handler_node)) {
+        DBG_WPRINTF("add_node_to_tail fialed!!!\n");
         return false;
     }
     return true;
@@ -452,6 +453,7 @@ uint8_t hci_events_handler_register(hci_events_handler_node_t *handler_node)
 uint8_t hci_events_handler_unregister(hci_events_handler_node_t *handler_node)
 {
     if(!remove_node_form_list(&hci_context.handler_list, (node_t *)handler_node)) {
+        DBG_WPRINTF("remove_node_form_list fialed!!!\n");
         return false;
     }
     return true;

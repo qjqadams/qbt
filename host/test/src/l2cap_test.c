@@ -9,6 +9,7 @@
 #define GAP_EVENT(event_id)    ((0<<16) | event_id)
 
 static gap_handler_node_t handler_node = {0};
+static hci_events_handler_node_t hci_events_handler_node = {0};
 static uint8_t gap_role_handle = 0;
 
 void l2cap_test_async_cb(void *param)
@@ -51,12 +52,34 @@ static void gap_events_handle(uint16_t event_id, void *param)
     }
 }
 
+static void hci_events_handle(uint16_t event_id, void *param)
+{
+    // DBG_IPRINTF("event_id=0x%x\n", event_id);
+    if(event_id == HCI_EVT_EVENT_PACKET_RECEIVED) {
+        hci_event_packet_t *event_packet = param;
+
+        if(event_packet->header.Event_Code == HCI_DISCONNECTION_COMPLETE_EVENT_CODE) {
+            gap_peripheral_modes_t peripheral_modes = {0};
+
+            DBG_IPRINTF("HCI_DISCONNECTION_COMPLETE_EVENT_CODE\n");
+            peripheral_modes.discovery_mode = GAP_LIMITED_DISCOVERABLE_MODE;
+            peripheral_modes.connection_mode = GAP_UNDIRECTED_CONNECTABLE_MODE;
+            peripheral_modes.bonding_mode = GAP_BONDABLE_MODE;
+            if(!gap_peripheral_modes_enter(gap_role_handle, &peripheral_modes, (uint8_t *)"qjq_test")) {
+                DBG_WPRINTF("gap_peripheral_modes_enter failed!!!\n");
+            }
+        }
+    }
+}
+
 void l2cap_test(void)
 {
     hci_init(TRANSPORT_H4);
     gap_init();
     handler_node.handle = gap_events_handle;
     gap_events_handler_register(&handler_node);
+    hci_events_handler_node.handle = hci_events_handle;
+    hci_events_handler_register(&hci_events_handler_node);
     l2cap_init();
     gatt_init();
     DBG_IPRINTF("l2cap_test finished!!!\n");
