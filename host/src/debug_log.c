@@ -124,7 +124,7 @@ void dbg_printf(const char* str, ...)
 						while (tmp_str[cnt_tmp]) {
 							cnt_tmp++;
 						}
-						dbg_out(tmp_str, ++cnt_tmp);
+						dbg_out(tmp_str, cnt_tmp++);
 						pStr += 2;
 						break;
 					default:// % 匹配错误，直接输出
@@ -138,8 +138,8 @@ void dbg_printf(const char* str, ...)
 				break;
         }
     }
-	char_cnt++;
 	dbg_out(pStr, char_cnt);
+	char_cnt++;
     va_end(pArgs);// 结束取参数
 
 #if (DEBUG_OUTPUT_MODE == 0)
