@@ -56,7 +56,7 @@ void l2cap_test(void)
     hci_init(TRANSPORT_H4);
     gap_init();
     handler_node.handle = gap_events_handle;
-    gap_event_handler_register(&handler_node);
+    gap_events_handler_register(&handler_node);
     l2cap_init();
     gatt_init();
     DBG_IPRINTF("l2cap_test finished!!!\n");

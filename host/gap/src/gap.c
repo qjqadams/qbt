@@ -570,7 +570,7 @@ void gap_init(void)
     gap_service_add();
 }
 
-uint8_t gap_event_handler_register(gap_handler_node_t *handler_node)
+uint8_t gap_events_handler_register(gap_handler_node_t *handler_node)
 {
     if(!add_node_to_tail(&gap_context.handler_list, (node_t *)handler_node)) {
         return false;
@@ -578,7 +578,7 @@ uint8_t gap_event_handler_register(gap_handler_node_t *handler_node)
     return true;
 }
 
-uint8_t gap_event_handler_unregister(gap_handler_node_t *handler_node)
+uint8_t gap_events_handler_unregister(gap_handler_node_t *handler_node)
 {
     if(!remove_node_form_list(&gap_context.handler_list, (node_t *)handler_node)) {
         return false;
