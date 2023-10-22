@@ -95,12 +95,12 @@ static att_bearer_t *att_bearer_find(uint16_t Connection_Handle, uint16_t Channe
     return NULL;
 }
 
-// static void att_bearer_free(att_bearer_t *bearer)
-// {
-//     if(bearer) {
-//         bearer->bearer_type = ATT_BEARER_NULL;
-//     }
-// }
+static void att_bearer_free(att_bearer_t *bearer)
+{
+    if(bearer) {
+        bearer->bearer_type = ATT_BEARER_NULL;
+    }
+}
 
 uint8_t att_events_handler_register(att_events_handler_node_t *node)
 {
@@ -497,10 +497,18 @@ static void att_hci_events_handler(uint16_t event_id, void *param)
 {
     if(event_id == HCI_EVT_EVENT_PACKET_RECEIVED) {
         hci_event_packet_t *event_packet = param;
-        if((event_packet->header.Event_Code == HCI_META_EVENT_CODE) 
-            && (event_packet->Event_Parameter.HCI_LE_Meta_event.Subevent_Code == HCI_LE_ENHANCED_CONNECTION_COMPLETE_V1_SUBEVENT_CODE)) {
-            att_bearer_t *bearer = NULL;
+        att_bearer_t *bearer = NULL;
 
+        if(event_packet->header.Event_Code == HCI_DISCONNECTION_COMPLETE_EVENT_CODE) {
+            bearer = att_bearer_find(event_packet->Event_Parameter.HCI_Disconnection_Complete.Connection_Handle, L2CAP_CID_LE_ATTRIBUTE_PROTOCOL);
+            if(bearer) {
+                att_bearer_free(bearer);
+                DBG_IPRINTF("att_bearer_free: Connection_Handle=0x%x CID=0x%x\n"
+                    , event_packet->Event_Parameter.HCI_Disconnection_Complete.Connection_Handle, L2CAP_CID_LE_ATTRIBUTE_PROTOCOL);
+            }
+        }
+        else if((event_packet->header.Event_Code == HCI_META_EVENT_CODE) 
+            && (event_packet->Event_Parameter.HCI_LE_Meta_event.Subevent_Code == HCI_LE_ENHANCED_CONNECTION_COMPLETE_V1_SUBEVENT_CODE)) {
             bearer = att_free_bearer_get();
             if(!bearer) {
                 // TODO: disconnect
