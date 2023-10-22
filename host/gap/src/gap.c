@@ -30,7 +30,6 @@ typedef enum gap_peripheral_procedure_e {
     GAP_PERIPHERAL_PROCEDURE_MODES_ENTER,
     GAP_PERIPHERAL_PROCEDURE_MODES_EXIT,
     GAP_PERIPHERAL_PROCEDURE_CONNECTION_PARAMETER_UPDATE,
-    GAP_PERIPHERAL_PROCEDURE_CONNECTION_COMPLETE,
 } gap_peripheral_procedure_t;
 
 typedef enum gap_ind_e {
@@ -40,6 +39,7 @@ typedef enum gap_ind_e {
     GAP_HCI_CMD_COMPLETE_EVENT_RECEIVED_IND,
     GAP_PERIPHERAL_MODES_EXIT_IND,
     HCI_LE_ENHANCED_CONNECTION_COMPLETE_V1_RECEIVED_IND,
+    HCI_DISCONNECTION_COMPLETE_RECEIVED_IND,
 } gap_ind_t;
 
 typedef void (*gap_mode_fsm_t)(void *role_info);
@@ -365,6 +365,12 @@ static void gap_peripheral_mode_fsm(gap_peripheral_role_info_t *peripheral_info)
         peripheral_info->ingoning_procedure = GAP_PERIPHERAL_PROCEDURE_NULL;
         peripheral_info->Connection_Handle = HCI_LE_Enhanced_Connection_Complete_v1->Connection_Handle;
     }
+    else if((peripheral_info->state == GAP_PERIPHERAL_ACL_CONNECTED)
+        && (peripheral_info->indication == HCI_DISCONNECTION_COMPLETE_RECEIVED_IND)) {
+        peripheral_info->state = GAP_PERIPHERAL_IDLE;
+        DBG_IPRINTF("HCI_DISCONNECTION_COMPLETE_RECEIVED_IND: state=0x%x ingoning_procedure=0x%x\n", peripheral_info->state, peripheral_info->ingoning_procedure);
+        // TODO: check ingoning_procedure
+    }
     else {
         DBG_WPRINTF("gap_peripheral_mode_fsm: unkonw state=%x and indication%x\n", peripheral_info->state, peripheral_info->indication);
     }
@@ -452,21 +458,41 @@ static void gap_hci_events_handler(uint16_t event_id, void *param)
                 break;
             }
         }
-        else if(event_packet->header.Event_Code == HCI_LE_ENHANCED_CONNECTION_COMPLETE_V1_SUBEVENT_CODE) {
+        else if(event_packet->header.Event_Code == HCI_DISCONNECTION_COMPLETE_EVENT_CODE) {
             gap_role_info_container_t *role_info_container = NULL;
             uint8_t i = 0;
 
             role_info_container = gap_context.role_info_container;
-            DBG_IPRINTF("HCI_LE_ENHANCED_CONNECTION_COMPLETE_V1_SUBEVENT_CODE: Connection_Handle=%x\n", event_packet->Event_Parameter.HCI_LE_Enhanced_Connection_Complete_v1.Connection_Handle);
+            DBG_IPRINTF("HCI_DISCONNECTION_COMPLETE_EVENT_CODE: Connection_Handle=0x%x Status=0x%x Reason=0x%x\n", event_packet->Event_Parameter.HCI_Disconnection_Complete.Connection_Handle
+                , event_packet->Event_Parameter.HCI_Disconnection_Complete.Status, event_packet->Event_Parameter.HCI_Disconnection_Complete.Reason);
             // find fsm
             for(; i < MAX_NUM_GAP_ROLE; i++) {
                 if(role_info_container[i].is_valid) {
-                    if((role_info_container[i].role == GAP_PERIPHERAL_ROLE) && !role_info_container[i].role_info.peripheral.ingoning_procedure
-                        && (role_info_container[i].role_info.peripheral.state == GAP_PERIPHERAL_ADVERTISING)) {
-                        role_info_container->role_info.peripheral.ingoning_procedure = GAP_PERIPHERAL_PROCEDURE_CONNECTION_COMPLETE;
-                        role_info_container[i].role_info.peripheral.indication = HCI_LE_ENHANCED_CONNECTION_COMPLETE_V1_RECEIVED_IND;
-                        role_info_container[i].role_info.peripheral.param = &event_packet->Event_Parameter.HCI_LE_Enhanced_Connection_Complete_v1;
+                    if((role_info_container[i].role == GAP_PERIPHERAL_ROLE)
+                        && (role_info_container[i].role_info.peripheral.state == GAP_PERIPHERAL_ACL_CONNECTED)) {
+                        role_info_container[i].role_info.peripheral.indication = HCI_DISCONNECTION_COMPLETE_RECEIVED_IND;
+                        role_info_container[i].role_info.peripheral.param = &event_packet->Event_Parameter.HCI_Disconnection_Complete;
                         gap_peripheral_mode_fsm(&role_info_container[i].role_info.peripheral);
+                    }
+                }
+            }
+        }
+        else if(event_packet->header.Event_Code == HCI_META_EVENT_CODE) {
+            if(event_packet->Event_Parameter.HCI_LE_Meta_event.Subevent_Code == HCI_LE_ENHANCED_CONNECTION_COMPLETE_V1_SUBEVENT_CODE) {
+                gap_role_info_container_t *role_info_container = NULL;
+                uint8_t i = 0;
+
+                role_info_container = gap_context.role_info_container;
+                DBG_IPRINTF("HCI_LE_ENHANCED_CONNECTION_COMPLETE_V1_SUBEVENT_CODE: Connection_Handle=%x\n", event_packet->Event_Parameter.HCI_LE_Enhanced_Connection_Complete_v1.Connection_Handle);
+                // find fsm
+                for(; i < MAX_NUM_GAP_ROLE; i++) {
+                    if(role_info_container[i].is_valid) {
+                        if((role_info_container[i].role == GAP_PERIPHERAL_ROLE) && !role_info_container[i].role_info.peripheral.ingoning_procedure
+                            && (role_info_container[i].role_info.peripheral.state == GAP_PERIPHERAL_ADVERTISING)) {
+                            role_info_container[i].role_info.peripheral.indication = HCI_LE_ENHANCED_CONNECTION_COMPLETE_V1_RECEIVED_IND;
+                            role_info_container[i].role_info.peripheral.param = &event_packet->Event_Parameter.HCI_LE_Enhanced_Connection_Complete_v1;
+                            gap_peripheral_mode_fsm(&role_info_container[i].role_info.peripheral);
+                        }
                     }
                 }
             }

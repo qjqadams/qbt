@@ -6,6 +6,7 @@
 
 // event code
 typedef enum hci_event_code_s {
+    HCI_DISCONNECTION_COMPLETE_EVENT_CODE = 0x05,
     HCI_COMMAND_COMPLETE_EVENT_CODE = 0x0E,
     HCI_COMMAND_STATUS_EVENT_CODE = 0x0F,
     HCI_HARDWARE_ERROR_EVENT_CODE = 0x10,
@@ -20,6 +21,13 @@ typedef struct hci_event_packet_header_s {
 } __attribute__((packed)) hci_event_packet_header_t;
 
 // event parameters
+// HCI_DISCONNECTION_COMPLETE_EVENT_CODE = 0x05
+typedef struct HCI_Disconnection_Complete_s {
+    uint8_t Status;
+    uint16_t Connection_Handle;
+    uint16_t Reason;
+} __attribute__((packed)) HCI_Disconnection_Complete_t;
+
 // HCI_COMMAND_COMPLETE_EVENT_CODE = 0x0E
 //HCI_SET_EVENT_MASK_OPCODE  (0x0001 | (0x03 << 10))
 typedef struct HCI_Set_Event_Mask_Return_s {
@@ -201,7 +209,8 @@ typedef struct HCI_LE_Meta_event_s {
     uint8_t Other_Parameters[1];
 } __attribute__((packed)) HCI_LE_Meta_event_t;
 
-typedef union hci_event_param_u { 
+typedef union hci_event_param_u {
+    HCI_Disconnection_Complete_t HCI_Disconnection_Complete;
     HCI_Command_Complete_t HCI_Command_Complete;
     HCI_Command_Status_t HCI_Command_Status;
     HCI_Hardware_Error_t HCI_Hardware_Error;

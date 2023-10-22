@@ -49,7 +49,6 @@ static hci_data_flow_info_t *hci_data_flow_info_get_by_handle(uint16_t conn_hdl)
     return NULL;
 }
 
-#if 0
 static void hci_data_flow_info_remove_by_handle(uint16_t conn_hdl)
 {
     uint8_t i = 0;
@@ -61,7 +60,6 @@ static void hci_data_flow_info_remove_by_handle(uint16_t conn_hdl)
         }
     }
 }
-#endif
 
 static hci_data_flow_info_t *hci_empty_data_flow_info_get(void)
 {
@@ -284,6 +282,26 @@ static void hci_event_packet_handle(hci_event_packet_t *event_packet)
         else if(event_packet->header.Event_Code == HCI_HARDWARE_ERROR_EVENT_CODE) {
             DBG_IPRINTF("HCI_HARDWARE_ERROR_EVENT Received: Hardware_Code=%x\n", event_packet->Event_Parameter.HCI_Hardware_Error.Hardware_Code);
         }
+        else if(event_packet->header.Event_Code == HCI_NUMBER_OF_COMPLETED_PACKET_CODE) {
+            HCI_Number_Of_Completed_Packet_t *HCI_Number_Of_Completed_Packet = &event_packet->Event_Parameter.HCI_Number_Of_Completed_Packet;
+            HCI_Number_Of_Completed_Packet_Tuple_t *Tuple = HCI_Number_Of_Completed_Packet->Tuple;
+            hci_data_flow_info_t *info = NULL;
+            uint8_t i = 0;
+
+            for(; i < HCI_Number_Of_Completed_Packet->Num_Handles; i++) {
+                info = hci_data_flow_info_get_by_handle(Tuple->Connection_Handle);
+                info->Num_Data_Packets_Can_Send += Tuple[0].Num_Completed_Packets;
+            }
+        }
+        else if(event_packet->header.Event_Code == HCI_DISCONNECTION_COMPLETE_EVENT_CODE) {
+            HCI_Disconnection_Complete_t *HCI_Disconnection_Complete = &event_packet->Event_Parameter.HCI_Disconnection_Complete;
+            
+            DBG_IPRINTF("HCI_DISCONNECTION_COMPLETE_EVENT Received: Status=%x Connection_Handle=%x Reason=%x\n"
+                , HCI_Disconnection_Complete->Status, HCI_Disconnection_Complete->Connection_Handle, HCI_Disconnection_Complete->Reason);
+            if(!HCI_Disconnection_Complete->Status) {
+                hci_data_flow_info_remove_by_handle(HCI_Disconnection_Complete->Connection_Handle);
+            }
+        }
         else if(event_packet->header.Event_Code == HCI_META_EVENT_CODE) {
             if(event_packet->Event_Parameter.HCI_LE_Meta_event.Subevent_Code == HCI_LE_CONNECTION_COMPLETE_SUBEVENT_CODE) {
                 HCI_LE_Connection_Complete_t *HCI_LE_Connection_Complete = &event_packet->Event_Parameter.HCI_LE_Connection_Complete;
@@ -336,17 +354,7 @@ static void hci_event_packet_handle(hci_event_packet_t *event_packet)
                 }
             }
         }
-        else if(event_packet->header.Event_Code == HCI_NUMBER_OF_COMPLETED_PACKET_CODE) {
-            HCI_Number_Of_Completed_Packet_t *HCI_Number_Of_Completed_Packet = &event_packet->Event_Parameter.HCI_Number_Of_Completed_Packet;
-            HCI_Number_Of_Completed_Packet_Tuple_t *Tuple = HCI_Number_Of_Completed_Packet->Tuple;
-            hci_data_flow_info_t *info = NULL;
-            uint8_t i = 0;
 
-            for(; i < HCI_Number_Of_Completed_Packet->Num_Handles; i++) {
-                info = hci_data_flow_info_get_by_handle(Tuple->Connection_Handle);
-                info->Num_Data_Packets_Can_Send += Tuple[0].Num_Completed_Packets;
-            }
-        }
         hci_call_events_handler(HCI_EVT_EVENT_PACKET_RECEIVED, event_packet);
     }
 }
