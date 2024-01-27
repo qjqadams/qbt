@@ -418,11 +418,12 @@ void hci_acl_packet_send(hci_acl_packet_t *acl_packet)
     }
 }
 
-void hci_cmd_can_send_notification_add(hci_cmd_notification_node_t *notification_node)
+static void hci_cmd_can_send_notification_add_async(hci_cmd_notification_node_t *notification_node)
 {
     if(hci_cmd_can_send_now()) {
-        // notification_node->cb(notification_node->param);
-        port_async_call_func(notification_node->cb, notification_node->param);
+        notification_node->cb(notification_node->param);
+        // No packet may be sent in the callback so try to send the next cmd packet
+        hci_try_to_send_next_cmd();
     }
     else {
         if(!add_node_to_tail(&hci_context.cmd_notification_list, (node_t *)notification_node)) {
@@ -431,17 +432,30 @@ void hci_cmd_can_send_notification_add(hci_cmd_notification_node_t *notification
     }
 }
 
-void hci_acl_can_send_notification_add(hci_acl_notification_node_t *notification_node)
+void hci_cmd_can_send_notification_add(hci_cmd_notification_node_t *notification_node)
+{
+    // Asynchronous call required
+    port_async_call_func((void *)hci_cmd_can_send_notification_add_async, notification_node);
+}
+
+void hci_acl_can_send_notification_add_async(hci_acl_notification_node_t *notification_node)
 {
     if(hci_acl_can_send_now(notification_node->Connection_Handle)) {
-        // notification_node->cb(notification_node->param);
-        port_async_call_func(notification_node->cb, notification_node->param);
+        notification_node->cb(notification_node->param);
+        // No packet may be sent in the callback so try to send the next acl packet
+        hci_try_to_send_next_acl();
     }
     else {
         if(!add_node_to_tail(&hci_context.acl_notification_list, (node_t *)notification_node)) {
             DBG_WPRINTF("hci_acl_can_send_notification_add: add_node_to_tail failed!!! cb=0x%x\n", notification_node->cb);
         }
     }
+}
+
+void hci_acl_can_send_notification_add(hci_acl_notification_node_t *notification_node)
+{
+    // Asynchronous call required
+    port_async_call_func((void *)hci_acl_can_send_notification_add_async, notification_node);
 }
 
 uint8_t hci_events_handler_register(hci_events_handler_node_t *handler_node)

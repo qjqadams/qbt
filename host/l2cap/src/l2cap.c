@@ -7,6 +7,7 @@
 #include "l2cap_packet.h"
 #include "l2cap_events.h"
 #include "hci_ui.h"
+#include "port_ui.h"
 
 typedef struct l2cap_context_s {
     uint16_t send_len;
@@ -164,16 +165,24 @@ void l2cap_packet_send(uint16_t Connection_Handle, uint16_t Channel_ID, uint8_t 
     }
 }
 
-void l2cap_can_send_notification_add(l2cap_can_send_notification_node_t *notification_node)
+static void l2cap_can_send_notification_add_async(l2cap_can_send_notification_node_t *notification_node)
 {
     if(l2cap_can_send_now() && notification_node->can_send(notification_node->can_send_param)) {
         notification_node->cb(notification_node->cb_param);
+        // No packet may be sent in the callback so try to send the next packet
+        l2cap_try_to_send_next();
     }
     else {
         if(!add_node_to_tail(&l2cap_context.can_send_notification_list, (node_t *)notification_node)) {
             DBG_WPRINTF("l2cap_can_send_notification_add: add_node_to_tail failed!!! cb=0x%x\n", notification_node->cb);
         }
     }
+}
+
+void l2cap_can_send_notification_add(l2cap_can_send_notification_node_t *notification_node)
+{
+    // Asynchronous call required
+    port_async_call_func((void *)l2cap_can_send_notification_add_async, notification_node);
 }
 
 static void l2cap_hci_events_handler(uint16_t event_id, void *param)
