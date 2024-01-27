@@ -5,6 +5,7 @@
 #include "debug_log.h"
 #include "hci_common.h"
 #include "hci_transport_ui.h"
+#include "port_ui.h"
 
 #define MAX_NUM_CONNECTION  (2)
 
@@ -420,7 +421,8 @@ void hci_acl_packet_send(hci_acl_packet_t *acl_packet)
 void hci_cmd_can_send_notification_add(hci_cmd_notification_node_t *notification_node)
 {
     if(hci_cmd_can_send_now()) {
-        notification_node->cb(notification_node->param);
+        // notification_node->cb(notification_node->param);
+        port_async_call_func(notification_node->cb, notification_node->param);
     }
     else {
         if(!add_node_to_tail(&hci_context.cmd_notification_list, (node_t *)notification_node)) {
@@ -432,7 +434,8 @@ void hci_cmd_can_send_notification_add(hci_cmd_notification_node_t *notification
 void hci_acl_can_send_notification_add(hci_acl_notification_node_t *notification_node)
 {
     if(hci_acl_can_send_now(notification_node->Connection_Handle)) {
-        notification_node->cb(notification_node->param);
+        // notification_node->cb(notification_node->param);
+        port_async_call_func(notification_node->cb, notification_node->param);
     }
     else {
         if(!add_node_to_tail(&hci_context.acl_notification_list, (node_t *)notification_node)) {

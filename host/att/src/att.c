@@ -31,12 +31,12 @@ typedef enum att_server_ind_e {
     ATT_SERVER_REQUEST_RECEIVED_IND,
     ATT_SERVER_INDICATION_SENT_IND,
     ATT_SERVER_L2CAP_CAN_SEND_NOW_IND,
-} att_server_ind_t;
+} att_server_indication_t;
 
-typedef struct att_server_request_received_ind_param_s {
+typedef struct att_server_request_received_indication_param_s {
     uint16_t pdu_len;
     att_pdu_t *att_pdu;
-} att_server_request_received_ind_param_t;
+} att_server_request_received_indication_param_t;
 
 typedef struct att_bearer_s {
     att_bearer_type_t bearer_type;
@@ -49,8 +49,7 @@ typedef struct att_bearer_s {
     att_pdu_t *received_pdu;
     uint16_t received_pdu_len;
     att_server_state_t server_state;
-    uint8_t opcode_server_received;
-    att_server_ind_t server_indication;
+    att_server_indication_t server_indication;
     void *server_param;
 
     // client context
@@ -143,11 +142,11 @@ void att_server_fsm(att_bearer_t *bearer)
 {
     DBG_IPRINTF("att_server_fsm: server_state=0x%x server_indication=0x%x received_pdu=0x%x\n", bearer->server_state, bearer->server_indication, bearer->received_pdu);
     if((bearer->server_state == ATT_SERVER_IDLE) && (bearer->server_indication == ATT_SERVER_REQUEST_RECEIVED_IND)) {
-        att_server_request_received_ind_param_t *ind_param = bearer->server_param;
+        att_server_request_received_indication_param_t *indication_param = bearer->server_param;
 
         bearer->server_state = ATT_SERVER_TRANSACTION_ONGOING;
-        bearer->received_pdu = ind_param->att_pdu;
-        bearer->received_pdu_len = ind_param->pdu_len;
+        bearer->received_pdu = indication_param->att_pdu;
+        bearer->received_pdu_len = indication_param->pdu_len;
         bearer->l2cap_notification_node.cb = att_server_l2cap_can_send_notification_cb;
         bearer->l2cap_notification_node.cb_param = bearer;
         bearer->l2cap_notification_node.can_send = att_server_rsp_can_send_now;
@@ -450,12 +449,12 @@ static void att_channel_handle(uint16_t Connection_Handle, uint16_t Channel_ID, 
         case ATT_EXECUTE_WRITE_REQ_OPCODE:
         case ATT_READ_MULTIPLE_VARIABLE_REQ_OPCODE:{
             // server
-            att_server_request_received_ind_param_t ind_param = {0};
+            att_server_request_received_indication_param_t indication_param = {0};
 
-            ind_param.pdu_len = data_len;
-            ind_param.att_pdu = att_pdu;
+            indication_param.pdu_len = data_len;
+            indication_param.att_pdu = att_pdu;
             bearer->server_indication = ATT_SERVER_REQUEST_RECEIVED_IND;
-            bearer->server_param = &ind_param;
+            bearer->server_param = &indication_param;
             att_server_fsm(bearer);
             break;
         }

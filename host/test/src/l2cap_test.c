@@ -24,9 +24,7 @@ void l2cap_test_async_cb(void *param)
             peripheral_modes.discovery_mode = GAP_LIMITED_DISCOVERABLE_MODE;
             peripheral_modes.connection_mode = GAP_UNDIRECTED_CONNECTABLE_MODE;
             peripheral_modes.bonding_mode = GAP_BONDABLE_MODE;
-            if(!gap_peripheral_modes_enter(gap_role_handle, &peripheral_modes, (uint8_t *)"qjq_test")) {
-                DBG_WPRINTF("gap_peripheral_modes_enter failed!!!\n", event);
-            }
+            gap_peripheral_modes_enter(gap_role_handle, &peripheral_modes, (uint8_t *)"qjq_test");
         }
         else {
             DBG_WPRINTF("gap_role_create failed!!!\n", event);
@@ -65,9 +63,7 @@ static void hci_events_handle(uint16_t event_id, void *param)
             peripheral_modes.discovery_mode = GAP_LIMITED_DISCOVERABLE_MODE;
             peripheral_modes.connection_mode = GAP_UNDIRECTED_CONNECTABLE_MODE;
             peripheral_modes.bonding_mode = GAP_BONDABLE_MODE;
-            if(!gap_peripheral_modes_enter(gap_role_handle, &peripheral_modes, (uint8_t *)"qjq_test")) {
-                DBG_WPRINTF("gap_peripheral_modes_enter failed!!!\n");
-            }
+            gap_peripheral_modes_enter(gap_role_handle, &peripheral_modes, (uint8_t *)"qjq_test");
         }
     }
 }

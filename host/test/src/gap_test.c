@@ -22,18 +22,14 @@ void gap_test_async_cb(void *param)
             peripheral_modes.discovery_mode = GAP_LIMITED_DISCOVERABLE_MODE;
             peripheral_modes.connection_mode = GAP_UNDIRECTED_CONNECTABLE_MODE;
             peripheral_modes.bonding_mode = GAP_BONDABLE_MODE;
-            if(!gap_peripheral_modes_enter(gap_role_handle, &peripheral_modes, (uint8_t *)"qjq_test")) {
-                DBG_WPRINTF("gap_peripheral_modes_enter failed!!!\n", event);
-            }
+            gap_peripheral_modes_enter(gap_role_handle, &peripheral_modes, (uint8_t *)"qjq_test");
         }
         else {
             DBG_WPRINTF("gap_role_create failed!!!\n", event);
         }
         break;
     case GAP_EVENT(GAP_EVT_PERIPHERAL_MODES_ENTER_FINISHED):
-            if(!gap_peripheral_modes_exit(gap_role_handle)) {
-                DBG_WPRINTF("gap_peripheral_modes_exit failed!!!\n", event);
-            }
+            gap_peripheral_modes_exit(gap_role_handle);
         break;
     case GAP_EVENT(GAP_EVT_PERIPHERAL_MODES_EXIT_FINISHED): {
         gap_peripheral_modes_t peripheral_modes = {0};
@@ -41,9 +37,7 @@ void gap_test_async_cb(void *param)
         peripheral_modes.discovery_mode = GAP_LIMITED_DISCOVERABLE_MODE;
         peripheral_modes.connection_mode = GAP_UNDIRECTED_CONNECTABLE_MODE;
         peripheral_modes.bonding_mode = GAP_BONDABLE_MODE;
-        if(!gap_peripheral_modes_enter(gap_role_handle, &peripheral_modes, (uint8_t *)"qjq_test")) {
-            DBG_WPRINTF("gap_peripheral_modes_enter failed!!!\n", event);
-        }
+        gap_peripheral_modes_enter(gap_role_handle, &peripheral_modes, (uint8_t *)"qjq_test");
     }
         break;
     default:
@@ -78,6 +72,6 @@ void gap_test(void)
     hci_init(TRANSPORT_H4);
     gap_init();
     handler_node.handle = gap_events_handle;
-    gap_event_handler_register(&handler_node);
+    gap_events_handler_register(&handler_node);
     DBG_IPRINTF("gap_test finished!!!\n");
 }

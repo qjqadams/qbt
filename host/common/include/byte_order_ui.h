@@ -12,4 +12,6 @@
     | ((val & 0x0000000000FF0000) << 24) | ((val & 0x00000000FF000000) << 8) | ((val & 0x000000FF00000000) >> 8) \
     | ((val & 0x0000FF0000000000) >> 24) | ((val & 0x00FF000000000000) >> 40) | ((val & 0xFF00000000000000) >> 56))
 
+void byte_order_convert(uint8_t *dest, uint8_t *src, uint16_t size);
+
 #endif  // _BYTE_ORDER_UI_H

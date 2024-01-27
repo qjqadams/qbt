@@ -1,0 +1,5 @@
+INCLUDE_PATH := 
+
+SUBDIR := 
+
+SRC :=  uECC.c

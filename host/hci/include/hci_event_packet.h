@@ -170,6 +170,8 @@ typedef struct HCI_LE_Connection_Complete_s {
 } __attribute__((packed)) HCI_LE_Connection_Complete_t;
 
 // HCI_LE_ENHANCED_CONNECTION_COMPLETE_V1_SUBEVENT_CODE = 0x0A
+#define CONNECTION_IS_CENTRAL  (0)
+#define CONNECTION_IS_PERIPHERAL  (1)
 typedef struct HCI_LE_Enhanced_Connection_Complete_v1_s {
     uint8_t Subevent_Code;
     uint8_t Status;
@@ -184,7 +186,6 @@ typedef struct HCI_LE_Enhanced_Connection_Complete_v1_s {
     uint16_t Supervision_Timeout;
     uint8_t Central_Clock_Accuracy;
 } __attribute__((packed)) HCI_LE_Enhanced_Connection_Complete_v1_t;
-
 
 // HCI_LE_ENHANCED_CONNECTION_COMPLETE_V2_SUBEVENT_CODE = 0x29
 typedef struct HCI_LE_Enhanced_Connection_Complete_v2_t {
