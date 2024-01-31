@@ -92,7 +92,7 @@ typedef enum gap_peripheral_indication_e {
     GAP_PERIPHERAL_IND_MODES_ENTER,
     GAP_PERIPHERAL_IND_MODES_EXIT,
     GAP_PERIPHERAL_IND_HCI_COMMAND_CAN_SEND_NOW,
-    GAP_PERIPHERAL_IND_HCI_EVENT_RECEIVED,
+    GAP_PERIPHERAL_IND_HCI_EVENT_PACKET_RECEIVED,
 } gap_peripheral_indication_t;
 
 typedef struct gap_peripheral_ind_modes_enter_param_s {
@@ -106,28 +106,28 @@ typedef struct gap_peripheral_ind_modes_enter_param_s {
 // gap_peripheral_ind_modes_exit_param_t
 // gap_peripheral_ind_hci_command_can_send_now_param_t
 
-typedef struct gap_peripheral_ind_hci_event_received_param_s {
+typedef struct gap_peripheral_ind_hci_event_packet_received_param_s {
     hci_event_packet_t *event_packet;
-} gap_peripheral_ind_hci_event_received_param_t;
+} gap_peripheral_ind_hci_event_packet_received_param_t;
 
 static void gap_peripheral_state_idle_ind_modes_enter(gap_role_context_t *context, gap_peripheral_ind_modes_enter_param_t *gap_peripheral_ind_param);
 static void gap_peripheral_state_modes_entering_ind_hci_command_can_send_now(gap_role_context_t *context, void *param);
-static void gap_peripheral_state_modes_entering_ind_hci_event_received(gap_role_context_t *context, gap_peripheral_ind_hci_event_received_param_t *gap_peripheral_ind_param);
+static void gap_peripheral_state_modes_entering_ind_hci_event_packet_received(gap_role_context_t *context, gap_peripheral_ind_hci_event_packet_received_param_t *gap_peripheral_ind_param);
 static void gap_peripheral_state_modes_entered_ind_modes_exit(gap_role_context_t *context, void *param);
-static void gap_peripheral_state_modes_entered_ind_hci_event_received(gap_role_context_t *context, gap_peripheral_ind_hci_event_received_param_t *gap_peripheral_ind_param);
+static void gap_peripheral_state_modes_entered_ind_hci_event_packet_received(gap_role_context_t *context, gap_peripheral_ind_hci_event_packet_received_param_t *gap_peripheral_ind_param);
 static void gap_peripheral_state_modes_exiting_ind_hci_command_can_send_now(gap_role_context_t *context, void *param);
-static void gap_peripheral_state_modes_exiting_ind_hci_event_received(gap_role_context_t *context, gap_peripheral_ind_hci_event_received_param_t *gap_peripheral_ind_param);
-static void gap_peripheral_state_connected_ind_hci_event_received(gap_role_context_t *context, gap_peripheral_ind_hci_event_received_param_t *gap_peripheral_ind_param);
+static void gap_peripheral_state_modes_exiting_ind_hci_event_packet_received(gap_role_context_t *context, gap_peripheral_ind_hci_event_packet_received_param_t *gap_peripheral_ind_param);
+static void gap_peripheral_state_connected_ind_hci_event_packet_received(gap_role_context_t *context, gap_peripheral_ind_hci_event_packet_received_param_t *gap_peripheral_ind_param);
 
 fsm_table_t gap_peripheral_fsm_table[] = {
     {GAP_PERIPHERAL_STATE_IDLE, GAP_PERIPHERAL_IND_MODES_ENTER, (void *)gap_peripheral_state_idle_ind_modes_enter},
     {GAP_PERIPHERAL_STATE_MODES_ENTERING, GAP_PERIPHERAL_IND_HCI_COMMAND_CAN_SEND_NOW, (void *)gap_peripheral_state_modes_entering_ind_hci_command_can_send_now},
-    {GAP_PERIPHERAL_STATE_MODES_ENTERING, GAP_PERIPHERAL_IND_HCI_EVENT_RECEIVED, (void *)gap_peripheral_state_modes_entering_ind_hci_event_received},
+    {GAP_PERIPHERAL_STATE_MODES_ENTERING, GAP_PERIPHERAL_IND_HCI_EVENT_PACKET_RECEIVED, (void *)gap_peripheral_state_modes_entering_ind_hci_event_packet_received},
     {GAP_PERIPHERAL_STATE_MODES_ENTERED, GAP_PERIPHERAL_IND_MODES_EXIT, (void *)gap_peripheral_state_modes_entered_ind_modes_exit},
-    {GAP_PERIPHERAL_STATE_MODES_ENTERED, GAP_PERIPHERAL_IND_HCI_EVENT_RECEIVED, (void *)gap_peripheral_state_modes_entered_ind_hci_event_received},
+    {GAP_PERIPHERAL_STATE_MODES_ENTERED, GAP_PERIPHERAL_IND_HCI_EVENT_PACKET_RECEIVED, (void *)gap_peripheral_state_modes_entered_ind_hci_event_packet_received},
     {GAP_PERIPHERAL_STATE_MODES_EXITING, GAP_PERIPHERAL_IND_HCI_COMMAND_CAN_SEND_NOW, (void *)gap_peripheral_state_modes_exiting_ind_hci_command_can_send_now},
-    {GAP_PERIPHERAL_STATE_MODES_EXITING, GAP_PERIPHERAL_IND_HCI_EVENT_RECEIVED, (void *)gap_peripheral_state_modes_exiting_ind_hci_event_received},
-    {GAP_PERIPHERAL_STATE_CONNECTED, GAP_PERIPHERAL_IND_HCI_EVENT_RECEIVED, (void *)gap_peripheral_state_connected_ind_hci_event_received},
+    {GAP_PERIPHERAL_STATE_MODES_EXITING, GAP_PERIPHERAL_IND_HCI_EVENT_PACKET_RECEIVED, (void *)gap_peripheral_state_modes_exiting_ind_hci_event_packet_received},
+    {GAP_PERIPHERAL_STATE_CONNECTED, GAP_PERIPHERAL_IND_HCI_EVENT_PACKET_RECEIVED, (void *)gap_peripheral_state_connected_ind_hci_event_packet_received},
 };
 
 typedef enum gap_state_s {
@@ -168,7 +168,7 @@ typedef enum gap_indication_e {
     GAP_IND_PERIPHERAL_MODES_EXIT,
     GAP_IND_PERIPHERAL_MODES_EXITED,
     GAP_IND_HCI_COMMAND_CAN_SEND_NOW,
-    GAP_IND_HCI_EVENT_RECEIVED,
+    GAP_IND_HCI_EVENT_PACKET_RECEIVED,
 } gap_indication_t;
 
 // gap_ind_hci_evt_opened_param_t
@@ -191,13 +191,13 @@ typedef struct gap_ind_peripheral_modes_exit_param_s {
 // gap_ind_peripheral_modes_exited_param_t
 // gap_ind_hci_command_can_send_now_param_t
 
-typedef struct gap_ind_hci_event_received_param_s {
+typedef struct gap_ind_hci_event_packet_received_param_s {
     hci_event_packet_t *event_packet;
-} gap_ind_hci_event_received_param_t;
+} gap_ind_hci_event_packet_received_param_t;
 
 static void gap_state_idle_ind_hci_evt_opened(gap_context_t *context, void *param);
 static void gap_state_initializing_ind_hci_command_can_send_now(gap_context_t *context, void *param);
-static void gap_state_initializing_ind_hci_event_received(gap_context_t *context, gap_ind_hci_event_received_param_t *gap_ind_param);
+static void gap_state_initializing_ind_hci_event_packet_received(gap_context_t *context, gap_ind_hci_event_packet_received_param_t *gap_ind_param);
 static void gap_state_open_ind_peripheral_modes_enter(gap_context_t *context, gap_ind_peripheral_modes_enter_param_t *gap_ind_param);
 static void gap_state_peripheral_ongoing_ind_peripheral_modes_entered(gap_context_t *context, void *gap_ind_param);
 static void gap_state_open_ind_peripheral_modes_exit(gap_context_t *context, gap_ind_peripheral_modes_exit_param_t *gap_ind_param);
@@ -206,7 +206,7 @@ static void gap_state_peripheral_ongoing_ind_peripheral_modes_exited(gap_context
 fsm_table_t gap_fsm_table[] = {
     {GAP_STATE_IDLE, GAP_IND_HCI_EVT_OPENED, (void *)gap_state_idle_ind_hci_evt_opened},
     {GAP_STATE_INITIALIZING, GAP_IND_HCI_COMMAND_CAN_SEND_NOW, (void *)gap_state_initializing_ind_hci_command_can_send_now},
-    {GAP_STATE_INITIALIZING, GAP_IND_HCI_EVENT_RECEIVED, (void *)gap_state_initializing_ind_hci_event_received},
+    {GAP_STATE_INITIALIZING, GAP_IND_HCI_EVENT_PACKET_RECEIVED, (void *)gap_state_initializing_ind_hci_event_packet_received},
     {GAP_STATE_OPEN, GAP_IND_PERIPHERAL_MODES_ENTER, (void *)gap_state_open_ind_peripheral_modes_enter},
     {GAP_STATE_PERIPHERAL_ONGOING, GAP_IND_PERIPHERAL_MODES_ENTERED, (void *)gap_state_peripheral_ongoing_ind_peripheral_modes_entered},
     {GAP_STATE_OPEN, GAP_IND_PERIPHERAL_MODES_EXIT, (void *)gap_state_open_ind_peripheral_modes_exit},
@@ -310,7 +310,7 @@ static void gap_state_initializing_ind_hci_command_can_send_now(gap_context_t *c
     }
 }
 
-static void gap_state_initializing_ind_hci_event_received(gap_context_t *context, gap_ind_hci_event_received_param_t *gap_ind_param)
+static void gap_state_initializing_ind_hci_event_packet_received(gap_context_t *context, gap_ind_hci_event_packet_received_param_t *gap_ind_param)
 {
     if(gap_ind_param->event_packet->header.Event_Code == HCI_COMMAND_COMPLETE_EVENT_CODE) {
         HCI_Command_Complete_t *HCI_Command_Complete =  &gap_ind_param->event_packet->Event_Parameter.HCI_Command_Complete;
@@ -478,7 +478,7 @@ static void gap_peripheral_state_modes_entering_ind_hci_command_can_send_now(gap
     }
 }
 
-static void gap_peripheral_state_modes_entering_ind_hci_event_received(gap_role_context_t *context, gap_peripheral_ind_hci_event_received_param_t *gap_peripheral_ind_param)
+static void gap_peripheral_state_modes_entering_ind_hci_event_packet_received(gap_role_context_t *context, gap_peripheral_ind_hci_event_packet_received_param_t *gap_peripheral_ind_param)
 {
     if(gap_peripheral_ind_param->event_packet->header.Event_Code == HCI_COMMAND_COMPLETE_EVENT_CODE) {
         HCI_Command_Complete_t *HCI_Command_Complete =  &gap_peripheral_ind_param->event_packet->Event_Parameter.HCI_Command_Complete;
@@ -522,7 +522,7 @@ static void gap_peripheral_state_modes_entered_ind_modes_exit(gap_role_context_t
     fsm_state_change(&context->fsm, GAP_PERIPHERAL_STATE_MODES_EXITING);
 }
 
-static void gap_peripheral_state_modes_entered_ind_hci_event_received(gap_role_context_t *context, gap_peripheral_ind_hci_event_received_param_t *gap_peripheral_ind_param)
+static void gap_peripheral_state_modes_entered_ind_hci_event_packet_received(gap_role_context_t *context, gap_peripheral_ind_hci_event_packet_received_param_t *gap_peripheral_ind_param)
 {
     if(gap_peripheral_ind_param->event_packet->header.Event_Code == HCI_META_EVENT_CODE) {
         uint8_t zero_array[6] = {0};
@@ -659,7 +659,7 @@ static void gap_peripheral_state_modes_exiting_ind_hci_command_can_send_now(gap_
     }
 }
 
-static void gap_peripheral_state_modes_exiting_ind_hci_event_received(gap_role_context_t *context, gap_peripheral_ind_hci_event_received_param_t *gap_peripheral_ind_param)
+static void gap_peripheral_state_modes_exiting_ind_hci_event_packet_received(gap_role_context_t *context, gap_peripheral_ind_hci_event_packet_received_param_t *gap_peripheral_ind_param)
 {
     if(gap_peripheral_ind_param->event_packet->header.Event_Code == HCI_COMMAND_COMPLETE_EVENT_CODE) {
         HCI_Command_Complete_t *HCI_Command_Complete = &gap_peripheral_ind_param->event_packet->Event_Parameter.HCI_Command_Complete;
@@ -678,7 +678,7 @@ static void gap_peripheral_state_modes_exiting_ind_hci_event_received(gap_role_c
     }
 }
 
-static void gap_peripheral_state_connected_ind_hci_event_received(gap_role_context_t *context, gap_peripheral_ind_hci_event_received_param_t *gap_peripheral_ind_param)
+static void gap_peripheral_state_connected_ind_hci_event_packet_received(gap_role_context_t *context, gap_peripheral_ind_hci_event_packet_received_param_t *gap_peripheral_ind_param)
 {
     if(gap_peripheral_ind_param->event_packet->header.Event_Code == HCI_DISCONNECTION_COMPLETE_EVENT_CODE) {
         HCI_Disconnection_Complete_t *HCI_Disconnection_Complete = &gap_peripheral_ind_param->event_packet->Event_Parameter.HCI_Disconnection_Complete;
@@ -703,15 +703,15 @@ static void gap_hci_events_handler(uint16_t event_id, void *param)
         fsm_indication(&gap_context.fsm, GAP_IND_HCI_EVT_OPENED, NULL);
     }
     else if(event_id == HCI_EVT_EVENT_PACKET_RECEIVED) {
-        gap_ind_hci_event_received_param_t gap_ind_param = {0};
-        gap_peripheral_ind_hci_event_received_param_t gap_peripheral_ind_param = {0};
+        gap_ind_hci_event_packet_received_param_t gap_ind_param = {0};
+        gap_peripheral_ind_hci_event_packet_received_param_t gap_peripheral_ind_param = {0};
 
         gap_ind_param.event_packet = param;
-        fsm_indication(&gap_context.fsm, GAP_IND_HCI_EVENT_RECEIVED, &gap_ind_param);
+        fsm_indication(&gap_context.fsm, GAP_IND_HCI_EVENT_PACKET_RECEIVED, &gap_ind_param);
         gap_peripheral_ind_param.event_packet = param;
         for(uint8_t i = 0; i < MAX_NUM_GAP_ROLE; i++) {
             if(gap_context.role_context[i].is_valid) {
-                fsm_indication(&gap_context.role_context[i].fsm, GAP_PERIPHERAL_IND_HCI_EVENT_RECEIVED, &gap_peripheral_ind_param);
+                fsm_indication(&gap_context.role_context[i].fsm, GAP_PERIPHERAL_IND_HCI_EVENT_PACKET_RECEIVED, &gap_peripheral_ind_param);
             }
         }
     }
