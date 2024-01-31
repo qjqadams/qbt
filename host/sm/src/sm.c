@@ -9,6 +9,7 @@
 #include "sm_pdu.h"
 #include "sm_common.h"
 #include "byte_order_ui.h"
+#include "gap_ui.h"
 
 #define MAX_NUM_SM_FSM  (4)
 
@@ -56,10 +57,10 @@ typedef struct sm_fsm_data_s {
     sm_state_t state;
     sm_indication_t indication;
     sm_indication_param_t *indication_param;
-    uint8_t Responder_BD_ADDR[6];
     uint8_t Responder_AddrType;
-    uint8_t Initiator_BD_ADDR[6];
+    uint8_t Responder_BD_ADDR[6];
     uint8_t Initiator_AddrType;
+    uint8_t Initiator_BD_ADDR[6];
 
     sm_pairing_request_parameter_t Initiator_feature;
     sm_pairing_response_parameter_t responder_feature;
@@ -70,6 +71,7 @@ sm_fsm_data_t sm_fsm_datas[MAX_NUM_SM_FSM] = {0};
 
 typedef struct sm_context_s {
     hci_events_handler_node_t hci_events_handler_node;
+    gap_events_handler_node_t gap_events_handler_node;
     uint8_t IR_Inv[16];
     uint8_t ER_Inv[16];
     uint8_t IO_Capability;
@@ -109,6 +111,7 @@ static sm_fsm_data_t *sm_free_fsm_data_get(void)
             return &sm_fsm_datas[i];
         }
     }
+    DBG_EPRINTF("sm_free_fsm_data_get failed!!!\n");
     return NULL;
 }
 
@@ -269,37 +272,28 @@ static void sm_hci_events_handler(uint16_t event_id, void *param)
                     , event_packet->Event_Parameter.HCI_Disconnection_Complete.Connection_Handle, L2CAP_CID_LE_SECURITY_MANAGER_PROTOCOL);
             }
         }
-        else if((event_packet->header.Event_Code == HCI_META_EVENT_CODE) 
-            && (event_packet->Event_Parameter.HCI_LE_Meta_event.Subevent_Code == HCI_LE_ENHANCED_CONNECTION_COMPLETE_V1_SUBEVENT_CODE)) {
-            sm_fsm_data = sm_free_fsm_data_get();
-            if(!sm_fsm_data) {
-                // TODO: disconnect
-                DBG_EPRINTF("sm_free_fsm_data_get fialed!!!\n");
-            }
-            else {
-                if(event_packet->Event_Parameter.HCI_LE_Enhanced_Connection_Complete_v1.Role == CONNECTION_IS_CENTRAL) {
-                    sm_fsm_data->role = SM_ROLE_INITIATOR;
-                }
-                else if(event_packet->Event_Parameter.HCI_LE_Enhanced_Connection_Complete_v1.Role == CONNECTION_IS_PERIPHERAL) {
-                    sm_fsm_data->role = SM_ROLE_RESPONDER;
-                }
-                else {
-                    DBG_EPRINTF("unkown role=0x%x!!!\n", sm_fsm_data->role);
-                }
-                sm_fsm_data->Connection_Handle = event_packet->Event_Parameter.HCI_LE_Enhanced_Connection_Complete_v1.Connection_Handle;
-                sm_fsm_data->Channel_ID = L2CAP_CID_LE_SECURITY_MANAGER_PROTOCOL;
-                sm_fsm_data->state = SM_STATE_IDLE;
-                // TODO: Resolvable_Private_Address
-                memcpy(sm_fsm_data->Responder_BD_ADDR, sm_context.Local_BD_ADDR, sizeof(sm_fsm_data->Responder_BD_ADDR));
-                sm_fsm_data->Responder_AddrType = sm_context.Local_AddrType;
-                memcpy(sm_fsm_data->Initiator_BD_ADDR, event_packet->Event_Parameter.HCI_LE_Enhanced_Connection_Complete_v1.Peer_Address, sizeof(sm_fsm_data->Responder_BD_ADDR));
-                sm_fsm_data->Initiator_AddrType = event_packet->Event_Parameter.HCI_LE_Enhanced_Connection_Complete_v1.Peer_Address_Type;
-                sm_fsm_data->channel.Connection_Handle = sm_fsm_data->Connection_Handle;
-                sm_fsm_data->channel.Channel_ID = sm_fsm_data->Channel_ID;
-                sm_fsm_data->channel.handle = sm_channel_handle;
-                l2cap_channel_register(&sm_fsm_data->channel);
-            }
-        }
+    }
+}
+
+static void sm_gap_events_handler(uint16_t event_id, void *param)
+{
+    if(event_id == GAP_EVT_PERIPHERAL_CONNECTED) {
+        gap_evt_peripheral_connected_param_t *gap_evt_peripheral_connected_param = param;
+        sm_fsm_data_t *sm_fsm_data = NULL;
+
+        sm_fsm_data = sm_free_fsm_data_get();
+        sm_fsm_data->role = SM_ROLE_RESPONDER;
+        sm_fsm_data->Connection_Handle = gap_evt_peripheral_connected_param->Connection_Handle;
+        sm_fsm_data->Channel_ID = L2CAP_CID_LE_SECURITY_MANAGER_PROTOCOL;
+        sm_fsm_data->state = SM_STATE_IDLE;
+        sm_fsm_data->Responder_AddrType = gap_evt_peripheral_connected_param->local_device_address_type;
+        memcpy(sm_fsm_data->Responder_BD_ADDR, gap_evt_peripheral_connected_param->local_device_address, sizeof(sm_fsm_data->Responder_BD_ADDR));
+        sm_fsm_data->Initiator_AddrType = gap_evt_peripheral_connected_param->peer_device_address_type;
+        memcpy(sm_fsm_data->Initiator_BD_ADDR, gap_evt_peripheral_connected_param->peer_device_address, sizeof(sm_fsm_data->Initiator_BD_ADDR));
+        sm_fsm_data->channel.Connection_Handle = sm_fsm_data->Connection_Handle;
+        sm_fsm_data->channel.Channel_ID = sm_fsm_data->Channel_ID;
+        sm_fsm_data->channel.handle = sm_channel_handle;
+        l2cap_channel_register(&sm_fsm_data->channel);
     }
 }
 
@@ -316,9 +310,8 @@ void sm_init(sm_init_param_t *param)
     sm_context.Maximum_Encryption_Key_Size = param->Maximum_Encryption_Key_Size;
     sm_context.Initiator_Key_Distribution = param->Initiator_Key_Distribution;
     sm_context.Responder_Key_Distribution = param->Responder_Key_Distribution;
-    // TODO: check whether the BD_ADDR is correct.
-    memcpy(sm_context.Local_BD_ADDR, param->Local_BD_ADDR, sizeof(sm_context.Local_BD_ADDR));
-    sm_context.Local_AddrType = param->Local_AddrType;
     sm_context.hci_events_handler_node.handle = sm_hci_events_handler;
     hci_events_handler_register(&sm_context.hci_events_handler_node);
+    sm_context.gap_events_handler_node.handle = sm_gap_events_handler;
+    gap_events_handler_register(&sm_context.gap_events_handler_node);
 }

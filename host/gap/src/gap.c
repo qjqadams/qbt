@@ -36,7 +36,15 @@ typedef struct gap_peripheral_state_modes_entering_context_s {
     hci_cmd_code_t sending_code;
 } gap_peripheral_state_modes_entering_context_t;
 
-// gap_peripheral_state_modes_entered_context_t;
+typedef struct gap_peripheral_state_modes_entered_context_s {
+    uint8_t Connection_successfully_completed;
+    // LE_Connection_Complete event param
+    uint16_t Connection_Handle;
+    uint8_t peer_device_address_type;
+    uint8_t peer_device_address[6];
+    uint8_t local_device_address_type;
+    uint8_t local_device_address[6];
+} gap_peripheral_state_modes_entered_context_t;
 
 typedef struct gap_peripheral_state_modes_exiting_context_S {
     hci_cmd_code_t sending_code;
@@ -46,6 +54,7 @@ typedef struct gap_peripheral_state_modes_exiting_context_S {
 
 typedef union gap_peripheral_state_context_u {
     gap_peripheral_state_modes_entering_context_t modes_entering;
+    gap_peripheral_state_modes_entered_context_t modes_entered;
     gap_peripheral_state_modes_exiting_context_t modes_exiting;
 } gap_peripheral_state_context_t;
 
@@ -53,8 +62,8 @@ typedef struct gap_peripheral_role_info_s {
     uint8_t Advertising_Handle;
     // TODO: Which address type should be used, Static address, Private address or Public Private address?
     uint16_t Connection_Handle;
-    uint8_t Peer_Address_Type;
-    uint8_t Peer_Address[6];
+    uint8_t peer_device_address_type;
+    uint8_t peer_device_address[6];
     gap_peripheral_modes_t modes;
     gap_peripheral_state_context_t state_context;
 } gap_peripheral_role_info_t;
@@ -66,8 +75,10 @@ typedef struct gap_role_info_u{
     fsm_t fsm;
     uint8_t Device_Name[MAX_SIZE_GAP_DEVICE_NAME];
     uint8_t device_name_len;
-    uint8_t device_address_type;
-    uint8_t device_address;
+    uint8_t Own_Address_Type;
+    uint8_t Random_Address[6];
+    uint8_t local_device_address_type;
+    uint8_t local_device_address[6];
     hci_cmd_notification_node_t hci_cmd_notification_node;
     union {
         gap_broadcaster_role_info_t broadcaster;
@@ -88,6 +99,8 @@ typedef struct gap_peripheral_ind_modes_enter_param_s {
     gap_peripheral_modes_t peripheral_modes;
     uint8_t Device_Name[MAX_SIZE_GAP_DEVICE_NAME];
     uint8_t device_name_len;
+    uint8_t Own_Address_Type;
+    uint8_t Random_Address[6];
 } gap_peripheral_ind_modes_enter_param_t;
 
 // gap_peripheral_ind_modes_exit_param_t
@@ -165,6 +178,8 @@ typedef struct gap_ind_peripheral_modes_enter_param_s {
     gap_peripheral_modes_t peripheral_modes;
     uint8_t Device_Name[MAX_SIZE_GAP_DEVICE_NAME];
     uint8_t device_name_len;
+    uint8_t Own_Address_Type;
+    uint8_t Random_Address[6];
 } gap_ind_peripheral_modes_enter_param_t;
 
 // gap_ind_peripheral_modes_entered_param_t
@@ -256,10 +271,10 @@ static gap_role_context_t *gap_empty_role_context_get(uint8_t *role_index)
 static void gap_call_events_handler(uint8_t event_id, void *param)
 {
     node_t *node_tmp = gap_context.events_handler_list;
-    gap_handler_node_t *handler_node = NULL;
+    gap_events_handler_node_t *handler_node = NULL;
 
     while(node_tmp) {
-        handler_node = (gap_handler_node_t *)node_tmp;
+        handler_node = (gap_events_handler_node_t *)node_tmp;
         DBG_IPRINTF("gap_call_events_handler\n");
         handler_node->handle(event_id, param);
         node_tmp = node_tmp->next;
@@ -318,6 +333,8 @@ static void gap_state_open_ind_peripheral_modes_enter(gap_context_t *context, ga
     gap_peripheral_ind_param.device_name_len = gap_ind_param->device_name_len;
     memcpy(gap_peripheral_ind_param.Device_Name, gap_ind_param->Device_Name, gap_ind_param->device_name_len);
     memcpy(&gap_peripheral_ind_param.peripheral_modes, &gap_ind_param->peripheral_modes, sizeof(gap_peripheral_ind_param.peripheral_modes));
+    gap_peripheral_ind_param.Own_Address_Type = gap_ind_param->Own_Address_Type;
+    memcpy(gap_peripheral_ind_param.Random_Address, gap_ind_param->Random_Address, sizeof(gap_peripheral_ind_param.Random_Address));
     fsm_indication(&gap_ind_param->role_context->fsm, GAP_PERIPHERAL_IND_MODES_ENTER, &gap_peripheral_ind_param);
 }
 
@@ -352,6 +369,8 @@ static void gap_peripheral_state_idle_ind_modes_enter(gap_role_context_t *contex
     context->device_name_len = gap_peripheral_ind_param->device_name_len;
     memcpy(context->Device_Name, gap_peripheral_ind_param->Device_Name, gap_peripheral_ind_param->device_name_len);
     memcpy(&context->role_info.peripheral.modes, &gap_peripheral_ind_param->peripheral_modes, sizeof(context->role_info.peripheral.modes));
+    context->Own_Address_Type = gap_peripheral_ind_param->Own_Address_Type;
+    memcpy(context->Random_Address, gap_peripheral_ind_param->Random_Address, sizeof(context->Random_Address));
     context->hci_cmd_notification_node.cb = gap_peripheral_hci_can_send_notification_cb;
     context->hci_cmd_notification_node.param = &context->fsm;
     hci_cmd_can_send_notification_add(&context->hci_cmd_notification_node);
@@ -506,34 +525,115 @@ static void gap_peripheral_state_modes_entered_ind_modes_exit(gap_role_context_t
 static void gap_peripheral_state_modes_entered_ind_hci_event_received(gap_role_context_t *context, gap_peripheral_ind_hci_event_received_param_t *gap_peripheral_ind_param)
 {
     if(gap_peripheral_ind_param->event_packet->header.Event_Code == HCI_META_EVENT_CODE) {
+        uint8_t zero_array[6] = {0};
+
         if(gap_peripheral_ind_param->event_packet->Event_Parameter.HCI_LE_Meta_event.Subevent_Code == HCI_LE_CONNECTION_COMPLETE_SUBEVENT_CODE) {
             HCI_LE_Connection_Complete_t *HCI_LE_Connection_Complete = &gap_peripheral_ind_param->event_packet->Event_Parameter.HCI_LE_Connection_Complete;
 
             if(!HCI_LE_Connection_Complete->Status) {
-                context->role_info.peripheral.Connection_Handle = HCI_LE_Connection_Complete->Connection_Handle;
-                context->role_info.peripheral.Peer_Address_Type = HCI_LE_Connection_Complete->Peer_Address_Type;
-                memcpy(context->role_info.peripheral.Peer_Address, HCI_LE_Connection_Complete->Peer_Address, sizeof(context->role_info.peripheral.Peer_Address));
-                fsm_state_change(&context->fsm, GAP_PERIPHERAL_STATE_CONNECTED);
+                context->role_info.peripheral.state_context.modes_entered.Connection_successfully_completed = true;
+                context->role_info.peripheral.state_context.modes_entered.Connection_Handle = HCI_LE_Connection_Complete->Connection_Handle;
+                context->role_info.peripheral.state_context.modes_entered.local_device_address_type = 0;  // Public Device Address
+                memcpy(context->role_info.peripheral.state_context.modes_entered.local_device_address, gap_context.public_device_address, sizeof(gap_context.public_device_address));
+                context->role_info.peripheral.state_context.modes_entered.peer_device_address_type = HCI_LE_Connection_Complete->Peer_Address_Type;
+                memcpy(context->role_info.peripheral.state_context.modes_entered.peer_device_address, HCI_LE_Connection_Complete->Peer_Address, sizeof(HCI_LE_Connection_Complete->Peer_Address));
             }
         }
         else if(gap_peripheral_ind_param->event_packet->Event_Parameter.HCI_LE_Meta_event.Subevent_Code == HCI_LE_ENHANCED_CONNECTION_COMPLETE_V1_SUBEVENT_CODE) {
             HCI_LE_Enhanced_Connection_Complete_v1_t *HCI_LE_Enhanced_Connection_Complete_v1 = &gap_peripheral_ind_param->event_packet->Event_Parameter.HCI_LE_Enhanced_Connection_Complete_v1;
             
             if(!HCI_LE_Enhanced_Connection_Complete_v1->Status) {
-                context->role_info.peripheral.Connection_Handle = HCI_LE_Enhanced_Connection_Complete_v1->Connection_Handle;
-                context->role_info.peripheral.Peer_Address_Type = HCI_LE_Enhanced_Connection_Complete_v1->Peer_Address_Type;
-                memcpy(context->role_info.peripheral.Peer_Address, HCI_LE_Enhanced_Connection_Complete_v1->Peer_Address, sizeof(context->role_info.peripheral.Peer_Address));
-                fsm_state_change(&context->fsm, GAP_PERIPHERAL_STATE_CONNECTED);
+                context->role_info.peripheral.state_context.modes_entered.Connection_successfully_completed = true;
+                context->role_info.peripheral.state_context.modes_entered.Connection_Handle = HCI_LE_Enhanced_Connection_Complete_v1->Connection_Handle;
+                if(memcmp(HCI_LE_Enhanced_Connection_Complete_v1->Local_Resolvable_Private_Address, zero_array, sizeof(zero_array))) {
+                    // the Controller generated a resolvable private address for the local device using a non-zero local IRK. Core5.4 P2252
+                    context->role_info.peripheral.state_context.modes_entered.local_device_address_type = 1;  // Random Device Address
+                    memcpy(context->role_info.peripheral.state_context.modes_entered.local_device_address, HCI_LE_Enhanced_Connection_Complete_v1->Local_Resolvable_Private_Address, sizeof(HCI_LE_Enhanced_Connection_Complete_v1->Local_Resolvable_Private_Address));
+                }
+                else if((context->Own_Address_Type == 0x00) || (context->Own_Address_Type == 0x02)){
+                    // Own_Address_Type == 0x00: Public Device Address
+                    // Own_Address_Type == 0x02: Controller generates the Resolvable Private Address based on the local IRK from the resolving list. If the resolving list contains no matching entry, use the public address.
+                    context->role_info.peripheral.state_context.modes_entered.local_device_address_type = 0;  // Public Device Address
+                    memcpy(context->role_info.peripheral.state_context.modes_entered.local_device_address, gap_context.public_device_address, sizeof(gap_context.public_device_address));
+                }
+                else {
+                    // Own_Address_Type == 0x01: Random Device Address
+                    // Own_Address_Type == 0x03: Controller generates the Resolvable Private Address based on the local IRK from the resolving list. If the resolving list contains no matching entry, use the random address from LE_Set_Advertising_Set_Random_Address.
+                    context->role_info.peripheral.state_context.modes_entered.local_device_address_type = 1;  // Randon Device Address
+                    memcpy(context->role_info.peripheral.state_context.modes_entered.local_device_address, context->Random_Address, sizeof(context->Random_Address));
+                }
+                if(memcmp(HCI_LE_Enhanced_Connection_Complete_v1->Peer_Resolvable_Private_Address, zero_array, sizeof(zero_array))) {
+                    // Resolvable Private Address being used by the peer device for this connection. This is only valid for Peer_Address_Type 0x02 and 0x03. For other Peer_Address_Type values, the Controller shall return all zeros.
+                    context->role_info.peripheral.state_context.modes_entered.peer_device_address_type = 1; // Random Device Address
+                    memcpy(context->role_info.peripheral.state_context.modes_entered.peer_device_address, HCI_LE_Enhanced_Connection_Complete_v1->Peer_Resolvable_Private_Address, sizeof(HCI_LE_Enhanced_Connection_Complete_v1->Peer_Resolvable_Private_Address));
+                }
+                else {
+                    context->role_info.peripheral.state_context.modes_entered.peer_device_address_type = HCI_LE_Enhanced_Connection_Complete_v1->Peer_Address_Type;
+                    memcpy(context->role_info.peripheral.state_context.modes_entered.peer_device_address, HCI_LE_Enhanced_Connection_Complete_v1->Peer_Address, sizeof(HCI_LE_Enhanced_Connection_Complete_v1->Peer_Address));
+                }
             }
         }
         else if(gap_peripheral_ind_param->event_packet->Event_Parameter.HCI_LE_Meta_event.Subevent_Code == HCI_LE_ENHANCED_CONNECTION_COMPLETE_V2_SUBEVENT_CODE) {
             HCI_LE_Enhanced_Connection_Complete_v2_t *HCI_LE_Enhanced_Connection_Complete_v2 = &gap_peripheral_ind_param->event_packet->Event_Parameter.HCI_LE_Enhanced_Connection_Complete_v2;
 
             if(!HCI_LE_Enhanced_Connection_Complete_v2->Status && (HCI_LE_Enhanced_Connection_Complete_v2->Advertising_Handle == context->role_info.peripheral.Advertising_Handle)) {
-                context->role_info.peripheral.Connection_Handle = HCI_LE_Enhanced_Connection_Complete_v2->Connection_Handle;
-                context->role_info.peripheral.Peer_Address_Type = HCI_LE_Enhanced_Connection_Complete_v2->Peer_Address_Type;
-                memcpy(context->role_info.peripheral.Peer_Address, HCI_LE_Enhanced_Connection_Complete_v2->Peer_Address, sizeof(context->role_info.peripheral.Peer_Address));
-                fsm_state_change(&context->fsm, GAP_PERIPHERAL_STATE_CONNECTED);
+                context->role_info.peripheral.state_context.modes_entered.Connection_successfully_completed = true;
+                context->role_info.peripheral.state_context.modes_entered.Connection_Handle = HCI_LE_Enhanced_Connection_Complete_v2->Connection_Handle;
+                if(memcmp(HCI_LE_Enhanced_Connection_Complete_v2->Local_Resolvable_Private_Address, zero_array, sizeof(zero_array))) {
+                    // the Controller generated a resolvable private address for the local device using a non-zero local IRK. Core5.4 P2252
+                    context->role_info.peripheral.state_context.modes_entered.local_device_address_type = 1;  // Random Device Address
+                    memcpy(context->role_info.peripheral.state_context.modes_entered.local_device_address, HCI_LE_Enhanced_Connection_Complete_v2->Local_Resolvable_Private_Address, sizeof(HCI_LE_Enhanced_Connection_Complete_v2->Local_Resolvable_Private_Address));
+                }
+                else if((context->Own_Address_Type == 0x00) || (context->Own_Address_Type == 0x02)){
+                    // Own_Address_Type == 0x00: Public Device Address
+                    // Own_Address_Type == 0x02: Controller generates the Resolvable Private Address based on the local IRK from the resolving list. If the resolving list contains no matching entry, use the public address.
+                    context->role_info.peripheral.state_context.modes_entered.local_device_address_type = 0;  // Public Device Address
+                    memcpy(context->role_info.peripheral.state_context.modes_entered.local_device_address, gap_context.public_device_address, sizeof(gap_context.public_device_address));
+                }
+                else {
+                    // Own_Address_Type == 0x01: Random Device Address
+                    // Own_Address_Type == 0x03: Controller generates the Resolvable Private Address based on the local IRK from the resolving list. If the resolving list contains no matching entry, use the random address from LE_Set_Advertising_Set_Random_Address.
+                    context->role_info.peripheral.state_context.modes_entered.local_device_address_type = 1;  // Randon Device Address
+                    memcpy(context->role_info.peripheral.state_context.modes_entered.local_device_address, context->Random_Address, sizeof(context->Random_Address));
+                }
+                if(memcmp(HCI_LE_Enhanced_Connection_Complete_v2->Peer_Resolvable_Private_Address, zero_array, sizeof(zero_array))) {
+                    // Resolvable Private Address being used by the peer device for this connection. This is only valid for Peer_Address_Type 0x02 and 0x03. For other Peer_Address_Type values, the Controller shall return all zeros.
+                    context->role_info.peripheral.state_context.modes_entered.peer_device_address_type = 1; // Random Device Address
+                    memcpy(context->role_info.peripheral.state_context.modes_entered.peer_device_address, HCI_LE_Enhanced_Connection_Complete_v2->Peer_Resolvable_Private_Address, sizeof(HCI_LE_Enhanced_Connection_Complete_v2->Peer_Resolvable_Private_Address));
+                }
+                else {
+                    context->role_info.peripheral.state_context.modes_entered.peer_device_address_type = HCI_LE_Enhanced_Connection_Complete_v2->Peer_Address_Type;
+                    memcpy(context->role_info.peripheral.state_context.modes_entered.peer_device_address, HCI_LE_Enhanced_Connection_Complete_v2->Peer_Address, sizeof(HCI_LE_Enhanced_Connection_Complete_v2->Peer_Address));
+                }
+            }
+        }
+        else if(gap_peripheral_ind_param->event_packet->Event_Parameter.HCI_LE_Meta_event.Subevent_Code == HCI_LE_ADVERTISING_SET_TERMINATED_SUBEVENT_CODE) {
+            HCI_LE_Advertising_Set_Terminated_t *HCI_LE_Advertising_Set_Terminated = &gap_peripheral_ind_param->event_packet->Event_Parameter.HCI_LE_Advertising_Set_Terminated;
+
+            if(!HCI_LE_Advertising_Set_Terminated->Status && context->role_info.peripheral.state_context.modes_entered.Connection_successfully_completed) {
+                // a connection being created
+                if((HCI_LE_Advertising_Set_Terminated->Connection_Handle == context->role_info.peripheral.state_context.modes_entered.Connection_Handle)
+                    && (HCI_LE_Advertising_Set_Terminated->Advertising_Handle == context->role_info.peripheral.Advertising_Handle)) {
+                    gap_evt_peripheral_connected_param_t param = {0};
+
+                    context->role_info.peripheral.Connection_Handle = context->role_info.peripheral.state_context.modes_entered.Connection_Handle;
+                    context->local_device_address_type = context->role_info.peripheral.state_context.modes_entered.local_device_address_type;
+                    memcpy(context->local_device_address, context->role_info.peripheral.state_context.modes_entered.local_device_address, sizeof(context->local_device_address));
+                    context->role_info.peripheral.peer_device_address_type = context->role_info.peripheral.state_context.modes_entered.peer_device_address_type;
+                    memcpy(context->role_info.peripheral.peer_device_address, context->role_info.peripheral.state_context.modes_entered.peer_device_address, sizeof(context->role_info.peripheral.peer_device_address));
+                    fsm_state_change(&context->fsm, GAP_PERIPHERAL_STATE_CONNECTED);
+                    param.Connection_Handle = context->role_info.peripheral.Connection_Handle;
+                    param.Advertising_Handle = context->role_info.peripheral.Advertising_Handle;
+                    param.peer_device_address_type = context->role_info.peripheral.peer_device_address_type;
+                    memcpy(param.peer_device_address, context->role_info.peripheral.peer_device_address, sizeof(param.peer_device_address));
+                    param.local_device_address_type = context->local_device_address_type;
+                    memcpy(param.local_device_address, context->local_device_address, sizeof(param.local_device_address));
+                    gap_call_events_handler(GAP_EVT_PERIPHERAL_CONNECTED, &param);
+                }
+            }
+            else {
+                // because the advertising duration or the maximum number of extended advertising events has been reached.
+                fsm_state_change(&context->fsm, GAP_PERIPHERAL_STATE_IDLE);
             }
         }
     }
@@ -680,7 +780,7 @@ static void gap_service_add(void)
         , GATT_DESCRIPTOR_TYPE_NULL, NULL);
 }
 
-void gap_peripheral_modes_enter(uint8_t gap_role_handle, gap_peripheral_modes_t *peripheral_modes, uint8_t *Device_Name)
+void gap_peripheral_modes_enter(uint8_t gap_role_handle, gap_peripheral_modes_t *peripheral_modes, uint8_t *Device_Name, uint8_t Own_Address_Type, uint8_t *Random_Address)
 {
 	gap_role_context_t *role_context = gap_role_context_get_by_handle(gap_role_handle);
     gap_ind_peripheral_modes_enter_param_t gap_ind_param = {0};
@@ -693,6 +793,10 @@ void gap_peripheral_modes_enter(uint8_t gap_role_handle, gap_peripheral_modes_t 
             gap_ind_param.device_name_len = i;
             gap_ind_param.role_context = role_context;
             memcpy(&gap_ind_param.peripheral_modes, peripheral_modes, sizeof(gap_ind_param.peripheral_modes));
+            gap_ind_param.Own_Address_Type = Own_Address_Type;
+            if(Random_Address) {
+                memcpy(gap_ind_param.Random_Address, Random_Address, sizeof(gap_ind_param.Random_Address));
+            }
             fsm_indication(&gap_context.fsm, GAP_IND_PERIPHERAL_MODES_ENTER, &gap_ind_param);
         }
         else {
@@ -735,7 +839,7 @@ uint8_t gap_role_create(gap_role_t role, uint8_t *gap_role_handle)
     return true;
 }
 
-uint8_t gap_events_handler_register(gap_handler_node_t *handler_node)
+uint8_t gap_events_handler_register(gap_events_handler_node_t *handler_node)
 {
     if(!add_node_to_tail(&gap_context.events_handler_list, (node_t *)handler_node)) {
         return false;
@@ -743,7 +847,7 @@ uint8_t gap_events_handler_register(gap_handler_node_t *handler_node)
     return true;
 }
 
-uint8_t gap_events_handler_unregister(gap_handler_node_t *handler_node)
+uint8_t gap_events_handler_unregister(gap_events_handler_node_t *handler_node)
 {
     if(!remove_node_form_list(&gap_context.events_handler_list, (node_t *)handler_node)) {
         return false;

@@ -1,3 +1,4 @@
+#include <string.h>
 #define DBG_LEVEL  (DBG_LEVEL_INFO)
 #include "debug_log.h"
 #include "hci_ui.h"
@@ -5,10 +6,11 @@
 #include "l2cap_ui.h"
 #include "port_ui.h"
 #include "gatt_ui.h"
+#include "sm_ui.h"
 
 #define GAP_EVENT(event_id)    ((0<<16) | event_id)
 
-static gap_handler_node_t handler_node = {0};
+static gap_events_handler_node_t handler_node = {0};
 static hci_events_handler_node_t hci_events_handler_node = {0};
 static uint8_t gap_role_handle = 0;
 
@@ -24,7 +26,7 @@ void l2cap_test_async_cb(void *param)
             peripheral_modes.discovery_mode = GAP_LIMITED_DISCOVERABLE_MODE;
             peripheral_modes.connection_mode = GAP_UNDIRECTED_CONNECTABLE_MODE;
             peripheral_modes.bonding_mode = GAP_BONDABLE_MODE;
-            gap_peripheral_modes_enter(gap_role_handle, &peripheral_modes, (uint8_t *)"qjq_test");
+            gap_peripheral_modes_enter(gap_role_handle, &peripheral_modes, (uint8_t *)"qjq_test", 0, NULL);
         }
         else {
             DBG_WPRINTF("gap_role_create failed!!!\n", event);
@@ -63,13 +65,15 @@ static void hci_events_handle(uint16_t event_id, void *param)
             peripheral_modes.discovery_mode = GAP_LIMITED_DISCOVERABLE_MODE;
             peripheral_modes.connection_mode = GAP_UNDIRECTED_CONNECTABLE_MODE;
             peripheral_modes.bonding_mode = GAP_BONDABLE_MODE;
-            gap_peripheral_modes_enter(gap_role_handle, &peripheral_modes, (uint8_t *)"qjq_test");
+            gap_peripheral_modes_enter(gap_role_handle, &peripheral_modes, (uint8_t *)"qjq_test", 0, NULL);
         }
     }
 }
 
 void l2cap_test(void)
 {
+    sm_init_param_t sm_init_param = {0};
+
     hci_init(TRANSPORT_H4);
     gap_init();
     handler_node.handle = gap_events_handle;
@@ -78,5 +82,14 @@ void l2cap_test(void)
     hci_events_handler_register(&hci_events_handler_node);
     l2cap_init();
     gatt_init();
+    memcpy(sm_init_param.IR, "qwertyuiop123456", sizeof(sm_init_param.IR));
+    memcpy(sm_init_param.ER, "qwertyuiop654321", sizeof(sm_init_param.ER));
+    sm_init_param.IO_Capability = SM_IO_CAPABILITY_DISPLAY_YES_NO;
+    sm_init_param.AuthReq = SM_AUTHREQ_FLAG_BONDING | SM_AUTHREQ_FLAG_MITM | SM_AUTHREQ_FLAG_SC | SM_AUTHREQ_FLAG_CT2;  // SC
+    // sm_init_param.AuthReq = SM_AUTHREQ_FLAG_BONDING | SM_AUTHREQ_FLAG_MITM | SM_AUTHREQ_FLAG_CT2;  // Legacy
+    sm_init_param.Maximum_Encryption_Key_Size = 16;
+    sm_init_param.Initiator_Key_Distribution = SM_KEY_DISTRIBUTION_FLAG_ENCKEY | SM_KEY_DISTRIBUTION_FLAG_IDKEY | SM_KEY_DISTRIBUTION_FLAG_SIGNKEY | SM_KEY_DISTRIBUTION_FLAG_LINKKEY;
+    sm_init_param.Responder_Key_Distribution = SM_KEY_DISTRIBUTION_FLAG_ENCKEY | SM_KEY_DISTRIBUTION_FLAG_IDKEY | SM_KEY_DISTRIBUTION_FLAG_SIGNKEY | SM_KEY_DISTRIBUTION_FLAG_LINKKEY;
+    sm_init(&sm_init_param);
     DBG_IPRINTF("l2cap_test finished!!!\n");
 }

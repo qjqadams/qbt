@@ -44,6 +44,10 @@ typedef struct HCI_LE_Read_Supported_States_s {
 } __attribute__((packed)) HCI_LE_Read_Supported_States_t;
 
 // HCI_LE_SET_EXTENDED_ADVERTISING_PARAMETERS_V1_OPCODE = (0x0036 | (0x08 << 10))
+#define OWN_ADDRESS_TYPE_PUBLIC_DEVICE_ADDRESS  (0x00)
+#define OWN_ADDRESS_TYPE_RANDOM_DEVICE_ADDRESS  (0x01)
+#define OWN_ADDRESS_TYPE_PUBLIC_IDENTITY_ADDRESS  (0x02)
+#define OWN_ADDRESS_TYPE_RANDOM_IDENTITY_ADDRESS  (0x03)
 typedef struct HCI_LE_Set_Extended_Advertising_Parameters_v1_s {
     uint8_t Advertising_Handle;
     uint16_t Advertising_Event_Properties;

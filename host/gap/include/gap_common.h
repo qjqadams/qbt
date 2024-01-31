@@ -15,6 +15,6 @@ typedef void (*gap_events_handle_t)(uint16_t event_id, void *param);
 typedef struct gap_handler_node_s {
     struct node_s *next;
     gap_events_handle_t handle;
-} gap_handler_node_t;
+} gap_events_handler_node_t;
 
 #endif  // _GAP_COMMON_H

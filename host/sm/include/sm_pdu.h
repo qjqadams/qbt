@@ -106,7 +106,7 @@ typedef struct sm_security_request_parameter_s {
     uint8_t AuthReq;
 } __attribute__((packed)) sm_security_request_parameter_t;
 
-typedef struct sm_pdu_parameters_s {
+typedef union sm_pdu_parameters_s {
     sm_pairing_request_parameter_t pairing_request;
     sm_pairing_response_parameter_t pairing_response;
     sm_pairing_confirm_parameter_t pairing_confirm;

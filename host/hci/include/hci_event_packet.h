@@ -152,6 +152,7 @@ typedef struct HCI_Number_Of_Completed_Packet_s {
 typedef enum hci_subevent_code_s {
     HCI_LE_CONNECTION_COMPLETE_SUBEVENT_CODE = 0x01,
     HCI_LE_ENHANCED_CONNECTION_COMPLETE_V1_SUBEVENT_CODE = 0x0A,
+    HCI_LE_ADVERTISING_SET_TERMINATED_SUBEVENT_CODE = 0x12,
     HCI_LE_ENHANCED_CONNECTION_COMPLETE_V2_SUBEVENT_CODE = 0x29,
 } hci_subevent_code_t;
 
@@ -180,12 +181,21 @@ typedef struct HCI_LE_Enhanced_Connection_Complete_v1_s {
     uint8_t Peer_Address_Type;
     uint8_t Peer_Address[6];
     uint8_t Local_Resolvable_Private_Address[6];
-    uint8_t Peer_Resolvable_Private_Addres[6];
+    uint8_t Peer_Resolvable_Private_Address[6];
     uint16_t Connection_Interval;
     uint16_t Peripheral_Latency;
     uint16_t Supervision_Timeout;
     uint8_t Central_Clock_Accuracy;
 } __attribute__((packed)) HCI_LE_Enhanced_Connection_Complete_v1_t;
+
+// HCI_LE_ADVERTISING_SET_TERMINATED_SUBEVENT_CODE = 0x12
+typedef struct HCI_LE_Advertising_Set_Terminated_s {
+    uint8_t Subevent_Code;
+    uint8_t Status;
+    uint8_t Advertising_Handle;
+    uint16_t Connection_Handle;
+    uint8_t Num_Completed_Extended_Advertising_Events;
+} __attribute__((packed)) HCI_LE_Advertising_Set_Terminated_t;
 
 // HCI_LE_ENHANCED_CONNECTION_COMPLETE_V2_SUBEVENT_CODE = 0x29
 typedef struct HCI_LE_Enhanced_Connection_Complete_v2_t {
@@ -219,6 +229,7 @@ typedef union hci_event_param_u {
     HCI_LE_Meta_event_t HCI_LE_Meta_event;
     HCI_LE_Connection_Complete_t HCI_LE_Connection_Complete;
     HCI_LE_Enhanced_Connection_Complete_v1_t HCI_LE_Enhanced_Connection_Complete_v1;
+    HCI_LE_Advertising_Set_Terminated_t HCI_LE_Advertising_Set_Terminated;
     HCI_LE_Enhanced_Connection_Complete_v2_t HCI_LE_Enhanced_Connection_Complete_v2;
 } __attribute__((packed)) hci_event_param_t;
 
