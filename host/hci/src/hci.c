@@ -112,27 +112,25 @@ static uint8_t hci_acl_can_send_now(uint16_t Connection_Handle)
     return false;
 }
 
-static void hci_try_to_send_next_cmd(void)
+static void hci_try_to_call_next_cmd_can_sand_notification(void)
 {
     hci_cmd_notification_node_t *notification_node = NULL;
 
     if(hci_cmd_can_send_now()) {
         notification_node = (hci_cmd_notification_node_t *)pop_node_form_head(&hci_context.cmd_notification_list);
         if(notification_node) {
-            notification_node->cb(notification_node->param);
+            port_async_call_func(notification_node->cb, notification_node->param);
         }
     }
 }
 
-static void hci_try_to_send_next_acl(void)
+static void hci_try_to_call_next_acl_can_sand_notification(void)
 {
     hci_acl_notification_node_t *notification_node = NULL;
 
     notification_node = (hci_acl_notification_node_t *)pop_node_form_head(&hci_context.acl_notification_list);
     if(notification_node && hci_acl_can_send_now(notification_node->Connection_Handle)) {
-        if(notification_node) {
-            notification_node->cb(notification_node->param);
-        }
+        port_async_call_func(notification_node->cb, notification_node->param);
     }
 }
 
@@ -272,13 +270,13 @@ static void hci_event_packet_handle(hci_event_packet_t *event_packet)
             DBG_IPRINTF("HCI_COMMAND_COMPLETE_EVENT Received: Num_HCI_Command_Packets=%x Command_Opcode=%x\n", event_packet->Event_Parameter.HCI_Command_Complete.Num_HCI_Command_Packets
                 , event_packet->Event_Parameter.HCI_Command_Complete.Command_Opcode);
             hci_context.Num_HCI_Command_Packets = event_packet->Event_Parameter.HCI_Command_Complete.Num_HCI_Command_Packets;
-            hci_try_to_send_next_cmd();
+            hci_try_to_call_next_cmd_can_sand_notification();
         }
         else if(event_packet->header.Event_Code == HCI_COMMAND_STATUS_EVENT_CODE) {
             DBG_IPRINTF("HCI_COMMAND_STATUS_EVENT Received: Status=%x Num_HCI_Command_Packets=%x Command_Opcode=%x\n", event_packet->Event_Parameter.HCI_Command_Status.Status
                 , event_packet->Event_Parameter.HCI_Command_Status.Num_HCI_Command_Packets, event_packet->Event_Parameter.HCI_Command_Complete.Command_Opcode);
             hci_context.Num_HCI_Command_Packets = event_packet->Event_Parameter.HCI_Command_Status.Num_HCI_Command_Packets;
-            hci_try_to_send_next_cmd();
+            hci_try_to_call_next_cmd_can_sand_notification();
         }
         else if(event_packet->header.Event_Code == HCI_HARDWARE_ERROR_EVENT_CODE) {
             DBG_IPRINTF("HCI_HARDWARE_ERROR_EVENT Received: Hardware_Code=%x\n", event_packet->Event_Parameter.HCI_Hardware_Error.Hardware_Code);
@@ -368,7 +366,7 @@ static void hci_acl_packet_handle(hci_acl_packet_t *acl_packet)
 static void hci_cmd_packet_sent_cb(void *param)
 {
     hci_context.hci_send_ready = true;
-    hci_try_to_send_next_cmd();
+    hci_try_to_call_next_cmd_can_sand_notification();
 }
 
 static void hci_acl_packet_sent_cb(void *param)
@@ -377,7 +375,7 @@ static void hci_acl_packet_sent_cb(void *param)
 
     hci_context.hci_send_ready = true;
     info->Num_Data_Packets_Can_Send--;
-    hci_try_to_send_next_acl();
+    hci_try_to_call_next_acl_can_sand_notification();
 }
 
 hci_cmd_packet_t *hci_cmd_send_buffer_get(void)
@@ -423,7 +421,7 @@ static void hci_cmd_can_send_notification_add_async(hci_cmd_notification_node_t 
     if(hci_cmd_can_send_now()) {
         notification_node->cb(notification_node->param);
         // No packet may be sent in the callback so try to send the next cmd packet
-        hci_try_to_send_next_cmd();
+        hci_try_to_call_next_cmd_can_sand_notification();
     }
     else {
         if(!add_node_to_tail(&hci_context.cmd_notification_list, (node_t *)notification_node)) {
@@ -438,12 +436,12 @@ void hci_cmd_can_send_notification_add(hci_cmd_notification_node_t *notification
     port_async_call_func((void *)hci_cmd_can_send_notification_add_async, notification_node);
 }
 
-void hci_acl_can_send_notification_add_async(hci_acl_notification_node_t *notification_node)
+static void hci_acl_can_send_notification_add_to_tail_async(hci_acl_notification_node_t *notification_node)
 {
     if(hci_acl_can_send_now(notification_node->Connection_Handle)) {
         notification_node->cb(notification_node->param);
         // No packet may be sent in the callback so try to send the next acl packet
-        hci_try_to_send_next_acl();
+        hci_try_to_call_next_acl_can_sand_notification();
     }
     else {
         if(!add_node_to_tail(&hci_context.acl_notification_list, (node_t *)notification_node)) {
@@ -452,10 +450,29 @@ void hci_acl_can_send_notification_add_async(hci_acl_notification_node_t *notifi
     }
 }
 
-void hci_acl_can_send_notification_add(hci_acl_notification_node_t *notification_node)
+static void hci_acl_can_send_notification_add_to_head_async(hci_acl_notification_node_t *notification_node)
+{
+    if(hci_acl_can_send_now(notification_node->Connection_Handle)) {
+        notification_node->cb(notification_node->param);
+        // No packet may be sent in the callback so try to send the next acl packet
+        hci_try_to_call_next_acl_can_sand_notification();
+    }
+    else {
+        if(!add_node_to_head(&hci_context.acl_notification_list, (node_t *)notification_node)) {
+            DBG_WPRINTF("hci_acl_can_send_notification_add: add_node_to_head failed!!! cb=0x%x\n", notification_node->cb);
+        }
+    }
+}
+
+void hci_acl_can_send_notification_add(hci_acl_notification_node_t *notification_node, uint8_t add_to_tail)
 {
     // Asynchronous call required
-    port_async_call_func((void *)hci_acl_can_send_notification_add_async, notification_node);
+    if(add_to_tail) {
+        port_async_call_func((void *)hci_acl_can_send_notification_add_to_tail_async, notification_node);
+    }
+    else {
+        port_async_call_func((void *)hci_acl_can_send_notification_add_to_head_async, notification_node);
+    }
 }
 
 uint8_t hci_events_handler_register(hci_events_handler_node_t *handler_node)

@@ -14,14 +14,14 @@ typedef enum gap_event_id_u {
 // No parameter
 
 // GAP_EVT_PERIPHERAL_MODES_ENTER_FINISHED
-typedef struct gap_peripheral_modes_enter_finished_param_s {
+typedef struct gap_evt_peripheral_modes_enter_finished_param_s {
     uint8_t Advertising_Handle;
-} gap_peripheral_modes_enter_finished_param_t;
+} gap_evt_peripheral_modes_enter_finished_param_t;
 
 // GAP_EVT_PERIPHERAL_MODES_EXIT_FINISHED
-typedef struct gap_peripheral_modes_exit_finished_param_s {
+typedef struct gap_evt_peripheral_modes_exit_finished_param_s {
     uint8_t Advertising_Handle;
-} gap_peripheral_modes_exit_finished_param_t;
+} gap_evt_peripheral_modes_exit_finished_param_t;
 
 // GAP_EVT_PERIPHERAL_CONNECTED
 typedef struct gap_evt_peripheral_connected_param_s {

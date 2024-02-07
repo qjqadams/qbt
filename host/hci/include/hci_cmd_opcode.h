@@ -1,7 +1,7 @@
 #ifndef _HCI_CMD_OPCODE_H
 #define _HCI_CMD_OPCODE_H
 
-typedef enum hci_cmd_code_s {
+typedef enum hci_cmd_code_e {
     HCI_SET_EVENT_MASK_OPCODE = (0x0001 | (0x03 << 10)),
     HCI_RESET_OPCODE = (0x0003 | (0x03 << 10)),
     HCI_HOST_BUFFER_SIZE_OPCODE = (0x0033 | 0x03 << 10),

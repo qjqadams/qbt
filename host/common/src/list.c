@@ -9,13 +9,14 @@ uint8_t add_node_to_tail(node_t **list, node_t *node)
     if(list && node && (node_tmp != node)) {
         if(!node_tmp) {
             *list = node;
+            node->next = NULL;
             return true;
         }
         while(node_tmp->next) {
-            node_tmp = node_tmp->next;
-            if(node_tmp == node) {
+            if(node_tmp->next == node) {
                 return false;
             }
+            node_tmp = node_tmp->next;
         }
         node_tmp->next = node;
         node->next = NULL;
@@ -24,6 +25,23 @@ uint8_t add_node_to_tail(node_t **list, node_t *node)
     return false;
 }
 
+uint8_t add_node_to_head(node_t **list, node_t *node)
+{
+    node_t *node_tmp = *list;
+    if(list && node && (node_tmp != node)) {
+        if(!node_tmp) {
+            *list = node;
+            node->next = NULL;
+        }
+        else {
+            // TODO: Check whether the node exists in the list.
+            *list = node;
+            node->next = node_tmp;
+        }
+        return true;
+    }
+    return false;
+}
 
 uint8_t remove_node_form_list(node_t **list, node_t *node)
 {
@@ -31,13 +49,12 @@ uint8_t remove_node_form_list(node_t **list, node_t *node)
 
     if(list && node_tmp && node) {
         if(node_tmp == node) {
-            *list = NULL;
+            *list = node->next;
             return true;
         }
         while(node_tmp->next) {
-            node_tmp = node_tmp->next;
-            if(node_tmp == node) {
-                node_tmp->next = NULL;
+            if(node_tmp->next == node) {
+                node_tmp->next = node->next;
                 return true;
             }
         }

@@ -29,3 +29,8 @@ void fsm_state_change(fsm_t *fsm, uint8_t state)
 {
     fsm->cur_state = state;
 }
+
+uint8_t fsm_state_get(fsm_t *fsm)
+{
+    return fsm->cur_state;
+}

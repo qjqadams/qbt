@@ -501,7 +501,7 @@ static void gap_peripheral_state_modes_entering_ind_hci_event_packet_received(ga
         }
         else if(HCI_Command_Complete->Command_Opcode == HCI_LE_SET_EXTENDED_ADVERTISING_ENABLE_OPCODE) {
             if(!HCI_Command_Complete->Return_Parameters.HCI_LE_Set_Extended_Advertising_Enable_Return.Status) {
-                gap_peripheral_modes_enter_finished_param_t param = {0};
+                gap_evt_peripheral_modes_enter_finished_param_t param = {0};
 
                 fsm_state_change(&context->fsm, GAP_PERIPHERAL_STATE_MODES_ENTERED);
                 fsm_indication(&gap_context.fsm, GAP_IND_PERIPHERAL_MODES_ENTERED, NULL);
@@ -666,7 +666,7 @@ static void gap_peripheral_state_modes_exiting_ind_hci_event_packet_received(gap
 
         if(HCI_Command_Complete->Command_Opcode == HCI_LE_SET_EXTENDED_ADVERTISING_ENABLE_OPCODE) {
             if(!HCI_Command_Complete->Return_Parameters.HCI_LE_Set_Extended_Advertising_Enable_Return.Status) {
-                gap_peripheral_modes_exit_finished_param_t param = {0};
+                gap_evt_peripheral_modes_exit_finished_param_t param = {0};
 
                 fsm_state_change(&context->fsm, GAP_PERIPHERAL_STATE_IDLE);
                 fsm_indication(&gap_context.fsm, GAP_IND_PERIPHERAL_MODES_EXITED, NULL);

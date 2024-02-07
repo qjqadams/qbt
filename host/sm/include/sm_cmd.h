@@ -1,24 +1,26 @@
-#ifndef _SM_PDU_H
-#define _SM_PDU_H
+#ifndef _SM_CMD_H
+#define _SM_CMD_H
 
 #include <stdint.h>
 
 // PAIRING METHODS
-#define SM_PAIRING_REQUEST_CODE  (0x01)
-#define SM_PAIRING_RESPONSE_CODE  (0x02)
-#define SM_PAIRING_CONFIRM_CODE  (0x03)
-#define SM_PAIRING_RANDOM_CODE  (0x04)
-#define SM_PAIRING_FAILED_CODE  (0x05)
-#define SM_PAIRING_PUBLIC_KEY_CODE  (0x0C)
-#define SM_PAIRING_DHKEY_CHECK_CODE  (0x0D)
-#define SM_KEYPRESS_NOTIFICATION_CODE  (0x0E)
-// SECURITY IN BLUETOOTH LOW ENERGY
-#define SM_ENCRYPTION_INFORMATION_CODE  (0x06)
-#define SM_CENTRAL_IDENTIFICATION_CODE  (0x07)
-#define SM_IDENTITY_INFORMATION_CODE  (0x08)
-#define SM_IDENTITY_ADDRESS_INFORMATION_CODE  (0x09)
-#define SM_SIGNING_INFORMATION_CODE  (0x0A)
-#define SM_SECURITY_REQUEST_CODE  (0x0B)
+typedef enum sm_cmd_code_e {
+    SM_PAIRING_REQUEST_CODE = 0x01,
+    SM_PAIRING_RESPONSE_CODE = 0x02,
+    SM_PAIRING_CONFIRM_CODE = 0x03,
+    SM_PAIRING_RANDOM_CODE = 0x04,
+    SM_PAIRING_FAILED_CODE = 0x05,
+    SM_PAIRING_PUBLIC_KEY_CODE = 0x0C,
+    SM_PAIRING_DHKEY_CHECK_CODE = 0x0D,
+    SM_KEYPRESS_NOTIFICATION_CODE = 0x0E,
+    // SECURITY IN BLUETOOTH LOW ENERGY
+    SM_ENCRYPTION_INFORMATION_CODE = 0x06,
+    SM_CENTRAL_IDENTIFICATION_CODE = 0x07,
+    SM_IDENTITY_INFORMATION_CODE = 0x08,
+    SM_IDENTITY_ADDRESS_INFORMATION_CODE = 0x09,
+    SM_SIGNING_INFORMATION_CODE = 0x0A,
+    SM_SECURITY_REQUEST_CODE = 0x0B,
+} sm_cmd_code_t;
 
 // SM_PAIRING_REQUEST_CODE  (0x01)
 typedef struct sm_pairing_request_parameter_s {
@@ -106,7 +108,7 @@ typedef struct sm_security_request_parameter_s {
     uint8_t AuthReq;
 } __attribute__((packed)) sm_security_request_parameter_t;
 
-typedef union sm_pdu_parameters_s {
+typedef union sm_cmd_parameters_s {
     sm_pairing_request_parameter_t pairing_request;
     sm_pairing_response_parameter_t pairing_response;
     sm_pairing_confirm_parameter_t pairing_confirm;
@@ -121,11 +123,11 @@ typedef union sm_pdu_parameters_s {
     sm_identity_address_information_parameter_t identity_address_information;
     sm_signing_information_parameter_t signing_information;
     sm_security_request_parameter_t security_request;
-} __attribute__((packed)) sm_pdu_parameters_t;
+} __attribute__((packed)) sm_cmd_parameters_t;
 
-typedef struct sm_pdu_s {
+typedef struct sm_cmd_s {
     uint8_t Code;
-    sm_pdu_parameters_t parameters;
-} __attribute__((packed)) sm_pdu_t;
+    sm_cmd_parameters_t parameters;
+} __attribute__((packed)) sm_cmd_t;
 
-#endif  // _SM_PDU_H
+#endif  // _SM_CMD_H

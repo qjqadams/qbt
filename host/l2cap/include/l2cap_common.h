@@ -3,8 +3,9 @@
 
 #include "list_ui.h"
 #include "l2cap_packet.h"
+#include "hci_ui.h"
 
-#define L2CAP_CHANNEL_TRANSPORT_BUFFER_SIZE (256)
+#define L2CAP_SIGNALING_CHANNEL_TRANSPORT_BUFFER_SIZE (48)
 
 // l2cap cid
 #define L2CAP_CID_NULL_IDENTIFIER  (0x0000)
@@ -24,16 +25,39 @@
 #define L2CAP_CID_LE_DYNAMICALLY_ALLOCATED_START (0x0040)
 #define L2CAP_CID_LE_DYNAMICALLY_ALLOCATED_END (0x007F)
 
+typedef enum l2cap_modes_s {
+    L2CAP_MODE_BASIC_L2CAP,
+    L2CAP_MODE_FLOW_CONTROL,
+    L2CAP_MODE_RETRANSMISSION,
+    L2CAP_MODE_ENHANCED_RETRANSMISSION,
+    L2CAP_MODE_STREAMING,
+    L2CAP_MODE_LE_CREDIT_BASED_FLOW_CONTROL,
+    L2CAP_MODE_ENHANCED_CREDIT_BASED_FLOW_CONTROL,
+} l2cap_modes_t;
+
 typedef void (*l2cap_channel_handle_t)(uint16_t Connection_Handle, uint16_t Channel_ID, uint8_t *channel_data, uint16_t data_len);
 
 typedef struct l2cap_channel_node_s {
     struct node_s *next;
     uint16_t Connection_Handle;
-    uint16_t Channel_ID;
-    l2cap_channel_handle_t handle;
+    uint16_t Local_Channel_ID;
+    uint16_t Peer_Channel_ID;
+    l2cap_modes_t mode;
+    uint16_t MTU;
+    uint16_t MPS;  // LE Credit Based Flow Control Mode (LE only) or Enhanced Credit Based Flow Control Mode (BR/EDR and LE)
+    uint8_t first_acl_received;
+    uint16_t receive_Credits;
     uint16_t receive_len;
     uint16_t wait_receive_len;
-    uint8_t receive_data[L2CAP_CHANNEL_TRANSPORT_BUFFER_SIZE];
+    uint8_t *receive_data;
+    uint8_t num_pdu_sent;  // Indicates the number of PDUs that are sent in an SDU.
+    uint8_t send_Credits;
+    uint16_t send_len;
+    uint16_t wait_send_len;
+    uint8_t *send_data;
+    l2cap_channel_handle_t handle;
+    hci_acl_notification_node_t hci_acl_notification_node;
+    node_t *can_send_notification_list;
 } l2cap_channel_node_t;
 
 typedef void (*l2cap_events_handle_t)(uint16_t event_id, void *param);
@@ -48,8 +72,8 @@ typedef uint8_t (*l2cap_channel_can_send_t)(void *param);
 
 typedef struct l2cap_can_send_notification_node_s {
     struct node_s *next;
-    l2cap_channel_can_send_t can_send;
-    void *can_send_param;
+    uint16_t Connection_Handle;
+    uint16_t Local_Channel_ID;
     l2cap_can_send_notification_cb_t cb;
     void *cb_param;
 } l2cap_can_send_notification_node_t;

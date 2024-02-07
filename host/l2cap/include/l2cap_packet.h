@@ -19,10 +19,14 @@ typedef struct l2cap_b_frame_packet_s {
 
 
 // CONNECTION-ORIENTED CHANNELS IN LE CREDIT BASED FLOW CONTROL MODE AND ENHANCED CREDIT BASED FLOW CONTROL MODE
-typedef struct l2cap_k_frame_packet_s {
+typedef struct l2cap_k_frame_header_s {
     uint16_t PDU_Length;
     uint16_t Channel_ID;
     uint16_t L2CAP_SDU_Length;
+} __attribute__((packed)) l2cap_k_frame_header_t;
+
+typedef struct l2cap_k_frame_packet_s {
+    l2cap_k_frame_header_t header;
     uint8_t Information_Payload[1];
 } __attribute__((packed)) l2cap_k_frame_packet_t;
 
