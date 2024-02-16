@@ -1,5 +1,7 @@
-INCLUDE_PATH := 
+INCLUDE_PATH := -I$(PROJ_PATH)/host/common/micro-ecc/include \
+
 
 SUBDIR := 
 
-SRC :=  uECC.c
+SRC :=  uECC.c \
+

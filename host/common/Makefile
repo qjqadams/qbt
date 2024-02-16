@@ -1,7 +1,8 @@
 INCLUDE_PATH := -I$(PROJ_PATH)/host/common/include \
 				-I$(PROJ_PATH)/host/include
 
-SUBDIR := 
+SUBDIR := micro-ecc \
+
 
 SRC :=  ring_buffer.c \
 		list.c \

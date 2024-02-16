@@ -22,11 +22,10 @@ typedef struct l2cap_channel_manager_s {
 } l2cap_channel_manager_t;
 
 typedef struct l2cap_context_s {
-    uint16_t send_len;
-    uint16_t wait_send_len;
     uint16_t acl_max_len;
     l2cap_channel_manager_t manager[MAX_NUM_L2CAP_CHANNEL_MANAGER];
     hci_events_handler_node_t hci_events_handler_node;
+    l2cap_channel_node_t *receiving_channel;
     node_t *channel_list;
     node_t *events_handler_list;
 } l2cap_context_t;
@@ -119,7 +118,7 @@ static l2cap_channel_node_t *l2cap_channel_find_by_local_cid(uint16_t Connection
         }
         node_tmp = node_tmp->next;
     }
-    DBG_WPRINTF("l2cap_channel_find_by_local_cid(0x%x, 0x%x) failed!!!", Connection_Handle, Local_Channel_ID);
+    DBG_WPRINTF("l2cap_channel_find_by_local_cid(0x%x, 0x%x) failed!!!\n", Connection_Handle, Local_Channel_ID);
     return NULL;
 }
 
@@ -391,7 +390,14 @@ static void l2cap_hci_events_handler(uint16_t event_id, void *param)
         uint8_t *src_data = NULL;
         uint16_t src_data_len = 0;
 
-        channel_node = l2cap_channel_find_by_local_cid(acl_packet->header.Handle, l2cap_b_frame->header.Channel_ID);
+        if(!l2cap_context.receiving_channel) {
+            channel_node = l2cap_channel_find_by_local_cid(acl_packet->header.Handle, l2cap_b_frame->header.Channel_ID);
+            l2cap_context.receiving_channel = channel_node;
+        }
+        else {
+            channel_node = l2cap_context.receiving_channel;
+        }
+
         if(channel_node) {
             // Recombination
             DBG_IPRINTF("l2cap_hci_events_handler: Data_Total_Length=0x%x MTU=0x%x MPS=0x%x mode=0x%x wait_receive_len=0x%x\n"
