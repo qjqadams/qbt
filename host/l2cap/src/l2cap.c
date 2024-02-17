@@ -16,6 +16,7 @@
 typedef struct l2cap_channel_manager_s {
     uint8_t is_valid;
     uint16_t Connection_Handle;
+    uint16_t Channel_ID;
     uint8_t channel_receive_buffer[L2CAP_SIGNALING_CHANNEL_MTU];
     uint8_t channel_send_buffer[L2CAP_SIGNALING_CHANNEL_MTU];
     l2cap_channel_node_t signaling_channel;
@@ -46,18 +47,26 @@ static l2cap_channel_manager_t *l2cap_free_channel_manager_get(void)
     return NULL;
 }
 
-#if 0
-static void l2cap_channel_manager_free(uint16_t Connection_Handle)
+static l2cap_channel_manager_t *l2cap_channel_manager_find(uint16_t Connection_Handle, uint16_t Channel_ID)
 {
     uint8_t i = 0;
 
-	for(; i < MAX_NUM_L2CAP_CHANNEL_MANAGER; i++) {
-        if(l2cap_context.manager[i].is_valid && (l2cap_context.manager[i].Connection_Handle == Connection_Handle)) {
-            l2cap_context.manager[i].is_valid = false;
+    for(;i < MAX_NUM_L2CAP_CHANNEL_MANAGER; i++) {
+        if((l2cap_context.manager[i].is_valid)
+            && (l2cap_context.manager[i].Connection_Handle == Connection_Handle)
+            && (l2cap_context.manager[i].Channel_ID == Channel_ID)) {
+            return &l2cap_context.manager[i];
         }
     }
+    return NULL;
 }
-#endif
+
+static void l2cap_channel_manager_free(l2cap_channel_manager_t *manager)
+{
+    if(manager) {
+        manager->is_valid = false;
+    }
+}
 
 static void l2cap_call_events_handler(uint8_t event_id, void *param)
 {
@@ -361,13 +370,21 @@ static void l2cap_hci_events_handler(uint16_t event_id, void *param)
     else if(event_id == HCI_EVT_EVENT_PACKET_RECEIVED) {
         hci_event_packet_t *event_packet = param;
 
-        if((event_packet->header.Event_Code == HCI_META_EVENT_CODE)
+        if(event_packet->header.Event_Code == HCI_DISCONNECTION_COMPLETE_EVENT_CODE) {
+            l2cap_channel_manager_t * manager = l2cap_channel_manager_find(event_packet->Event_Parameter.HCI_Disconnection_Complete.Connection_Handle, L2CAP_CID_LE_SIGNALING_CHANNEL);
+
+            if(manager) {
+                l2cap_channel_manager_free(manager);
+            }
+        }
+        else if((event_packet->header.Event_Code == HCI_META_EVENT_CODE)
             && (event_packet->Event_Parameter.HCI_LE_Meta_event.Subevent_Code == HCI_LE_ENHANCED_CONNECTION_COMPLETE_V1_SUBEVENT_CODE)) {
             l2cap_channel_manager_t *manager = NULL;
 
             manager = l2cap_free_channel_manager_get();
             if(manager) {
                 manager->Connection_Handle = event_packet->Event_Parameter.HCI_LE_Enhanced_Connection_Complete_v1.Connection_Handle;
+                manager->Channel_ID = L2CAP_SIGNALING_CHANNEL_MTU;
                 manager->signaling_channel.Connection_Handle = event_packet->Event_Parameter.HCI_LE_Enhanced_Connection_Complete_v1.Connection_Handle;
                 manager->signaling_channel.Local_Channel_ID = L2CAP_CID_LE_SIGNALING_CHANNEL;
                 manager->signaling_channel.Peer_Channel_ID = L2CAP_CID_LE_SIGNALING_CHANNEL;
@@ -422,6 +439,7 @@ static void l2cap_hci_events_handler(uint16_t event_id, void *param)
                     memcpy(channel_node->receive_data + (channel_node->receive_len - channel_node->wait_receive_len), src_data, src_data_len);
                     channel_node->wait_receive_len -= src_data_len;
                     if(!channel_node->wait_receive_len) {
+                        l2cap_context.receiving_channel = NULL;
                         port_async_call_func((void *)l2cap_call_channel_handle_sync, channel_node);
                     }
                 }
@@ -457,6 +475,7 @@ static void l2cap_hci_events_handler(uint16_t event_id, void *param)
                     channel_node->wait_receive_len -= src_data_len;
                     if(!channel_node->wait_receive_len) {
                         channel_node->first_acl_received = true;
+                        l2cap_context.receiving_channel = NULL;
                         port_async_call_func((void *)l2cap_call_channel_handle_sync, channel_node);
                     }
                 }

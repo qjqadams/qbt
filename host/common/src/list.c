@@ -57,6 +57,7 @@ uint8_t remove_node_form_list(node_t **list, node_t *node)
                 node_tmp->next = node->next;
                 return true;
             }
+            node_tmp = node_tmp->next;
         }
     }
     return false;
