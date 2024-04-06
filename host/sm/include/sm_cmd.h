@@ -44,12 +44,12 @@ typedef struct sm_pairing_response_parameter_s {
 
 // SM_PAIRING_CONFIRM_CODE  (0x03)
 typedef struct sm_pairing_confirm_parameter_s {
-    uint16_t Confirm_Value;
+    uint8_t Confirm_Value[16];
 } __attribute__((packed)) sm_pairing_confirm_parameter_t;
 
 // SM_PAIRING_RANDOM_CODE  (0x04)
 typedef struct sm_pairing_random_parameter_s {
-    uint16_t Random_value;
+    uint8_t Random_value[16];
 } __attribute__((packed)) sm_pairing_random_parameter_t;
 
 // SM_PAIRING_FAILED_CODE  (0x05)

@@ -7,6 +7,7 @@
 // event code
 typedef enum hci_event_code_s {
     HCI_DISCONNECTION_COMPLETE_EVENT_CODE = 0x05,
+    HCI_ENCRYPTION_CHANGE_V1_CODE = 0x08,
     HCI_COMMAND_COMPLETE_EVENT_CODE = 0x0E,
     HCI_COMMAND_STATUS_EVENT_CODE = 0x0F,
     HCI_HARDWARE_ERROR_EVENT_CODE = 0x10,
@@ -27,6 +28,13 @@ typedef struct HCI_Disconnection_Complete_s {
     uint16_t Connection_Handle;
     uint16_t Reason;
 } __attribute__((packed)) HCI_Disconnection_Complete_t;
+
+// HCI_ENCRYPTION_CHANGE_V1_CODE = 0x08
+typedef struct HCI_Encryption_Change_v1_s {
+    uint8_t Status;
+    uint16_t Connection_Handle;
+    uint8_t Encryption_Enabled;
+} __attribute__((packed)) HCI_Encryption_Change_v1_t;
 
 // HCI_COMMAND_COMPLETE_EVENT_CODE = 0x0E
 //HCI_SET_EVENT_MASK_OPCODE  (0x0001 | (0x03 << 10))
@@ -66,6 +74,12 @@ typedef struct HCI_LE_Read_Supported_States_Return_s {
     uint8_t Status;
     uint8_t LE_States[8];
 } __attribute__((packed)) HCI_LE_Read_Supported_States_Return_t;
+
+// HCI_LE_LONG_TERM_KEY_REQUEST_REPLY = (0x001A | (0x08 << 10))
+typedef struct HCI_LE_Long_Term_Key_Request_Reply_Return_s {
+    uint8_t Status;
+    uint16_t Connection_Handle;
+} __attribute__((packed)) HCI_LE_Long_Term_Key_Request_Reply_Return_t;
 
 // HCI_LE_SET_EXTENDED_ADVERTISING_PARAMETERS_V1_OPCODE = (0x0036 | (0x08 << 10)),
 typedef struct HCI_LE_Set_Extended_Advertising_Parameters_v1_Return_s {
@@ -151,6 +165,7 @@ typedef struct HCI_Number_Of_Completed_Packet_s {
 // Subevent_Code
 typedef enum hci_subevent_code_s {
     HCI_LE_CONNECTION_COMPLETE_SUBEVENT_CODE = 0x01,
+    HCI_LE_LONG_TERM_KEY_REQUEST_SUBEVENT_CODE = 0x05,
     HCI_LE_ENHANCED_CONNECTION_COMPLETE_V1_SUBEVENT_CODE = 0x0A,
     HCI_LE_ADVERTISING_SET_TERMINATED_SUBEVENT_CODE = 0x12,
     HCI_LE_ENHANCED_CONNECTION_COMPLETE_V2_SUBEVENT_CODE = 0x29,
@@ -169,6 +184,14 @@ typedef struct HCI_LE_Connection_Complete_s {
     uint16_t Supervision_Timeout;
     uint8_t Central_Clock_Accuracy;
 } __attribute__((packed)) HCI_LE_Connection_Complete_t;
+
+// HCI_LE_LONG_TERM_KEY_REQUEST_SUBEVENT_CODE = 0x05
+typedef struct HCI_LE_Long_Term_Key_Request_s {
+    uint8_t Subevent_Code;
+    uint16_t Connection_Handle;
+    uint8_t Random_Number[8];
+    uint8_t Encrypted_Diversifier[2];
+} __attribute__((packed)) HCI_LE_Long_Term_Key_Request_t;
 
 // HCI_LE_ENHANCED_CONNECTION_COMPLETE_V1_SUBEVENT_CODE = 0x0A
 #define CONNECTION_IS_CENTRAL  (0)
@@ -222,12 +245,14 @@ typedef struct HCI_LE_Meta_event_s {
 
 typedef union hci_event_param_u {
     HCI_Disconnection_Complete_t HCI_Disconnection_Complete;
+    HCI_Encryption_Change_v1_t HCI_Encryption_Change_v1,
     HCI_Command_Complete_t HCI_Command_Complete;
     HCI_Command_Status_t HCI_Command_Status;
     HCI_Hardware_Error_t HCI_Hardware_Error;
     HCI_Number_Of_Completed_Packet_t HCI_Number_Of_Completed_Packet;
     HCI_LE_Meta_event_t HCI_LE_Meta_event;
     HCI_LE_Connection_Complete_t HCI_LE_Connection_Complete;
+    HCI_LE_Long_Term_Key_Request_t HCI_LE_Long_Term_Key_Request;
     HCI_LE_Enhanced_Connection_Complete_v1_t HCI_LE_Enhanced_Connection_Complete_v1;
     HCI_LE_Advertising_Set_Terminated_t HCI_LE_Advertising_Set_Terminated;
     HCI_LE_Enhanced_Connection_Complete_v2_t HCI_LE_Enhanced_Connection_Complete_v2;

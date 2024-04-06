@@ -43,6 +43,12 @@ typedef struct HCI_LE_Read_Local_Supported_Features_s {
 typedef struct HCI_LE_Read_Supported_States_s {
 } __attribute__((packed)) HCI_LE_Read_Supported_States_t;
 
+// HCI_LE_LONG_TERM_KEY_REQUEST_REPLY = (0x001A | (0x08 << 10))
+typedef struct HCI_LE_Long_Term_Key_Request_Reply_s {
+    uint16_t Connection_Handle;
+    uint8_t Long_Term_Key[16];
+} __attribute__((packed)) HCI_LE_Long_Term_Key_Request_Reply_t;
+
 // HCI_LE_SET_EXTENDED_ADVERTISING_PARAMETERS_V1_OPCODE = (0x0036 | (0x08 << 10))
 #define OWN_ADDRESS_TYPE_PUBLIC_DEVICE_ADDRESS  (0x00)
 #define OWN_ADDRESS_TYPE_RANDOM_DEVICE_ADDRESS  (0x01)
@@ -127,6 +133,7 @@ typedef union hci_cmd_param_u {
     HCI_LE_Set_Event_Mask_t HCI_LE_Set_Event_Mask;
     HCI_LE_Read_Local_Supported_Features_t HCI_LE_Read_Local_Supported_Features;
     HCI_LE_Read_Supported_States_t HCI_LE_Read_Supported_States;
+    HCI_LE_Long_Term_Key_Request_Reply_t HCI_LE_Long_Term_Key_Request_Reply;
     HCI_LE_Set_Extended_Advertising_Parameters_v1_t HCI_LE_Set_Extended_Advertising_Parameters_v1;
     HCI_LE_Set_Extended_Advertising_Data_t HCI_LE_Set_Extended_Advertising_Data;
     HCI_LE_Set_Extended_Advertising_Enable_t HCI_LE_Set_Extended_Advertising_Enable;
