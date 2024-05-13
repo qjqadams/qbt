@@ -17,10 +17,14 @@
 #include <stdlib.h>
 #include <sys/ioctl.h>
 #include <string.h>
+#include <sys/socket.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
 #include "port.h"
 
-#define TIMER_MAX_NUM (16)
-#define DATA_SEND_MAX_SIZE (512)
+#define TIMER_MAX_NUM  (16)
+#define DATA_SEND_MAX_SIZE  (512)
+#define PLATFORM_IS_TERMUX  (1)
 
 typedef struct {
 	void *param;
@@ -151,6 +155,8 @@ static port_ui_t posix_port_ui =  {
     .time_get = &posix_time_get,
 };
 
+#if !PLATFORM_IS_TERMUX
+
 static uint8_t hci_uart_open(void){
 
     const char * device_name = "/dev/ttyACM0";
@@ -214,6 +220,74 @@ static uint8_t hci_uart_open(void){
 
     return 0;
 } 
+
+#else
+
+#define SERVER_PORT 8080
+
+static uint8_t hci_uart_open(void){
+
+    int fd_socket = 0;
+    int ret;
+    struct sockaddr_in sock_server_addr;
+
+    fd_socket = socket(AF_INET, SOCK_STREAM, 0);
+    if(fd_socket == -1)
+    {
+        printf("built socket err.\n");
+        return fd_socket;
+    }
+
+	printf("2222\n");
+    sock_server_addr.sin_family = AF_INET;
+    sock_server_addr.sin_port = htons(SERVER_PORT);
+    if (inet_aton("10.158.25.69", &sock_server_addr.sin_addr) == 0)
+    {
+        printf("invalid server_ip\n");
+		return -1;
+    }
+	printf("3333\n");
+    memset(sock_server_addr.sin_zero, 0, 8);
+    ret = connect(fd_socket, (struct sockaddr *)&sock_server_addr, sizeof(struct sockaddr));
+    if (ret == -1)
+    {
+        printf("connect error!\n");
+		return -1;
+    }
+    // store fd in data source
+    s_uart_fd = fd_socket;
+
+    // wait a bit - at least cheap FTDI232 clones might send the first byte out incorrectly
+    usleep(100000);
+	printf("4444\n");
+    // char send_buffer[4] = {'\0'};
+    // int send_len;
+    // while (1)
+    // {
+    //     if (fgets(send_buffer, sizeof(send_buffer) - 1, stdin))
+    //     {
+	// 		send_buffer[0] = 0x1;
+	// 		send_buffer[1] = 0x03;
+	// 		send_buffer[2] = 0x0c;
+	// 		send_buffer[3] = 0x0;
+			
+    //         send_len = write(fd_socket, send_buffer, 4);
+    //         if (send_len <= 0)
+    //         {
+    //             close(fd_socket);
+    //             return -1;
+    //         }
+    //         else
+    //         {
+    //             printf("Sent %d bytes.\n", send_len);
+    //         }
+    //     }
+    // }
+
+    return 0;
+} 
+
+#endif
 
 int32_t posix_loop_init(void)
 {

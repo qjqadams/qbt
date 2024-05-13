@@ -245,7 +245,7 @@ typedef struct HCI_LE_Meta_event_s {
 
 typedef union hci_event_param_u {
     HCI_Disconnection_Complete_t HCI_Disconnection_Complete;
-    HCI_Encryption_Change_v1_t HCI_Encryption_Change_v1,
+    HCI_Encryption_Change_v1_t HCI_Encryption_Change_v1;
     HCI_Command_Complete_t HCI_Command_Complete;
     HCI_Command_Status_t HCI_Command_Status;
     HCI_Hardware_Error_t HCI_Hardware_Error;

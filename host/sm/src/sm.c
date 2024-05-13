@@ -151,6 +151,7 @@ static void sm_state_authenticating_and_encrypting_ind_cmd_received(sm_fsm_data_
 static void sm_state_authenticating_and_encrypting_ind_l2cap_can_send_now(sm_fsm_data_t *sm_fsm_data, void *sm_ind_param);
 static void sm_state_authenticating_and_encrypting_ind_ltk_request(sm_fsm_data_t *sm_fsm_data, sm_ind_ltk_request_param_t *sm_ind_param);
 static void sm_state_authenticating_and_encrypting_ind_hci_command_can_send_now(sm_fsm_data_t *sm_fsm_data, void *sm_ind_param);
+static void sm_state_transport_specific_key_distribution_ind_encryption_change(sm_fsm_data_t *sm_fsm_data, sm_ind_encryption_change_param_t *sm_ind_param);
 
 fsm_table_t sm_fsm_table[] = {
     {SM_STATE_IDLE, SM_IND_CMD_RECEIVED, (void *)sm_state_idle_ind_cmd_received},
@@ -449,7 +450,7 @@ static void sm_state_authenticating_and_encrypting_ind_hci_command_can_send_now(
         cmd_packet->Parameter.HCI_LE_Long_Term_Key_Request_Reply.Connection_Handle = sm_fsm_data->Connection_Handle;
         byte_order_convert(cmd_packet->Parameter.HCI_LE_Long_Term_Key_Request_Reply.Long_Term_Key, sm_fsm_data->LTK_Inv, sizeof(sm_fsm_data->LTK_Inv));
         hci_cmd_packet_send(cmd_packet);
-        fsm_state_change(sm_fsm_data->fsm, SM_STATE_TRANSPORT_SPECIFIC_KEY_DISTRIBUTION);
+        fsm_state_change(&sm_fsm_data->fsm, SM_STATE_TRANSPORT_SPECIFIC_KEY_DISTRIBUTION);
     }
 }
 
