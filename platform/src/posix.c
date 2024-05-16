@@ -6,6 +6,7 @@
 // _BSD_SOURCE
 #define _DEFAULT_SOURCE
 #include <stdio.h>
+#include <stdbool.h>
 #include <sys/errno.h>
 #include <sys/select.h>
 #include <sys/time.h>
@@ -24,7 +25,11 @@
 
 #define TIMER_MAX_NUM  (16)
 #define DATA_SEND_MAX_SIZE  (512)
-#define PLATFORM_IS_TERMUX  (1)
+
+#define DRIVER_BY_LINUX_TTYACM  (0)
+#define DRIVER_BY_TERMUX_TCP  (1)
+#define DRIVER_BY_TERMUX_LIBUSB  (2)
+#define DRIVER_TYPE  (DRIVER_BY_TERMUX_LIBUSB)
 
 typedef struct {
 	void *param;
@@ -43,7 +48,6 @@ static int32_t s_highest_fd = -1;
 static fd_set s_descriptors_read = {0};
 static fd_set s_descriptors_write = {0};
 static int32_t s_pipe_fd[2] = {0};
-static int32_t s_uart_fd = 0;
 static int32_t s_btsnoop_fd = 0;
 static struct timeval start_tv = {0};
 
@@ -155,10 +159,12 @@ static port_ui_t posix_port_ui =  {
     .time_get = &posix_time_get,
 };
 
-#if !PLATFORM_IS_TERMUX
+#if DRIVER_TYPE == DRIVER_BY_LINUX_TTYACM
 
-static uint8_t hci_uart_open(void){
+static int32_t s_transport_fd = 0;
 
+static uint8_t hci_uart_open(void)
+{
     const char * device_name = "/dev/ttyACM0";
     // const uint32_t baudrate  = uart_config->baudrate;
     // const int32_t flowcontrol    = uart_config->flowcontrol;
@@ -213,7 +219,7 @@ static uint8_t hci_uart_open(void){
     // ioctl(fd, TIOCMSET, &flags);
 
     // store fd in data source
-    s_uart_fd = fd;
+    s_transport_fd = fd;
 
     // wait a bit - at least cheap FTDI232 clones might send the first byte out incorrectly
     usleep(100000);
@@ -221,12 +227,14 @@ static uint8_t hci_uart_open(void){
     return 0;
 } 
 
-#else
+#elif DRIVER_TYPE == DRIVER_BY_TERMUX_TCP
 
 #define SERVER_PORT 8080
 
-static uint8_t hci_uart_open(void){
+static int32_t s_transport_fd = 0;
 
+static uint8_t hci_uart_open(void)
+{
     int fd_socket = 0;
     int ret;
     struct sockaddr_in sock_server_addr;
@@ -255,7 +263,7 @@ static uint8_t hci_uart_open(void){
 		return -1;
     }
     // store fd in data source
-    s_uart_fd = fd_socket;
+    s_transport_fd = fd_socket;
 
     // wait a bit - at least cheap FTDI232 clones might send the first byte out incorrectly
     usleep(100000);
@@ -287,9 +295,182 @@ static uint8_t hci_uart_open(void){
     return 0;
 } 
 
+#elif DRIVER_TYPE == DRIVER_BY_TERMUX_LIBUSB
+
+#include <libusb-1.0/libusb.h>
+#include <pthread.h>
+#include <semaphore.h>
+#include <assert.h>
+
+/* You may want to change the VENDOR_ID and PRODUCT_ID
+ * depending on your device.
+ */
+#define VENDOR_ID      0x1915   
+#define PRODUCT_ID     0x521f   
+
+#define ACM_CTRL_DTR   0x01
+#define ACM_CTRL_RTS   0x02
+
+/* The Endpoint address are hard coded. You should use lsusb -v to find
+ * the values corresponding to your device.
+ */
+#define EP_IN_ADDR     0x81
+#define EP_OUT_ADDR    0x01
+
+static libusb_context *usb_context = NULL;
+static struct libusb_device_handle *devh = NULL;
+static pthread_t poll_thread;
+static struct libusb_transfer *usb_write_transfer = NULL;
+static struct libusb_transfer *usb_read_transfer = NULL;
+static int32_t usb_read_pipe_fd[2] = {0};
+static uint8_t usb_read_buf[256] = {0};
+// static uint8_t usb_write_buf[4] = {0x01, 0x03, 0x0C, 0x00};
+// static uint8_t read_completed = false;
+// static uint8_t write_completed = false;
+
+static void *poll_thread_main(void *arg)    //轮询是否main——thread结束
+{
+    struct timeval tv = { 1, 0 };
+	printf("poll thread running\n");
+ 
+	while (true) {
+        libusb_handle_events_timeout_completed(usb_context, &tv, NULL);    //处理任何待以处理的事件
+	}
+ 
+	printf("poll thread shutting down\n");
+	return NULL;
+}
+
+static void usb_write_cb(struct libusb_transfer *transfer)
+{
+    if (transfer->status == LIBUSB_TRANSFER_COMPLETED) {
+        // printf("usb_write_cb: LIBUSB_TRANSFER_COMPLETED\n");
+        if(send_para_record.sent_cb) {
+            posix_async_call_func((async_func_t)send_para_record.sent_cb, NULL);
+        }
+    }
+    else {
+        printf("transfer failed!!!\n");
+    }
+}
+
+static void usb_read_cb(struct libusb_transfer *transfer)
+{
+    if (transfer->status == LIBUSB_TRANSFER_COMPLETED) {
+        // printf("usb_read_cb: actual_length=0x%x\n", transfer->actual_length);
+        if(write(usb_read_pipe_fd[1], usb_read_buf, transfer->actual_length) != transfer->actual_length) {
+            printf("usb_read_cb: write usb_read_pipe_fd[1] fialed!!! length=0x%x\n", transfer->actual_length);
+        }
+        libusb_fill_bulk_transfer(usb_read_transfer, devh, EP_IN_ADDR, usb_read_buf, sizeof(usb_read_buf), usb_read_cb, NULL, 0);
+        assert(libusb_submit_transfer(usb_read_transfer) >= 0);
+    }
+    else {
+        printf("transfer failed!!!\n");
+    }
+}
+
+static uint8_t hci_uart_open(char *str)
+{
+    libusb_device_handle *handle;
+    libusb_device *device;
+    struct libusb_device_descriptor desc;
+	struct libusb_config_descriptor *usb_cfg_desc;
+    int32_t usb_fd;
+
+    assert(sscanf(str, "%d", &usb_fd) == 1);
+    // 读参数，第一个参数应为USB设备的文件描述符
+    // 告知libusb权限很弱，没有权限直接访问usb设备，
+    // 这会导致后面的libusb_init
+    // 不去扫描所有设备。在安卓平台上，这是必要的。
+    libusb_set_option(NULL, LIBUSB_OPTION_WEAK_AUTHORITY);
+    // 初始化libusb
+    assert(!libusb_init(&usb_context));
+    /* Enable debug output, to be sure to use the usb_context */
+    // libusb_set_debug(usb_context, LIBUSB_LOG_LEVEL_DEBUG);
+    // 获取特定平台的底层设备句柄
+    assert(!libusb_wrap_sys_device(usb_context, (intptr_t) usb_fd, &handle));
+    // 使用句柄获取设备对象
+    device = libusb_get_device(handle);
+    // 获取给定设备的描述信息
+    assert(!libusb_get_device_descriptor(device, &desc));
+    if((desc.idVendor == VENDOR_ID) && (desc.idProduct == PRODUCT_ID)) {
+        printf("Device found\n");
+    }
+    else {
+        printf("Unknown device\n");
+        libusb_exit(usb_context);
+        return -1;
+    }
+    // 查找端点
+	printf("|--[Vid:0x%04x, Pid:0x%04x]-[Class:0x%02x, SubClass:0x%02x]-[bus:%d, device:%d, port:%d]-[cfg_desc_num:%d]\n",
+        desc.idVendor, desc.idProduct, desc.bDeviceClass, desc.bDeviceSubClass,
+	    libusb_get_bus_number(device), libusb_get_device_address(device), libusb_get_port_number(device), desc.bNumConfigurations);
+	for(int i=0; i < desc.bNumConfigurations; i++) {
+		assert(libusb_get_config_descriptor(device, i, &usb_cfg_desc) <= 0);
+		printf("|  |--cfg_desc:%02d-[cfg_value:0x%01x]-[infc_desc_num:%02d]\n", i, usb_cfg_desc->bConfigurationValue, usb_cfg_desc->bNumInterfaces);
+		for(int j=0; j<usb_cfg_desc->bNumInterfaces; j++) {
+			for(int n = 0;n < usb_cfg_desc->interface[j].num_altsetting; n++) {
+                printf("|  |  |--intfc_desc: %02d:%02d-[Class:0x%02x, SubClass:0x%02x]-[ep_desc_num:%02d]\n",
+                    j, n, usb_cfg_desc->interface[j].altsetting[n].bInterfaceClass, usb_cfg_desc->interface[j].altsetting[n].bInterfaceSubClass,
+                    usb_cfg_desc->interface[j].altsetting[n].bNumEndpoints);
+                 for(int m = 0;m < usb_cfg_desc->interface[j].altsetting[n].bNumEndpoints; m++)
+                 {
+                    printf("|  |  |  |--ep_desc:%02d-[Add:0x%02x]-[Attr:0x%02x]-[MaxPkgLen:%02d]\n",
+                        m, usb_cfg_desc->interface[j].altsetting[n].endpoint[m].bEndpointAddress,
+                        usb_cfg_desc->interface[j].altsetting[n].endpoint[m].bmAttributes,
+                        usb_cfg_desc->interface[j].altsetting[n].endpoint[m].wMaxPacketSize);
+                 }
+            }
+		}
+	}
+    devh = handle;
+
+    /* As we are dealing with a CDC-ACM device, it's highly probable that
+     * Linux already attached the cdc-acm driver to this device.
+     * We need to detach the drivers from all the USB interfaces. The CDC-ACM
+     * Class defines two interfaces: the Control interface and the
+     * Data interface.
+     */
+    for (int if_num = 0; if_num < 2; if_num++) {
+        if (libusb_kernel_driver_active(devh, if_num)) {
+            libusb_detach_kernel_driver(devh, if_num);
+        }
+        assert(libusb_claim_interface(devh, if_num) >= 0);
+    }
+    assert(libusb_clear_halt(devh, EP_OUT_ADDR) >= 0);
+    assert(libusb_clear_halt(devh, EP_IN_ADDR) >= 0);
+    libusb_release_interface(devh, 0);
+    libusb_release_interface(devh, 1);
+    libusb_free_config_descriptor(usb_cfg_desc);
+    libusb_reset_device(devh);
+
+    /* Start configuring the device:
+     * - set line state
+     */
+    assert(libusb_control_transfer(devh, 0x21, 0x22, ACM_CTRL_DTR | ACM_CTRL_RTS, 0, NULL, 0, 0) >= 0);
+
+    /* - set line encoding: here 9600 8N1
+     * 9600 = 0x2580 ~> 0x80, 0x25 in little endian
+     * 115200 = 0x01C2 ~> 0xC2, 0x01 in little endian
+     */
+    unsigned char encoding[] = { 0x80, 0x25, 0x00, 0x00, 0x00, 0x00, 0x08 };
+    assert(libusb_control_transfer(devh, 0x21, 0x20, 0, 0, encoding, sizeof(encoding), 0) >= 0);
+
+    // 创建usb read pipe
+    assert(!pipe(usb_read_pipe_fd));
+    // 启动poll_thread处理USB事件
+    assert(!pthread_create(&poll_thread, NULL, poll_thread_main, NULL));
+    // start read usb
+    usb_write_transfer = libusb_alloc_transfer(0);
+    usb_read_transfer = libusb_alloc_transfer(0);
+    libusb_fill_bulk_transfer(usb_read_transfer, devh, EP_IN_ADDR, usb_read_buf, sizeof(usb_read_buf), usb_read_cb, NULL, 0);
+    assert(libusb_submit_transfer(usb_read_transfer) >= 0);
+
+    return 0;
+}
 #endif
 
-int32_t posix_loop_init(void)
+int32_t posix_loop_init(char *str)
 {
 	int32_t ret = 0;
 
@@ -303,7 +484,7 @@ int32_t posix_loop_init(void)
         return ret;
     }
 	// open uart
-    hci_uart_open();
+    hci_uart_open(str);
     // open btsnoop file
     s_btsnoop_fd = open("./btsnoop.cfa", O_WRONLY | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
 	// start loop
@@ -350,15 +531,28 @@ void posix_loop_execute(void)
         // add fd for select()
         FD_SET(s_pipe_fd[0], &s_descriptors_read);
         s_highest_fd = s_pipe_fd[0];
+#if (DRIVER_TYPE == DRIVER_BY_LINUX_TTYACM) && (DRIVER_TYPE == DRIVER_BY_TERMUX_TCP)
         if(send_para_record.need_to_send) {
-            FD_SET(s_uart_fd, &s_descriptors_write);
-            s_highest_fd = s_highest_fd < s_uart_fd ? s_uart_fd : s_highest_fd;
+            send_para_record.need_to_send = 0;
+            FD_SET(s_transport_fd, &s_descriptors_write);
+            s_highest_fd = s_highest_fd < s_transport_fd ? s_transport_fd : s_highest_fd;
+
         }
         if(receive_para_record.need_to_receive) {
-            FD_SET(s_uart_fd, &s_descriptors_read);
-            s_highest_fd = s_highest_fd < s_uart_fd ? s_uart_fd : s_highest_fd;
+            FD_SET(s_transport_fd, &s_descriptors_read);
+            s_highest_fd = s_highest_fd < s_transport_fd ? s_transport_fd : s_highest_fd;
         }
-
+#elif (DRIVER_TYPE == DRIVER_BY_TERMUX_LIBUSB)
+        if(send_para_record.need_to_send) {
+            send_para_record.need_to_send = 0;
+            libusb_fill_bulk_transfer(usb_write_transfer, devh, EP_OUT_ADDR, send_para_record.data, send_para_record.data_len, usb_write_cb, NULL, 0);
+            assert(libusb_submit_transfer(usb_write_transfer) >= 0);
+        }
+        if(receive_para_record.need_to_receive) {
+            FD_SET(usb_read_pipe_fd[0], &s_descriptors_read);
+            s_highest_fd = s_highest_fd < usb_read_pipe_fd[0] ? usb_read_pipe_fd[0] : s_highest_fd;
+        }
+#endif
         if(fastest_expired_time) {
             tv.tv_sec = fastest_expired_time / 1000000;
             tv.tv_usec = fastest_expired_time % 1000000;
@@ -385,14 +579,16 @@ void posix_loop_execute(void)
                     printf("posix_loop_execute: read error\n");
                 }
                 else {
+                    printf("msg.func(msg.param);\n");
                     msg.func(msg.param);
                 }
 			}
-            if(FD_ISSET(s_uart_fd, &s_descriptors_read)) {
-                receive_para_record.received_real_len += read(s_uart_fd, receive_para_record.data + receive_para_record.received_real_len, receive_para_record.data_len - receive_para_record.received_real_len);
-                // printf("read s_uart_fd %d %d\n", receive_para_record.received_real_len, receive_para_record.data_len);
+#if (DRIVER_TYPE == DRIVER_BY_LINUX_TTYACM) && (DRIVER_TYPE == DRIVER_BY_TERMUX_TCP)
+            if(FD_ISSET(s_transport_fd, &s_descriptors_read)) {
+                receive_para_record.received_real_len += read(s_transport_fd, receive_para_record.data + receive_para_record.received_real_len, receive_para_record.data_len - receive_para_record.received_real_len);
+                // printf("read s_transport_fd %d %d\n", receive_para_record.received_real_len, receive_para_record.data_len);
                 if(receive_para_record.received_real_len < receive_para_record.data_len) {
-                    printf("posix_loop_execute: read s_uart_fd len=%d\n", receive_para_record.received_real_len);
+                    printf("posix_loop_execute: read s_transport_fd len=%d\n", receive_para_record.received_real_len);
                 }
                 else {
                     receive_para_record.received_real_len = 0;
@@ -402,11 +598,10 @@ void posix_loop_execute(void)
                     }
                 }
             }
-            if (FD_ISSET(s_uart_fd, &s_descriptors_write)) {
-                // printf("write s_uart_fd\n");
-                send_para_record.need_to_send = 0; //It has to be put before sent_cb(), because sent_cb() might also receive data.
-                if(write(s_uart_fd, send_para_record.data, send_para_record.data_len) != send_para_record.data_len) {
-                    printf("posix_loop_execute: write s_uart_fd error\n");
+            if (FD_ISSET(s_transport_fd, &s_descriptors_write)) {
+                // printf("write s_transport_fd\n");
+                if(write(s_transport_fd, send_para_record.data, send_para_record.data_len) != send_para_record.data_len) {
+                    printf("posix_loop_execute: write s_transport_fd error\n");
                 }
                 else {
                     if(send_para_record.sent_cb) {
@@ -414,6 +609,22 @@ void posix_loop_execute(void)
                     }
                 }
             }
+#elif (DRIVER_TYPE == DRIVER_BY_TERMUX_LIBUSB)
+            if(FD_ISSET(usb_read_pipe_fd[0], &s_descriptors_read)) {
+                receive_para_record.received_real_len += read(usb_read_pipe_fd[0], receive_para_record.data + receive_para_record.received_real_len, receive_para_record.data_len - receive_para_record.received_real_len);
+                // printf("read usb_read_pipe_fd[0] %d %d\n", receive_para_record.received_real_len, receive_para_record.data_len);
+                if(receive_para_record.received_real_len < receive_para_record.data_len) {
+                    printf("posix_loop_execute: read usb_read_pipe_fd[0] len=%d\n", receive_para_record.received_real_len);
+                }
+                else {
+                    receive_para_record.received_real_len = 0;
+                    receive_para_record.need_to_receive = 0; //It has to be put before received_cb(), because received_cb() might also receive data.
+                    if(receive_para_record.received_cb) {
+                        receive_para_record.received_cb();
+                    }
+                }
+            }
+#endif
         }
 
         // process timers

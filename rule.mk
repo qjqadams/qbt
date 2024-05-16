@@ -51,4 +51,4 @@ endif
 
 $(CUROBJ): %.o: %.c
 	@echo CC $@ $<
-	$(CC) -c -o $(CUROUT_PATH)/src/$@ $< -Wp,-MMD,$(CUROUT_PATH)/src/$@.d $(CFLAGS) $(INCLUDE_PATH)
+	$(CC) -c -o $(CUROUT_PATH)/src/$(notdir $@) $< -Wp,-MMD,$(CUROUT_PATH)/src/$(notdir $@).d $(CFLAGS) $(INCLUDE_PATH)

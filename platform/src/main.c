@@ -1,11 +1,14 @@
 #include <stdio.h>
 #include <stdint.h>
+#include <assert.h>
 #include "posix.h"
 
 extern void host_main(void);
-int32_t main(void)
+int main(int argc, char **argv)
 {
-    posix_loop_init();
+    assert((argc > 1));
+
+    posix_loop_init(argv[1]);
     host_main();
     posix_loop_execute();
 	printf("exit loop\n");

@@ -9,8 +9,8 @@ STRIP := $(CROSS_COMPILE)strip
 OBJCOPY := $(CROSS_COMPILE)objcopy
 OBJDUMP := $(CROSS_COMPILE)objdump
 CFLAGS := -Wall -O0 -g -Werror -std=c99 -fno-common -ffunction-sections -fdata-sections
-LDFLAGS := 
-#LDFLAGS += --verbose
+LDFLAGS :=
+# LDFLAGS += --verbose
 # CFLAGS += -m32
 # LDFLAGS += -m elf_i386
 BIN_NAME := QJQ
@@ -56,7 +56,7 @@ $(MAKESUBDIR):
 
 $(TARGET): $(SUBTARGET)
 	@echo compile $(TARGET) ...
-	@$(CC) $(CFLAGS) -Wl,-Map,$(TARGET).map -o $@ $(SUBTARGET)
+	@$(CC) $(CFLAGS) -lusb-1.0 -Wl,-Map,$(TARGET).map -o $@ $(SUBTARGET)
 	@$(OBJCOPY) -v -O binary $(TARGET) $(TARGET).bin
 	@$(OBJDUMP) --disassemble --all-headers --demangle --line-numbers --wide $(TARGET) > $(TARGET).lst
 
