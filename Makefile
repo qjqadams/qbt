@@ -56,9 +56,9 @@ $(MAKESUBDIR):
 
 $(TARGET): $(SUBTARGET)
 	@echo compile $(TARGET) ...
-	@$(CC) $(CFLAGS) -lusb-1.0 -Wl,-Map,$(TARGET).map -o $@ $(SUBTARGET)
-	@$(OBJCOPY) -v -O binary $(TARGET) $(TARGET).bin
-	@$(OBJDUMP) --disassemble --all-headers --demangle --line-numbers --wide $(TARGET) > $(TARGET).lst
+	@$(CC) $(CFLAGS) -Wl,-Map,$(TARGET).map -o $@ $(SUBTARGET) -lusb-1.0  #库放在最后头否则mingw gcc不会链接库
+	@$(OBJCOPY) -v -O binary $(TARGET).exe $(TARGET).bin
+	@$(OBJDUMP) --disassemble --all-headers --demangle --line-numbers --wide $(TARGET).exe > $(TARGET).lst
 
 clean:
 	rm -rf $(BIN_PATH)

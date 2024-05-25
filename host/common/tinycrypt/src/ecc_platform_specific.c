@@ -101,5 +101,30 @@ int default_CSPRNG(uint8_t *dest, unsigned int size) {
   return 1;
 }
 
+#else
+
+#include <stdint.h>
+#include <stdlib.h>
+#include <time.h>
+
+int default_CSPRNG(uint8_t *dest, unsigned int size) {
+  time_t t;
+  int i, j;
+  int rand_value;
+
+  for(i=0; i<size;) {
+    srand((unsigned) time(&t));
+    for(j=0; j<sizeof(int); j++) {
+      rand_value = rand();
+      dest[i] = *((uint8_t *)&rand_value + j);
+      i++;
+    }
+  }
+
+  return 1;
+}
+
+
+
 #endif /* platform */
 

@@ -8,7 +8,7 @@
 #include <stdio.h>
 #include <stdbool.h>
 #include <sys/errno.h>
-#include <sys/select.h>
+#include <select.h>
 #include <sys/time.h>
 #include <termios.h>
 #include <sys/types.h>
@@ -24,7 +24,6 @@
 #include "port.h"
 
 #define TIMER_MAX_NUM  (16)
-#define DATA_SEND_MAX_SIZE  (512)
 
 #define DRIVER_BY_LINUX_TTYACM  (0)
 #define DRIVER_BY_TERMUX_TCP  (1)
@@ -470,7 +469,7 @@ static uint8_t hci_uart_open(char *str)
 }
 #endif
 
-int32_t posix_loop_init(char *str)
+int32_t platform_loop_init(char *str)
 {
 	int32_t ret = 0;
 
@@ -496,10 +495,11 @@ int32_t posix_loop_init(char *str)
     return 0;
 }
 
-void posix_loop_execute(void)
+void platform_loop_execute(void)
 {
     struct timeval tv = {0};
-    long fastest_expired_time = 0; // 0: indicates no timer
+    long fastest_expired_time = 0; // us
+    uint8_t no_timer = true;
     long deleta_time = 0;
     int32_t ret = 0;
     uint8_t i = 0;
@@ -509,13 +509,15 @@ void posix_loop_execute(void)
         // get next timeout
         gettimeofday(&tv, NULL);
         // Set the waiting time to the earliest expiration time
+        no_timer = true;
+        fastest_expired_time = 0;
         for(i = 0; i < TIMER_MAX_NUM; i++) {
             if(loop_timers[i].is_valid) {
+                no_timer = false;
                 deleta_time = ((loop_timers[i].expired_time.tv_sec - tv.tv_sec) * 1000000) + (loop_timers[i].expired_time.tv_usec - tv.tv_usec); // us
                 if(deleta_time <= 0) {
-                    // set select timeout to 0
-                    tv.tv_sec = 0;
-                    tv.tv_usec = 0;
+                    // set timeout to 0
+                    fastest_expired_time = 0;
                     break;
                 }
                 else if(!fastest_expired_time || deleta_time < fastest_expired_time) {
@@ -553,15 +555,14 @@ void posix_loop_execute(void)
             s_highest_fd = s_highest_fd < usb_read_pipe_fd[0] ? usb_read_pipe_fd[0] : s_highest_fd;
         }
 #endif
-        if(fastest_expired_time) {
+        if(no_timer) {
+            ret = select(s_highest_fd+1 , &s_descriptors_read, &s_descriptors_write, NULL, NULL);
+        }
+        else {
             tv.tv_sec = fastest_expired_time / 1000000;
             tv.tv_usec = fastest_expired_time % 1000000;
             // printf("select: 0x%lx 0x%lx\n", tv.tv_sec, tv.tv_usec);
             ret = select(s_highest_fd+1 , &s_descriptors_read, &s_descriptors_write, NULL, &tv);
-        }
-        else {
-    	// printf("select:NULL");
-            ret = select(s_highest_fd+1 , &s_descriptors_read, &s_descriptors_write, NULL, NULL);
         }
         if (ret < 0){
             printf("posix_loop_execute: select errno %u\n", errno);
