@@ -32,6 +32,8 @@ typedef struct l2cap_context_s {
 } l2cap_context_t;
 static l2cap_context_t l2cap_context = {0};
 
+static void l2cap_try_to_call_next_can_sand_notification(l2cap_channel_node_t *channel_node);
+
 static l2cap_channel_manager_t *l2cap_free_channel_manager_get(void)
 {
     uint8_t i = 0;
@@ -149,25 +151,29 @@ static l2cap_channel_node_t *l2cap_channel_find_by_peer_cid(uint16_t Connection_
 }
 #endif
 
-static uint8_t l2cap_can_send_now(l2cap_channel_node_t *channel_node)
+static void l2cap_can_send_async_cb(void *param)
 {
-    if(channel_node->mode == L2CAP_MODE_BASIC_L2CAP) {
-        return channel_node->wait_send_len ? false : true;
-    }
-    else if(channel_node->mode == L2CAP_MODE_ENHANCED_CREDIT_BASED_FLOW_CONTROL) {
-        return ((!channel_node->wait_send_len) && channel_node->send_Credits) ? true : false;
-    }
-    return false;
+    l2cap_can_send_notification_node_t *notification_node = param;
+    l2cap_channel_node_t *channel_node = NULL;
+
+    notification_node->cb(notification_node->cb_param);
+    channel_node = l2cap_channel_find_by_local_cid(notification_node->Connection_Handle, notification_node->Local_Channel_ID);
+    channel_node->can_send_cb_busy = false;
+    // No packet may be sent in the callback so try to send the next packet
+    l2cap_try_to_call_next_can_sand_notification(channel_node);
 }
 
-// TODO
 static void l2cap_try_to_call_next_can_sand_notification(l2cap_channel_node_t *channel_node)
 {
     l2cap_can_send_notification_node_t *notification_node = NULL;
 
-    notification_node = (l2cap_can_send_notification_node_t *)pop_node_form_head(&channel_node->can_send_notification_list);
-    if(notification_node && l2cap_can_send_now(channel_node)) {
-        port_async_call_func(notification_node->cb, notification_node->cb_param);
+    if(!channel_node->wait_send_len && !channel_node->can_send_cb_busy) {
+        notification_node = (l2cap_can_send_notification_node_t *)pop_node_form_head(&channel_node->can_send_notification_list);
+    }
+
+    if(notification_node) {
+        channel_node->can_send_cb_busy = true;  // 调用cb中
+        port_async_call_func(l2cap_can_send_async_cb, notification_node);
     }
 }
 
@@ -294,7 +300,7 @@ void l2cap_packet_send(uint16_t Connection_Handle, uint16_t Local_Channel_ID, ui
     l2cap_channel_node_t *channel_node = l2cap_channel_find_by_local_cid(Connection_Handle, Local_Channel_ID);
 
     DBG_IPRINTF("Connection_Handle=0x%x Local_Channel_ID=0x%x data=0x%x 0x%x data_len=0x%x\n", Connection_Handle, Local_Channel_ID, data[0], data[1], data_len);
-    if(l2cap_can_send_now(channel_node) && (channel_node->send_data == data) && (data_len <= channel_node->MTU)) {
+    if(!channel_node->wait_send_len && (channel_node->send_data == data) && (data_len <= channel_node->MTU)) {
         channel_node->send_len = data_len;
         channel_node->wait_send_len = data_len;
         channel_node->hci_acl_notification_node.Connection_Handle = Connection_Handle;
@@ -307,26 +313,17 @@ void l2cap_packet_send(uint16_t Connection_Handle, uint16_t Local_Channel_ID, ui
     }
 }
 
-static void l2cap_can_send_notification_add_async(l2cap_can_send_notification_node_t *notification_node)
+void l2cap_can_send_notification_add(l2cap_can_send_notification_node_t *notification_node)
 {
     l2cap_channel_node_t *channel_node = l2cap_channel_find_by_local_cid(notification_node->Connection_Handle, notification_node->Local_Channel_ID);
 
-    if(l2cap_can_send_now(channel_node)) {
-        notification_node->cb(notification_node->cb_param);
-        // No packet may be sent in the callback so try to send the next packet
-        l2cap_try_to_call_next_can_sand_notification(channel_node);
-    }
-    else {
+    if(channel_node) {
         if(!add_node_to_tail(&channel_node->can_send_notification_list, (node_t *)notification_node)) {
             DBG_WPRINTF("l2cap_can_send_notification_add: add_node_to_tail failed!!! cb=0x%x\n", notification_node->cb);
         }
-    }
-}
 
-void l2cap_can_send_notification_add(l2cap_can_send_notification_node_t *notification_node)
-{
-    // Asynchronous call required
-    port_async_call_func((void *)l2cap_can_send_notification_add_async, notification_node);
+        l2cap_try_to_call_next_can_sand_notification(channel_node);
+    }
 }
 
 static void l2cap_signaling_channel_handle(uint16_t Connection_Handle, uint16_t Local_Channel_ID, uint8_t *channel_data, uint16_t data_len)

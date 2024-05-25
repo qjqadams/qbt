@@ -54,6 +54,7 @@ typedef struct l2cap_channel_node_s {
     uint8_t send_Credits;
     uint16_t send_len;
     uint16_t wait_send_len;
+    uint8_t can_send_cb_busy;
     uint8_t *send_data;
     l2cap_channel_handle_t handle;
     hci_can_send_notification_node_t hci_acl_notification_node;

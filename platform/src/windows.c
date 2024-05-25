@@ -473,13 +473,13 @@ int platform_loop_execute(void)
             send_para_record.need_to_send = 0;
             libusb_fill_bulk_transfer(usb_write_transfer, devh, EP_OUT_ADDR, send_para_record.data, send_para_record.data_len, usb_write_cb, NULL, 0);
             assert(libusb_submit_transfer(usb_write_transfer) >= 0);
-            printf("need_to_send\n");
+            // printf("need_to_send\n");
         }
         if(receive_para_record.need_to_receive) {
             pHandles[handle_cnt] = hci_readable_event;
             handlers[handle_cnt] = hci_readable_event_handler;
             handle_cnt++;
-            printf("need_to_receive\n");
+            // printf("need_to_receive\n");
         }
 
         if(no_timer) {
