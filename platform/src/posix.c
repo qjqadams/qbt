@@ -343,7 +343,7 @@ static void *poll_thread_main(void *arg)    //轮询是否main——thread结束
 static void usb_write_cb(struct libusb_transfer *transfer)
 {
     if (transfer->status == LIBUSB_TRANSFER_COMPLETED) {
-        // printf("usb_write_cb: LIBUSB_TRANSFER_COMPLETED\n");
+        printf("usb_write_cb: LIBUSB_TRANSFER_COMPLETED\n");
         if(send_para_record.sent_cb) {
             posix_async_call_func((async_func_t)send_para_record.sent_cb, NULL);
         }
@@ -451,8 +451,9 @@ static uint8_t hci_uart_open(char *str)
     /* - set line encoding: here 9600 8N1
      * 9600 = 0x2580 ~> 0x80, 0x25 in little endian
      * 115200 = 0x01C2 ~> 0xC2, 0x01 in little endian
+     * 1000000 = 0x0F4240 ~> 0xC2, 0x01 in little endian
      */
-    unsigned char encoding[] = { 0x80, 0x25, 0x00, 0x00, 0x00, 0x00, 0x08 };
+    unsigned char encoding[] = { 0x40, 0x42, 0x0F, 0x00, 0x00, 0x00, 0x08 };
     assert(libusb_control_transfer(devh, 0x21, 0x20, 0, 0, encoding, sizeof(encoding), 0) >= 0);
 
     // 创建usb read pipe
@@ -548,7 +549,11 @@ void platform_loop_execute(void)
         if(send_para_record.need_to_send) {
             send_para_record.need_to_send = 0;
             libusb_fill_bulk_transfer(usb_write_transfer, devh, EP_OUT_ADDR, send_para_record.data, send_para_record.data_len, usb_write_cb, NULL, 0);
-            assert(libusb_submit_transfer(usb_write_transfer) >= 0);
+            ret = libusb_submit_transfer(usb_write_transfer);
+            if(ret < 0) {
+                printf("libusb_submit_transfer error: %s\n", libusb_error_name(ret));
+                assert(ret >= 0);
+            }
         }
         if(receive_para_record.need_to_receive) {
             FD_SET(usb_read_pipe_fd[0], &s_descriptors_read);
@@ -580,7 +585,6 @@ void platform_loop_execute(void)
                     printf("posix_loop_execute: read error\n");
                 }
                 else {
-                    printf("msg.func(msg.param);\n");
                     msg.func(msg.param);
                 }
 			}

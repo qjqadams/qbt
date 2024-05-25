@@ -79,7 +79,7 @@ typedef struct gap_role_info_u{
     uint8_t Random_Address[6];
     uint8_t local_device_address_type;
     uint8_t local_device_address[6];
-    hci_cmd_notification_node_t hci_cmd_notification_node;
+    hci_can_send_notification_node_t hci_cmd_notification_node;
     union {
         gap_broadcaster_role_info_t broadcaster;
         gap_observer_role_info_t observer;
@@ -154,7 +154,7 @@ typedef struct gap_context_s {
     uint8_t public_device_address[6];
     gap_role_context_t role_context[MAX_NUM_GAP_ROLE];
     hci_events_handler_node_t hci_events_handler_node;
-    hci_cmd_notification_node_t hci_cmd_notification_node;
+    hci_can_send_notification_node_t hci_cmd_notification_node;
     node_t *events_handler_list;
     fsm_t fsm;
     gap_state_context_t state_context;

@@ -87,7 +87,7 @@ typedef struct sm_fsm_data_s {
     uint8_t channel_receive_buffer[SM_CHANNEL_MTU];
     uint8_t channel_send_buffer[SM_CHANNEL_MTU];
     l2cap_can_send_notification_node_t l2cap_notification_node;
-    hci_cmd_notification_node_t hci_cmd_notification_node;
+    hci_can_send_notification_node_t hci_cmd_notification_node;
 
     uint8_t Responder_AddrType;
     uint8_t Responder_BD_ADDR[6];

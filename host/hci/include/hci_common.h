@@ -9,6 +9,11 @@ typedef enum transport_type_e {
     TRANSPORT_H5,
 } transport_type_t;
 
+typedef enum hci_send_data_type_e {
+    HCI_SEND_DATA_CMD,
+    HCI_SEND_DATA_ACL,
+} hci_send_data_type_t;
+
 typedef void (*hci_events_handle_t)(uint16_t event_id, void *param);
 
 typedef struct hci_events_handler_node_s {
@@ -18,17 +23,12 @@ typedef struct hci_events_handler_node_s {
 
 typedef void (*hci_notification_cb_t)(void *param);
 
-typedef struct hci_cmd_notification_node_s {
+typedef struct hci_can_send_notification_node_s {
     struct node_s *next;
+    hci_send_data_type_t type;
+    uint16_t Connection_Handle;  // only type=HCI_SEND_DATA_ACL valid
     hci_notification_cb_t cb;
     void *param;
-} hci_cmd_notification_node_t;
-
-typedef struct hci_acl_notification_node_s {
-    struct node_s *next;
-    uint16_t Connection_Handle;
-    hci_notification_cb_t cb;
-    void *param;
-} hci_acl_notification_node_t;
+} hci_can_send_notification_node_t;
 
 #endif  // _HCI_COMMON_H
