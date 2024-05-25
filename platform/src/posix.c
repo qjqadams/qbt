@@ -8,7 +8,7 @@
 #include <stdio.h>
 #include <stdbool.h>
 #include <sys/errno.h>
-#include <select.h>
+#include <sys/select.h>
 #include <sys/time.h>
 #include <termios.h>
 #include <sys/types.h>
