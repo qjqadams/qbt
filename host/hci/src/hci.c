@@ -23,8 +23,8 @@ typedef struct hci_peer_info_s {
 typedef struct hci_context_s {
     uint8_t init_state;  // hci_init_state_t
     uint8_t BD_ADDR[6];
-    uint8_t hci_send_ready;  // ready: data sent
-    uint8_t hci_can_send_cb_ready;  // ready: hci_notification_cb_t has been called
+    uint8_t hci_send_busy;  // busy: Data is being sent
+    uint8_t hci_can_send_cb_busy;  // busy: hci_notification_cb_t is being called
     uint8_t Num_HCI_Command_Packets;  // cmd flow control
     uint16_t ACL_Data_Packet_Length;
     uint8_t Total_Num_LE_ACL_Data_Packets;  // acl flow control
@@ -37,8 +37,8 @@ typedef struct hci_context_s {
 } hci_context_t;
 hci_context_t hci_context = {0};
 
-
 static void hci_try_to_call_next_can_sand_notification(void);
+
 static inline hci_peer_info_t *hci_peer_info_get_by_handle(uint16_t conn_hdl)
 {
     uint8_t i = 0;
@@ -97,7 +97,7 @@ static void hci_can_send_async_cb(void *param)
     hci_can_send_notification_node_t *notification_node = param;
 
     notification_node->cb(notification_node->param);
-    hci_context.hci_can_send_cb_ready = true;
+    hci_context.hci_can_send_cb_busy = false;
     // No packet may be sent in the callback so try to send the next packet
     hci_try_to_call_next_can_sand_notification();
 }
@@ -107,7 +107,7 @@ static void hci_try_to_call_next_can_sand_notification(void)
     hci_can_send_notification_node_t *notification_node = NULL;
     hci_peer_info_t *info = NULL;
 
-	if(hci_context.hci_send_ready && hci_context.hci_can_send_cb_ready) {
+	if(!hci_context.hci_send_busy && !hci_context.hci_can_send_cb_busy) {
         notification_node = (hci_can_send_notification_node_t *)hci_context.can_send_notification_list;
         while(notification_node) {
             if(notification_node->type == HCI_SEND_DATA_CMD) {
@@ -129,7 +129,7 @@ static void hci_try_to_call_next_can_sand_notification(void)
 
     if(notification_node) {
         remove_node_form_list(&hci_context.can_send_notification_list, (node_t *)notification_node);
-        hci_context.hci_can_send_cb_ready = false;
+        hci_context.hci_can_send_cb_busy = true;
         // Asynchronous call required
         port_async_call_func(hci_can_send_async_cb, notification_node);
     }
@@ -257,8 +257,6 @@ static void hci_event_packet_handle(hci_event_packet_t *event_packet)
                 DBG_IPRINTF("HCI_LE_SET_HOST_FEATURE_OPCODE Status=0x%x\n", Status);
                 // init complete
                 hci_context.init_state = HCI_INIT_COMPLETE;
-                hci_context.hci_send_ready = true;
-                hci_context.hci_can_send_cb_ready = true;
                 hci_call_events_handler(HCI_EVT_OPENED, NULL);
                 break;
             }
@@ -368,7 +366,7 @@ static void hci_acl_packet_handle(hci_acl_packet_t *acl_packet)
 
 static void hci_packet_sent_cb(void *param)
 {
-    hci_context.hci_send_ready = true;
+    hci_context.hci_send_busy = false;
     hci_try_to_call_next_can_sand_notification();
 }
 
@@ -389,8 +387,8 @@ uint16_t hci_acl_max_len_get(void)
 
 void hci_cmd_packet_send(hci_cmd_packet_t *cmd_packet)
 {
-    if(hci_context.hci_send_ready) {
-        hci_context.hci_send_ready = false;
+    if(!hci_context.hci_send_busy) {
+        hci_context.hci_send_busy = true;
         hci_context.transport->packet_send(HCI_TRANSPORT_PACKET_CMD, (uint8_t *)cmd_packet, hci_packet_sent_cb, NULL);
     }
     else {
@@ -400,8 +398,8 @@ void hci_cmd_packet_send(hci_cmd_packet_t *cmd_packet)
 
 void hci_acl_packet_send(hci_acl_packet_t *acl_packet)
 {
-    if(hci_context.hci_send_ready) {
-        hci_context.hci_send_ready = false;
+    if(!hci_context.hci_send_busy) {
+        hci_context.hci_send_busy = true;
         hci_context.transport->packet_send(HCI_TRANSPORT_PACKET_ACL, (uint8_t *)acl_packet, hci_packet_sent_cb, NULL);
     }
     else {
