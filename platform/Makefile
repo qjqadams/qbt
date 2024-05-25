@@ -3,5 +3,10 @@ INCLUDE_PATH := -I$(PROJ_PATH)/host/include \
 
 SUBDIR :=
 
-SRC :=  windows.c \
-		main.c
+ifeq ('$(PLATFORM)','windows')
+SRC :=  main.c\
+		windows.c
+else ifeq ('$(PLATFORM)','posix')
+SRC :=  main.c\
+		posix.c
+endif
