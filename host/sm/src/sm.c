@@ -44,9 +44,16 @@ typedef union sm_state_authenticating_and_encrypting_context_e {
     } for_ind_hci_command_can_send_now;
 } sm_state_authenticating_and_encrypting_context_t;
 
+typedef union sm_state_transport_specific_key_distribution_context_e {
+    struct {
+        sm_cmd_code_t sending_code;
+    } for_ind_l2cap_can_send_now;
+} sm_state_transport_specific_key_distribution_context_t;
+
 typedef union sm_state_context_u {
     // sm_state_pairing_feature_exchange_context_t responder_pairing_feature_exchange;
     sm_state_authenticating_and_encrypting_context_t authenticating_and_encrypting;
+    sm_state_transport_specific_key_distribution_context_t transport_specific_key_distribution;
 } sm_state_context_t;
 
 typedef enum sm_indication_e {
@@ -108,6 +115,7 @@ typedef struct sm_fsm_data_s {
     uint8_t MacKey_Inv[16];
     uint8_t LTK_Inv[16];
     uint8_t Local_Eb_Inv[16];
+    uint8_t IRK_Inv;
 
 } sm_fsm_data_t;
 sm_fsm_data_t sm_fsm_datas[MAX_NUM_SM_FSM] = {0};
@@ -117,6 +125,9 @@ typedef struct sm_context_s {
     gap_events_handler_node_t gap_events_handler_node;
     uint8_t IR_Inv[16];
     uint8_t ER_Inv[16];
+    uint8_t DIV_Inv[16];
+    uint8_t IRK_Inv[16];
+    uint8_t CSRK_Inv[16];
     uint8_t Private_Key_Inv[32];
     uint8_t Public_Key_Inv[64];
     uint8_t IO_Capability;
@@ -152,6 +163,8 @@ static void sm_state_authenticating_and_encrypting_ind_l2cap_can_send_now(sm_fsm
 static void sm_state_authenticating_and_encrypting_ind_ltk_request(sm_fsm_data_t *sm_fsm_data, sm_ind_ltk_request_param_t *sm_ind_param);
 static void sm_state_authenticating_and_encrypting_ind_hci_command_can_send_now(sm_fsm_data_t *sm_fsm_data, void *sm_ind_param);
 static void sm_state_transport_specific_key_distribution_ind_encryption_change(sm_fsm_data_t *sm_fsm_data, sm_ind_encryption_change_param_t *sm_ind_param);
+static void sm_state_transport_specific_key_distribution_l2cap_can_send_now(sm_fsm_data_t *sm_fsm_data, void *sm_ind_param);
+
 
 fsm_table_t sm_fsm_table[] = {
     {SM_STATE_IDLE, SM_IND_CMD_RECEIVED, (void *)sm_state_idle_ind_cmd_received},
@@ -162,6 +175,7 @@ fsm_table_t sm_fsm_table[] = {
     {SM_STATE_AUTHENTICATING_AND_ENCRYPTING, SM_IND_LTK_REQUEST, (void *)sm_state_authenticating_and_encrypting_ind_ltk_request},
     {SM_STATE_AUTHENTICATING_AND_ENCRYPTING, SM_IND_HCI_COMMAND_CAN_SEND_NOW, (void *)sm_state_authenticating_and_encrypting_ind_hci_command_can_send_now},
     {SM_STATE_TRANSPORT_SPECIFIC_KEY_DISTRIBUTION, SM_IND_ENCRYPTION_CHANGE, (void *)sm_state_transport_specific_key_distribution_ind_encryption_change},
+    {SM_STATE_TRANSPORT_SPECIFIC_KEY_DISTRIBUTION, SM_IND_L2CAP_CAN_SEND_NOW, (void *)sm_state_transport_specific_key_distribution_l2cap_can_send_now},
 };
 
 static sm_fsm_data_t *sm_free_fsm_data_get(void)
@@ -414,7 +428,7 @@ static void sm_state_authenticating_and_encrypting_ind_l2cap_can_send_now(sm_fsm
             else if(sm_fsm_data->state_context.authenticating_and_encrypting.for_ind_l2cap_can_send_now.sending_code == SM_PAIRING_DHKEY_CHECK_CODE) {
                 send_pdu->Code = SM_PAIRING_DHKEY_CHECK_CODE;
                 byte_order_convert(send_pdu->parameters.pairing_dhkey_check.DHKey_Check, sm_fsm_data->Local_Eb_Inv, sizeof(sm_fsm_data->Local_Eb_Inv));
-                send_pdu_len = sizeof(send_pdu->Code) + sizeof(send_pdu->parameters.pairing_dhkey_check.DHKey_Check);
+                send_pdu_len = sizeof(send_pdu->Code) + sizeof(send_pdu->parameters.pairing_dhkey_check);
                 l2cap_packet_send(sm_fsm_data->Connection_Handle, sm_fsm_data->Channel_ID, (uint8_t *)send_pdu, send_pdu_len);
             }
         }
@@ -460,12 +474,57 @@ static void sm_state_transport_specific_key_distribution_ind_encryption_change(s
         if(sm_fsm_data->role == SM_ROLE_RESPONDER) {
             if(sm_fsm_data->pairing_mode == SM_PAIRING_MODE_SC) {
                 if(SM_KEY_DISTRIBUTION_FLAG_IDKEY & sm_fsm_data->initiator_feature.Responder_Key_Distribution & sm_fsm_data->responder_feature.Responder_Key_Distribution) {
-                    
+                    sm_fsm_data->state_context.transport_specific_key_distribution.for_ind_l2cap_can_send_now.sending_code = SM_IDENTITY_INFORMATION_CODE;
+                    sm_fsm_data->l2cap_notification_node.Connection_Handle = sm_fsm_data->Connection_Handle;
+                    sm_fsm_data->l2cap_notification_node.Local_Channel_ID = sm_fsm_data->Channel_ID;
+                    sm_fsm_data->l2cap_notification_node.cb = sm_l2cap_can_send_notification_cb;
+                    sm_fsm_data->l2cap_notification_node.cb_param = &sm_fsm_data->fsm;
+                    l2cap_can_send_notification_add(&sm_fsm_data->l2cap_notification_node);                    
                 }
             }
             else {
                 // SM_PAIRING_MODE_LEGACY
             }
+        }
+    }
+}
+
+static void sm_state_transport_specific_key_distribution_l2cap_can_send_now(sm_fsm_data_t *sm_fsm_data, void *sm_ind_param)
+{
+    sm_cmd_t *send_pdu = (sm_cmd_t *)l2cap_send_buffer_get(sm_fsm_data->Connection_Handle, sm_fsm_data->Channel_ID);
+    uint16_t send_pdu_len = 0;
+
+    if(sm_fsm_data->role == SM_ROLE_RESPONDER) {
+        if(sm_fsm_data->state_context.transport_specific_key_distribution.for_ind_l2cap_can_send_now.sending_code == SM_IDENTITY_INFORMATION_CODE) {
+            send_pdu->Code = SM_IDENTITY_INFORMATION_CODE;
+            byte_order_convert(send_pdu->parameters.identity_information.Identity_Resolving_Key, sm_context.IRK_Inv, sizeof(sm_context.IRK_Inv));
+            send_pdu_len = sizeof(send_pdu->Code) + sizeof(send_pdu->parameters.identity_information);
+            l2cap_packet_send(sm_fsm_data->Connection_Handle, sm_fsm_data->Channel_ID, (uint8_t *)send_pdu, send_pdu_len);
+            sm_fsm_data->state_context.transport_specific_key_distribution.for_ind_l2cap_can_send_now.sending_code = SM_IDENTITY_ADDRESS_INFORMATION_CODE;
+            sm_fsm_data->l2cap_notification_node.Connection_Handle = sm_fsm_data->Connection_Handle;
+            sm_fsm_data->l2cap_notification_node.Local_Channel_ID = sm_fsm_data->Channel_ID;
+            sm_fsm_data->l2cap_notification_node.cb = sm_l2cap_can_send_notification_cb;
+            sm_fsm_data->l2cap_notification_node.cb_param = &sm_fsm_data->fsm;
+            l2cap_can_send_notification_add(&sm_fsm_data->l2cap_notification_node);  
+        }
+        else if(sm_fsm_data->state_context.transport_specific_key_distribution.for_ind_l2cap_can_send_now.sending_code == SM_IDENTITY_ADDRESS_INFORMATION_CODE) {
+            send_pdu->Code = SM_IDENTITY_ADDRESS_INFORMATION_CODE;
+            send_pdu->parameters.identity_address_information.AddrType = sm_context.Local_AddrType;
+            memcpy(send_pdu->parameters.identity_address_information.BD_ADDR, sm_context.Local_BD_ADDR, sizeof(sm_context.Local_BD_ADDR));
+            send_pdu_len = sizeof(send_pdu->Code) + sizeof(send_pdu->parameters.identity_address_information);
+            l2cap_packet_send(sm_fsm_data->Connection_Handle, sm_fsm_data->Channel_ID, (uint8_t *)send_pdu, send_pdu_len);
+            sm_fsm_data->state_context.transport_specific_key_distribution.for_ind_l2cap_can_send_now.sending_code = SM_SIGNING_INFORMATION_CODE;
+            sm_fsm_data->l2cap_notification_node.Connection_Handle = sm_fsm_data->Connection_Handle;
+            sm_fsm_data->l2cap_notification_node.Local_Channel_ID = sm_fsm_data->Channel_ID;
+            sm_fsm_data->l2cap_notification_node.cb = sm_l2cap_can_send_notification_cb;
+            sm_fsm_data->l2cap_notification_node.cb_param = &sm_fsm_data->fsm;
+            l2cap_can_send_notification_add(&sm_fsm_data->l2cap_notification_node);  
+        }
+        else if(sm_fsm_data->state_context.transport_specific_key_distribution.for_ind_l2cap_can_send_now.sending_code == SM_SIGNING_INFORMATION_CODE) {
+            send_pdu->Code = SM_SIGNING_INFORMATION_CODE;
+            memcpy(send_pdu->parameters.signing_information.Signature_Key, sm_context.CSRK_Inv, sizeof(sm_context.CSRK_Inv));
+            send_pdu_len = sizeof(send_pdu->Code) + sizeof(send_pdu->parameters.signing_information);
+            l2cap_packet_send(sm_fsm_data->Connection_Handle, sm_fsm_data->Channel_ID, (uint8_t *)send_pdu, send_pdu_len);
         }
     }
 }
@@ -565,10 +624,25 @@ void sm_init(sm_init_param_t *param)
 {
     const struct uECC_Curve_t *curve = uECC_secp256r1();
     uint8_t i = 0;
+    uint8_t d_inv[2] = {0};
+    uint8_t r_inv[2] = {0};
 
     DBG_IPRINTF("sm_init start\r\n");
     byte_order_convert(sm_context.IR_Inv, param->IR, sizeof(sm_context.IR_Inv));
     byte_order_convert(sm_context.ER_Inv, param->IR, sizeof(sm_context.ER_Inv));
+    // IRK = d1(IR, 1, 0)
+    d_inv[0] = 0x0;
+    d_inv[1] = 0x1;
+    r_inv[0] = 0x0;
+    r_inv[1] = 0x0;
+    bt_crypto_d1(sm_context.IR_Inv, d_inv, r_inv, sm_context.IRK_Inv);
+    for(; i < 4; i++) {
+        *(uint32_t *)&sm_context.DIV_Inv[4*i] = (uint32_t)rand();
+    }
+    // CSRK = d1(ER, DIV, 1)
+    r_inv[0] = 0x0;
+    r_inv[1] = 0x1;
+    bt_crypto_d1(sm_context.ER_Inv, sm_context.DIV_Inv, r_inv, sm_context.CSRK_Inv);
     sm_context.IO_Capability = param->IO_Capability;
     sm_context.AuthReq = param->AuthReq;
     sm_context.Maximum_Encryption_Key_Size = param->Maximum_Encryption_Key_Size;

@@ -91,20 +91,17 @@ typedef struct sm_identity_information_parameter_s {
 
 // SM_IDENTITY_ADDRESS_INFORMATION_CODE  (0x09)
 typedef struct sm_identity_address_information_parameter_s {
-    uint8_t Code;
     uint8_t AddrType;
     uint8_t BD_ADDR[6];
 } __attribute__((packed)) sm_identity_address_information_parameter_t;
 
 // SM_SIGNING_INFORMATION_CODE  (0x0A)
 typedef struct sm_signing_information_parameter_s {
-    uint8_t Code;
-    uint8_t Signature_Key;
+    uint8_t Signature_Key[16];
 } __attribute__((packed)) sm_signing_information_parameter_t;
 
 // SM_SECURITY_REQUEST_CODE  (0x0B)
 typedef struct sm_security_request_parameter_s {
-    uint8_t Code;
     uint8_t AuthReq;
 } __attribute__((packed)) sm_security_request_parameter_t;
 

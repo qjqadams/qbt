@@ -23,7 +23,7 @@
 
 typedef enum att_access_type_u {
     ATT_ACCESS_TYPE_READ_VALUE,
-    ATT_ACCESS_TYPE_READ_VALUE_LEN,
+    ATT_ACCESS_TYPE_READ_VALUE_INFO,
     ATT_ACCESS_TYPE_WRITE_VALUE,
 } att_access_type_t;
 
@@ -33,18 +33,41 @@ typedef enum att_access_mode_u {
     ATT_ACCESS_MODE_BY_CB,
 } att_access_mode_t;
 
-typedef uint16_t (*att_access_cb_t)(att_access_type_t type, uint16_t offset, uint16_t len, uint8_t *value, void *param);
+typedef struct att_access_cb_read_value_param_s {
+    uint16_t offset;
+    uint16_t len;
+    uint8_t *value;
+} att_access_cb_read_value_param_t;
+
+typedef struct att_access_cb_read_value_len_param_s {
+    uint16_t *value_len;
+    uint8_t **value_ptr;
+} att_access_cb_read_value_info_param_t;
+
+typedef struct att_access_cb_write_value_param_s {
+    uint16_t offset;
+    uint16_t len;
+    uint8_t *value;
+} att_access_cb_write_value_param_t;
+
+typedef union att_access_cb_param_u {
+    att_access_cb_read_value_param_t read_value;
+    att_access_cb_read_value_info_param_t read_value_info;
+    att_access_cb_write_value_param_t write_value;
+} att_access_cb_param_t;
+
+typedef uint8_t (*att_access_cb_t)(att_access_type_t type, att_access_cb_param_t *access_cb_param, void *original_param);
 
 // Access attribute values by callbacks
 typedef struct access_by_cb_s {
     att_access_cb_t cb;
-    void *param;
+    void *original_param;
 } access_by_cb_t;
 
 // Access attribute values directly
 typedef struct access_directly_t {
     uint8_t len;
-    uint8_t value[sizeof(access_by_cb_t)];
+    uint8_t value[16];
 } access_directly_t;
 
 // Access attribute values by addr

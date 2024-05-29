@@ -229,7 +229,7 @@ static void att_server_state_transaction_ongoing_ind_l2cap_can_send_now(att_bear
 
                     // If the attribute value is longer than (ATT_MTU - 6) or 251 octets, whichever is smaller, then
                     // the first (ATT_MTU - 6) or 251 octets shall be included in this response.
-                    attribute_value_len = att_db_attribute_value_len_read(group_start);
+                    att_db_attribute_value_info_read(group_start, &attribute_value_len, NULL);
                     if((attribute_value_len > 251)) {
                         attribute_value_len = 251;
                     }
@@ -305,7 +305,7 @@ static void att_server_state_transaction_ongoing_ind_l2cap_can_send_now(att_bear
                     
                     // If the attribute value is longer than (ATT_MTU - 4) or 253 octets, whichever is
                     // smaller, then the first (ATT_MTU - 4) or 253 octets shall be included in this response.
-                    attribute_value_len = att_db_attribute_value_len_read(Attribute_Handle);
+                    att_db_attribute_value_info_read(Attribute_Handle, &attribute_value_len, NULL);
                     if((attribute_value_len > 253)) {
                         attribute_value_len = 253;
                     }
@@ -416,7 +416,7 @@ static void att_server_state_transaction_ongoing_ind_l2cap_can_send_now(att_bear
         uint16_t attribute_value_len = 0;
 
         // TODO: permissions checkout
-        attribute_value_len = att_db_attribute_value_len_read(Attribute_Handle);
+        att_db_attribute_value_info_read(Attribute_Handle, &attribute_value_len, NULL);
         DBG_IPRINTF("Attribute_Handle=0x%x attribute_value_len=0x%x\n", Attribute_Handle, attribute_value_len);
         if(attribute_value_len > (att_mtu - 1)) {
             attribute_value_len = att_mtu - 1;
@@ -443,7 +443,7 @@ static void att_server_state_transaction_ongoing_ind_l2cap_can_send_now(att_bear
         uint16_t attribute_value_len = 0;
 
         // TODO: permissions checkout
-        attribute_value_len = att_db_attribute_value_len_read(att_read_blob_req->Attribute_Handle);
+        att_db_attribute_value_info_read(att_read_blob_req->Attribute_Handle, &attribute_value_len, NULL);
         // If the attribute value is longer than (Value Offset + ATT_MTU-1) then (ATT_MTU-1) octets from 
         // Value Offset shall be included in this response.
         if(attribute_value_len > (att_read_blob_req->Value_Offset + att_mtu - 1)) {
@@ -468,8 +468,80 @@ static void att_server_state_transaction_ongoing_ind_l2cap_can_send_now(att_bear
         }
         l2cap_packet_send(bearer->Connection_Handle, bearer->Channel_ID, (uint8_t *)send_pdu, send_pdu_len);
     }
+    else if(received_pdu->Attribute_Opcode == ATT_FIND_BY_TYPE_VALUE_REQ_OPCODE) {
+        att_find_by_type_value_rsp_parameter_tuple_t *tuple = send_pdu->parameters.find_by_type_value_rsp.tuple;
+        uint16_t Starting_Handle = received_pdu->parameters.find_by_type_value_req.Starting_Handle;
+        uint16_t src_attribute_value_len =  (received_pdu_len - sizeof(received_pdu->Attribute_Opcode)
+                                            - sizeof(received_pdu->parameters.find_by_type_value_req.Starting_Handle)
+                                            - sizeof(received_pdu->parameters.find_by_type_value_req.Ending_Handle)
+                                            - sizeof(received_pdu->parameters.find_by_type_value_req.Attribute_Type));
+        uint8_t tuples_len = 0;
+        uint16_t Attribute_Handle = 0;
+        uint16_t attribute_value_len = 0;
+        uint8_t *attribute_value = NULL;
+        uint16_t Group_End_Handle = 0;
+
+        for(;;) {
+            if(att_db_attribute_find_by_type(Starting_Handle
+                , received_pdu->parameters.find_by_type_value_req.Ending_Handle
+                , received_pdu->parameters.find_by_type_value_req.Attribute_Type
+                , &Attribute_Handle)) {
+                att_db_attribute_value_info_read(Attribute_Handle, &attribute_value_len, &attribute_value);
+                if((attribute_value_len == src_attribute_value_len) 
+                    && !memcmp(received_pdu->parameters.find_by_type_value_req.Attribute_Value, attribute_value, attribute_value_len)) {
+                    if((tuples_len + sizeof(*tuple)) > (att_mtu - 1)) {
+                        break;
+                    }
+                    else {
+                        tuple->Found_Attribute_Handle = Attribute_Handle;
+                        if(att_db_attribute_group_end_get(Attribute_Handle, &Group_End_Handle)) {
+                            tuple->Group_End_Handle = Group_End_Handle;
+                        }
+                        else {
+                            tuple->Group_End_Handle = Attribute_Handle;
+                        }
+                        tuples_len += sizeof(*tuple);
+                        if((tuple->Group_End_Handle < received_pdu->parameters.find_by_type_value_req.Ending_Handle)
+                            && (tuple->Group_End_Handle != 0xFFFF)) {
+                            Starting_Handle = tuple->Group_End_Handle + 1;
+                            tuple = (att_find_by_type_value_rsp_parameter_tuple_t *)((uint8_t *)tuple + sizeof(*tuple));
+                        }
+                        else {
+                            break;
+                        }
+                    }
+                }
+                else {
+                    if((Attribute_Handle < received_pdu->parameters.find_by_type_value_req.Ending_Handle)
+                        && (Attribute_Handle != 0xFFFF)) {
+                        Starting_Handle = Attribute_Handle + 1;
+                    }
+                    else {
+                        break;
+                    }
+                }
+            }
+            else {
+                break;
+            }
+        }
+        if(tuples_len) {
+            send_pdu->Attribute_Opcode = ATT_FIND_BY_TYPE_VALUE_RSP_OPCODE;
+            send_pdu_len += sizeof(send_pdu->Attribute_Opcode);
+            send_pdu_len += tuples_len;
+        }
+        else {
+            send_pdu->Attribute_Opcode = ATT_ERROR_RSP_OPCODE;
+            send_pdu_len += sizeof(send_pdu->Attribute_Opcode);
+            send_pdu->parameters.error_rsp.Request_Opcode_In_Error = ATT_READ_BY_TYPE_REQ_OPCODE;
+            send_pdu->parameters.error_rsp.Attribut_Handle_In_Error = Starting_Handle;
+            send_pdu->parameters.error_rsp.Error_Code = ATT_ERR_CODE_ATTRIBUTE_NOT_FOUND;
+            send_pdu_len += sizeof(send_pdu->parameters.error_rsp);
+        }
+        l2cap_packet_send(bearer->Connection_Handle, bearer->Channel_ID, (uint8_t *)send_pdu, send_pdu_len);
+    }
     else {
-        DBG_EPRINTF("received_pdu->Attribute_Opcode=0x%x is not implemented!!!\n");
+        DBG_EPRINTF("Attribute_Opcode=0x%x is not implemented!!!\n", received_pdu->Attribute_Opcode);
     }
     fsm_state_change(&bearer->server_fsm, ATT_SERVER_STATE_IDLE);
 }

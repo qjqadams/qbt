@@ -135,77 +135,83 @@ uint16_t gatt_characteristic_definition(uint8_t properties, uuid16_t characteris
     return characteristic_handle;
 }
 
-static uint16_t gatt_service_changed_access_cb(att_access_type_t type, uint16_t offset, uint16_t len, uint8_t *value, void *param)
+static uint8_t gatt_service_changed_access_cb(att_access_type_t type, att_access_cb_param_t *access_cb_param, void *original_param)
 {
-    uint16_t ret = 0;
+    uint8_t ret = false;
 
-    if(type == ATT_ACCESS_TYPE_READ_VALUE_LEN) {
-        ret = sizeof(service_changed);
+    if(type == ATT_ACCESS_TYPE_READ_VALUE_INFO) {
+        *access_cb_param->read_value_info.value_len = sizeof(service_changed);
+        *access_cb_param->read_value_info.value_ptr = (uint8_t *)&service_changed;
+        ret = true;
     }
     else if(type == ATT_ACCESS_TYPE_READ_VALUE) {
-        if(offset < sizeof(service_changed)) {
-            ret = (offset + len) > sizeof(service_changed) ? (sizeof(service_changed) - offset) : len;
-            memcpy(value, (uint8_t *)&service_changed + offset, ret);
+        if((access_cb_param->read_value.offset < sizeof(service_changed)) && ((access_cb_param->read_value.offset + access_cb_param->read_value.len) <= sizeof(service_changed))) {
+            memcpy(access_cb_param->read_value.value, (uint8_t *)&service_changed + access_cb_param->read_value.offset, access_cb_param->read_value.len);
+            ret = true;
         }
         else {
-            DBG_WPRINTF("type=0x%x offset=0x%x < sizeof(service_changed)=0x%x\n", type, offset, sizeof(service_changed));
-        }
-    }
-    if(!ret) {
-        DBG_WPRINTF("access fialed!!!, ret=0x%x!!!\n", ret);
-    }
-    return ret;
-}
-
-static uint16_t gatt_client_supported_features_access_cb(att_access_type_t type, uint16_t offset, uint16_t len, uint8_t *value, void *param)
-{
-    uint16_t ret = 0;
-
-    if(type == ATT_ACCESS_TYPE_READ_VALUE_LEN) {
-        ret = sizeof(client_supported_features);
-    }
-    else if(type == ATT_ACCESS_TYPE_READ_VALUE) {
-        if(offset < sizeof(client_supported_features)) {
-            ret = (offset + len) > sizeof(client_supported_features) ? (sizeof(client_supported_features) - offset) : len;
-            memcpy(value, (uint8_t *)&client_supported_features + offset, ret);
-        }
-        else {
-            DBG_WPRINTF("type=0x%x offset=0x%x < sizeof(client_supported_features)=0x%x\n", type, offset, sizeof(client_supported_features));
+            DBG_WPRINTF("offset=0x%x len=0x%x sizeof(service_changed)=0x%x\n", access_cb_param->read_value.offset, access_cb_param->read_value.len, sizeof(service_changed));
         }
     }
     else {
-        if(offset < sizeof(client_supported_features)) {
-            ret = (offset + len) > sizeof(client_supported_features) ? (sizeof(client_supported_features) - offset) : len;
-            memcpy(value, (uint8_t *)&client_supported_features + offset, ret);
-        }
-        else {
-            DBG_WPRINTF("type=0x%x offset=0x%x < sizeof(client_supported_features)=0x%x\n", type, offset, sizeof(client_supported_features));
-        }
-    }
-    if(!ret) {
-        DBG_WPRINTF("access fialed!!!, ret=0x%x!!!\n", ret);
+        DBG_EPRINTF("Unsupported access type=0x%x\r\n", type);
     }
     return ret;
 }
 
-static uint16_t gatt_database_hash_access_cb(att_access_type_t type, uint16_t offset, uint16_t len, uint8_t *value, void *param)
+static uint8_t gatt_client_supported_features_access_cb(att_access_type_t type, att_access_cb_param_t *access_cb_param, void *original_param)
 {
-    uint16_t ret = 0;
+    uint8_t ret = false;
 
-    if(type == ATT_ACCESS_TYPE_READ_VALUE_LEN) {
-        return sizeof(database_hash);
+    if(type == ATT_ACCESS_TYPE_READ_VALUE_INFO) {
+        *access_cb_param->read_value_info.value_len = sizeof(client_supported_features);
+        *access_cb_param->read_value_info.value_ptr = (uint8_t *)&client_supported_features;
+        ret = true;
     }
     else if(type == ATT_ACCESS_TYPE_READ_VALUE) {
-        if(offset < sizeof(database_hash)) {
-            ret = (offset + len) > sizeof(database_hash) ? (sizeof(database_hash) - offset) : len;
-            memcpy(value, (uint8_t *)&database_hash + offset, ret);
+        if((access_cb_param->read_value.offset < sizeof(client_supported_features)) && ((access_cb_param->read_value.offset + access_cb_param->read_value.len) <= sizeof(client_supported_features))) {
+            memcpy(access_cb_param->read_value.value, (uint8_t *)&client_supported_features + access_cb_param->read_value.offset, access_cb_param->read_value.len);
+            ret = true;
         }
         else {
-            DBG_WPRINTF("type=0x%x offset=0x%x < sizeof(database_hash)=0x%x\n", type, offset, sizeof(database_hash));
+            DBG_WPRINTF("offset=0x%x len=0x%x sizeof(client_supported_features)=0x%x\n", access_cb_param->read_value.offset, access_cb_param->read_value.len, sizeof(client_supported_features));
         }
     }
-    if(!ret) {
-        DBG_WPRINTF("access fialed!!!, ret=0x%x!!!\n", ret);
+    else if(type == ATT_ACCESS_TYPE_WRITE_VALUE) {
+        if((access_cb_param->write_value.offset < sizeof(client_supported_features)) && ((access_cb_param->write_value.offset + access_cb_param->write_value.len) <= sizeof(client_supported_features))) {
+            memcpy((uint8_t *)&client_supported_features + access_cb_param->write_value.offset, access_cb_param->write_value.value, access_cb_param->write_value.len);
+            ret = true;
+        }
+        else {
+            DBG_WPRINTF("offset=0x%x len=0x%x sizeof(client_supported_features)=0x%x\n", access_cb_param->read_value.offset, access_cb_param->read_value.len, sizeof(client_supported_features));
+        }
+    }
+    else {
+        DBG_EPRINTF("Unsupported access type=0x%x\r\n", type);
+    }
+    return ret;
+}
+
+static uint8_t gatt_database_hash_access_cb(att_access_type_t type, att_access_cb_param_t *access_cb_param, void *original_param)
+{
+    uint8_t ret = false;
+
+    if(type == ATT_ACCESS_TYPE_READ_VALUE_INFO) {
+        *access_cb_param->read_value_info.value_len = sizeof(database_hash);
+        *access_cb_param->read_value_info.value_ptr = (uint8_t *)&database_hash;
+        ret = true;
+    }
+    else if(type == ATT_ACCESS_TYPE_READ_VALUE) {
+        if((access_cb_param->read_value.offset < sizeof(database_hash)) && ((access_cb_param->read_value.offset + access_cb_param->read_value.len) <= sizeof(database_hash))) {
+            memcpy(access_cb_param->read_value.value, (uint8_t *)&database_hash + access_cb_param->read_value.offset, access_cb_param->read_value.len);
+            ret = true;
+        }
+        else {
+            DBG_WPRINTF("offset=0x%x len=0x%x sizeof(client_supported_features)=0x%x\n", access_cb_param->read_value.offset, access_cb_param->read_value.len, sizeof(database_hash));
+        }
+    }
+    else {
+        DBG_EPRINTF("Unsupported access type=0x%x\r\n", type);
     }
     return ret;
 }
@@ -215,10 +221,15 @@ static void gatt_service_add(void)
     attribute_value_access_t access = {0};
     gatt_characteristic_descriptor_param_t descriptors_param[1];
 
+    // add att group type
+    att_db_attribute_group_type_add(UUID16_PRIMARY_SERVICE);
+    att_db_attribute_group_type_add(UUID16_SECONDARY_SERVICE);
+    att_db_attribute_group_type_add(UUID16_CHARACTERISTIC);
+
     gatt_permary_service_define(UUID16_GENERIC_ATTRIBUTE_SERVICE);
     access.access_mode = ATT_ACCESS_MODE_BY_CB;
     access.u.by_cb.cb = gatt_service_changed_access_cb;
-    access.u.by_cb.param = NULL;
+    access.u.by_cb.original_param = NULL;
     descriptors_param->value_addr = (uint8_t *)&sevice_change_ccc;
     gatt_characteristic_definition(
         GATT_CHARACTERISTIC_PROPERTIES_INDICATE
@@ -227,7 +238,7 @@ static void gatt_service_add(void)
         , GATT_DESCRIPTOR_TYPE_CLIENT_CHARACTERISTIC_CONFIGURATION, &descriptors_param[0]);
     access.access_mode = ATT_ACCESS_MODE_BY_CB;
     access.u.by_cb.cb = gatt_client_supported_features_access_cb;
-    access.u.by_cb.param = NULL;
+    access.u.by_cb.original_param = NULL;
     gatt_characteristic_definition(
         GATT_CHARACTERISTIC_PROPERTIES_READ | GATT_CHARACTERISTIC_PROPERTIES_WRITE
         , UUID16_CLIENT_SUPPORTED_FEATURES, &access
@@ -235,7 +246,7 @@ static void gatt_service_add(void)
         , GATT_DESCRIPTOR_TYPE_NULL, NULL);
     access.access_mode = ATT_ACCESS_MODE_BY_CB;
     access.u.by_cb.cb = gatt_database_hash_access_cb;
-    access.u.by_cb.param = NULL;
+    access.u.by_cb.original_param = NULL;
     gatt_characteristic_definition(
         GATT_CHARACTERISTIC_PROPERTIES_READ
         , UUID16_DATABASE_HASH, &access
