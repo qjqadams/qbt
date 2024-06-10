@@ -548,7 +548,7 @@ static void sm_channel_handle(uint16_t Connection_Handle, uint16_t Channel_ID, u
     }
 }
 
-static void sm_hci_events_handler(uint16_t event_id, void *param)
+static void sm_hci_events_handler(uint16_t event_id, void *param, void *original_param)
 {
     if(event_id == HCI_EVT_EVENT_PACKET_RECEIVED) {
         hci_event_packet_t *event_packet = param;
@@ -588,7 +588,7 @@ static void sm_hci_events_handler(uint16_t event_id, void *param)
     }
 }
 
-static void sm_gap_events_handler(uint16_t event_id, void *param)
+static void sm_gap_events_handler(uint16_t event_id, void *param, void *original_param)
 {
     if(event_id == GAP_EVT_PERIPHERAL_CONNECTED) {
         gap_evt_peripheral_connected_param_t *gap_evt_peripheral_connected_param = param;

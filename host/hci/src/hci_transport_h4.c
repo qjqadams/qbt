@@ -1,5 +1,5 @@
 #include <stddef.h>
-#define DBG_LEVEL  (DBG_LEVEL_INFO)
+#define DBG_LEVEL  (DBG_LEVEL_WARNING)
 #include "port_ui.h"
 #include "debug_log.h"
 #include "hci_h4_packet.h"

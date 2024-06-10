@@ -1,4 +1,4 @@
-#define DBG_LEVEL  (DBG_LEVEL_INFO)
+#define DBG_LEVEL  (DBG_LEVEL_WARNING)
 #include "debug_log.h"
 #include "port_ui.h"
 #include "btsnoop_format.h"

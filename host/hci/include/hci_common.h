@@ -14,10 +14,11 @@ typedef enum hci_send_data_type_e {
     HCI_SEND_DATA_ACL,
 } hci_send_data_type_t;
 
-typedef void (*hci_events_handle_t)(uint16_t event_id, void *param);
+typedef void (*hci_events_handle_t)(uint16_t event_id, void *event_param, void *original_param);
 
 typedef struct hci_events_handler_node_s {
     struct node_s *next;
+    void *original_param;
     hci_events_handle_t handle;
 } hci_events_handler_node_t;
 

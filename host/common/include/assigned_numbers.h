@@ -1,7 +1,59 @@
 #ifndef _ASSIGNED_NUMBERS_H
 #define _ASSIGNED_NUMBERS_H
 
-// 3.4_GATT_Services
+// 2.3: Common Data Types
+#define COMON_DATA_TYPE_FLAGS  (0x01)  // Core Specification Supplement, Part A, Section 1.3
+#define COMON_DATA_TYPE_INCOMPLETE_LIST_OF_16BIT_SERVICE_CLASS_UUIDS  (0x02)  // Core Specification Supplement, Part A, Section 1.1
+#define COMON_DATA_TYPE_COMPLETE_LIST_OF_16BIT_SERVICE_CLASS_UUIDS  (0x03)  // Core Specification Supplement, Part A, Section 1.1
+#define COMON_DATA_TYPE_INCOMPLETE_LIST_OF_32BIT_SERVICE_CLASS_UUIDS  (0x04)  // Core Specification Supplement, Part A, Section 1.1
+#define COMON_DATA_TYPE_COMPLETE_LIST_OF_32BIT_SERVICE_CLASS_UUIDS  (0x05)  // Core Specification Supplement, Part A, Section 1.1
+#define COMON_DATA_TYPE_INCOMPLETE_LIST_OF_128BIT_SERVICE_CLASS_UUIDS  (0x06)  // Core Specification Supplement, Part A, Section 1.1
+#define COMON_DATA_TYPE_COMPLETE_LIST_OF_128BIT_SERVICE_CLASS_UUIDS  (0x07)  // Core Specification Supplement, Part A, Section 1.1
+#define COMON_DATA_TYPE_SHORTENED_LOCAL_NAME  (0x08)  // Core Specification Supplement, Part A, Section 1.2
+#define COMON_DATA_TYPE_COMPLETE_LOCAL_NAME  (0x09)  // Core Specification Supplement, Part A, Section 1.2
+#define COMON_DATA_TYPE_TX_POWER_LEVEL  (0x0A)  // Core Specification Supplement, Part1 A, Section 1.5
+#define COMON_DATA_TYPE_CLASS_OF_DEVICE  (0x0D)  // Core Specification Supplement, Part A, Section 1.6
+#define COMON_DATA_TYPE_SIMPLE_PAIRING_HASH_C192  (0x0E)  // Core Specification Supplement, Part A, Section 1.6
+#define COMON_DATA_TYPE_SIMPLE_PAIRING_RANDOMIZER_R192  (0x0F)  // Core Specification Supplement, Part A, Section 1.6
+#define COMON_DATA_TYPE_DEVICE_ID  (0x10)  // Device ID Profile
+#define COMON_DATA_TYPE_SECURITY_MANAGER_TK_VALUE  (0x10)  // Core Specification Supplement, Part A, Section 1.8
+#define COMON_DATA_TYPE_SECURITY_MANAGER_OUT_OF_BAND_FLAGS  (0x11)  // Core Specification Supplement, Part A, Section 1.7
+#define COMON_DATA_TYPE_PERIPHERAL_CONNECTION_INTERVAL_RANGE  (0x12)  // Core Specification Supplement, Part A, Section 1.9
+#define COMON_DATA_TYPE_LIST_OF_16BIT_SERVICE_SOLICITATION_UUIDS  (0x14)  // Core Specification Supplement, Part A, Section 1.10
+#define COMON_DATA_TYPE_LIST_OF_128BIT_SERVICE_SOLICITATION_UUIDS  (0x15)  // Core Specification Supplement, Part A, Section 1.10
+#define COMON_DATA_TYPE_SERVICE_DATA_16BIT_UUID  (0x16)  // Core Specification Supplement, Part A, Section 1.11 0x17 Public Target Address
+#define COMON_DATA_TYPE_RANDOM_TARGET_ADDRESS  (0x18)  // Core Specification Supplement, Part A, Section 1.14
+#define COMON_DATA_TYPE_APPEARANCE  (0x19)  // Core Specification Supplement, Part A, Section 1.12
+#define COMON_DATA_TYPE_ADVERTISING_INTERVAL  (0x1A)  // Core Specification Supplement, Part A, Section 1.15
+#define COMON_DATA_TYPE_LE_BLUETOOTH_DEVICE_ADDRESS  (0x1B)  // Core Specification Supplement, Part A, Section 1.16
+#define COMON_DATA_TYPE_LE_ROLE  (0x1C)  // Core Specification Supplement, Part A, Section 1.17
+#define COMON_DATA_TYPE_SIMPLE_PAIRING_HASH_C256  (0x1D)  // Core Specification Supplement, Part A, Section 1.6
+#define COMON_DATA_TYPE_SIMPLE_PAIRING_RANDOMIZER_R256  (0x1E)  // Core Specification Supplement, Part A, Section 1.6
+#define COMON_DATA_TYPE_LIST_OF_32BIT_SERVICE_SOLICITATION_UUIDS  (0x1F)  // Core Specification Supplement, Part A, Section 1.10
+#define COMON_DATA_TYPE_SERVICE_DATA_32BIT_UUID  (0x20)  // Core Specification Supplement, PartA, Section 1.11
+#define COMON_DATA_TYPE_SERVICE_DATA_128BIT_UUID  (0x21)  // Core Specification Supplement, Part A, Section 1.11
+#define COMON_DATA_TYPE_LE_SECURE_CONNECTIONS_CONFIRMATION_VALUE  (0x22)  // Core Specification Supplement, Part A, Section 1.6
+#define COMON_DATA_TYPE_LE_SECURE_CONNECTIONS_RANDOM_VALUE  (0x23)  // Core Specification Supplement, Part A, Section 1.6
+#define COMON_DATA_TYPE_URI  (0x24)  // Core Specification Supplement, Part A, Section 1.18
+#define COMON_DATA_TYPE_INDOOR_POSITIONING  (0x25)  // Indoor Positioning Service
+#define COMON_DATA_TYPE_TRANSPORT_DISCOVERY_DATA  (0x26)  // Transport Discovery Service
+#define COMON_DATA_TYPE_LE_SUPPORTED_FEATURES  (0x27)  // Core Specification Supplement, Part A, Section 1.19
+#define COMON_DATA_TYPE_CHANNEL_MAP_UPDATE_INDICATION  (0x28)  // Core Specification Supplement, Part A, Section 1.20
+#define COMON_DATA_TYPE_PBADV  (0x29)  // Mesh Profile Specification, Section 5.2.1
+#define COMON_DATA_TYPE_MESH_MESSAGE  (0x2A)  // Mesh Profile Specification, Section 3.3.1
+#define COMON_DATA_TYPE_MESH_BEACON  (0x2B)  // Mesh Profile Specification, Section 3.9
+#define COMON_DATA_TYPE_BIGINFO  (0x2C)  // Core Specification Supplement, Part A, Section 1.21
+#define COMON_DATA_TYPE_BROADCAST_CODE  (0x2D)  // Core Specification Supplement, Part A, Section 1.22
+#define COMON_DATA_TYPE_RESOLVABLE_SET_IDENTIFIER  (0x2E)  // Coordinated Set Identification Profile v1.0 or later
+#define COMON_DATA_TYPE_ADVERTISING_INTERVAL_LONG_  (0x2F)  // Core Specification Supplement, Part A, Section 1.15
+#define COMON_DATA_TYPE_BROADCAST_NAME  (0x30)  // Public Broadcast Profile v1.0 or later
+#define COMON_DATA_TYPE_ENCRYPTED_ADVERTISING_DATA  (0x31)  // Core Specification Supplement, Part A, Section 1.23
+#define COMON_DATA_TYPE_PERIODIC_ADVERTISING_RESPONSE_TIMING_INFORMATION  (0x32)  // Core Specification Supplement, Part A, Section 1.24
+#define COMON_DATA_TYPE_ELECTRONIC_SHELF_LABEL  (0x34)  // ESL Profile
+#define COMON_DATA_TYPE_3D_INFORMATION_DATA  (0x3D)  // 3D Synchronization Profile
+#define COMON_DATA_TYPE_MANUFACTURER_SPECIFIC_DATA  (0xFF)  // Core Specification Supplement, Part A, Section 1.4
+
+// 3.4: GATT_Services
 #define UUID16_GENERIC_ACCESS_SERVICE  (0x1800)
 #define UUID16_GENERIC_ATTRIBUTE_SERVICE  (0x1801)
 #define UUID16_IMMEDIATE_ALERT_SERVICE  (0x1802)

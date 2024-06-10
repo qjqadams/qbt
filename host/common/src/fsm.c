@@ -1,4 +1,4 @@
-#define DBG_LEVEL  (DBG_LEVEL_INFO)
+#define DBG_LEVEL  (DBG_LEVEL_WARNING)
 #include "debug_log.h"
 #include "fsm_common.h"
 
@@ -22,7 +22,9 @@ void fsm_indication(fsm_t *fsm, uint8_t indication, void *param)
             return;
         }
     }
-    fsm->other_handle(fsm->context, param);
+    if(fsm->other_handle) {
+        fsm->other_handle(fsm->context, param);
+    }
 }
 
 void fsm_state_change(fsm_t *fsm, uint8_t state)

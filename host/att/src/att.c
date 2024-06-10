@@ -569,7 +569,7 @@ static void att_channel_handle(uint16_t Connection_Handle, uint16_t Channel_ID, 
     }
 }
 
-static void att_hci_events_handler(uint16_t event_id, void *param)
+static void att_hci_events_handler(uint16_t event_id, void *param, void *original_param)
 {
     if(event_id == HCI_EVT_EVENT_PACKET_RECEIVED) {
         hci_event_packet_t *event_packet = param;

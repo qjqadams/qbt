@@ -87,7 +87,7 @@ static void hci_call_events_handler(uint8_t event_id, void *param)
     while(node_tmp) {
         handler_node = (hci_events_handler_node_t *)node_tmp;
         DBG_IPRINTF("hci_call_events_handler\n");
-        handler_node->handle(event_id, param);
+        handler_node->handle(event_id, param, handler_node->original_param);
         node_tmp = node_tmp->next;
     }
 }
@@ -126,6 +126,7 @@ static void hci_try_to_call_next_can_sand_notification(void)
             }
         }
     }
+    DBG_IPRINTF("hci_send_busy=0x%x hci_can_send_cb_busy=0x%x notification_node=0x%x\n", hci_context.hci_send_busy, hci_context.hci_can_send_cb_busy, notification_node);
 
     if(notification_node) {
         remove_node_form_list(&hci_context.can_send_notification_list, (node_t *)notification_node);
@@ -257,6 +258,8 @@ static void hci_event_packet_handle(hci_event_packet_t *event_packet)
                 DBG_IPRINTF("HCI_LE_SET_HOST_FEATURE_OPCODE Status=0x%x\n", Status);
                 // init complete
                 hci_context.init_state = HCI_INIT_COMPLETE;
+                hci_context.hci_send_busy = false;
+                hci_context.hci_can_send_cb_busy = false;
                 hci_call_events_handler(HCI_EVT_OPENED, NULL);
                 break;
             }
@@ -459,6 +462,8 @@ void hci_init(transport_type_t transport_type)
         hci_context.transport->init(hci_event_packet_handle, hci_acl_packet_handle);
         // reset control
         hci_context.init_state = HCI_INITIALIZING;
+        hci_context.hci_send_busy = true;
+        hci_context.hci_can_send_cb_busy = true;
         cmd_packet = (hci_cmd_packet_t *)hci_context.transport->send_buffer_get();
         cmd_packet->header.OpCode = HCI_RESET_OPCODE;
         cmd_packet->header.Parameter_Total_Length = sizeof(HCI_Reset_t);

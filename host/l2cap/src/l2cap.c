@@ -358,7 +358,7 @@ static void l2cap_call_channel_handle_sync(l2cap_channel_node_t *channel_node)
     channel_node->handle(channel_node->Connection_Handle, channel_node->Local_Channel_ID, channel_node->receive_data, channel_node->receive_len);
 }
 
-static void l2cap_hci_events_handler(uint16_t event_id, void *param)
+static void l2cap_hci_events_handler(uint16_t event_id, void *param, void *original_param)
 {
     DBG_IPRINTF("l2cap_hci_events_handler: event_id=0x%x\n", event_id);
     if(event_id == HCI_EVT_OPENED) {
