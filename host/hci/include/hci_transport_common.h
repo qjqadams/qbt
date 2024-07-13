@@ -9,6 +9,7 @@
 typedef void (*hci_transport_event_handle_t)(hci_event_packet_t *event_packet);
 typedef void (*hci_transport_acl_handle_t)(hci_acl_packet_t *acl_packet);
 typedef void (*hci_transport_sent_cb_t)(void *param);
+typedef uint8_t *(*hci_transport_buffer_get_t)(void);
 
 typedef enum hci_transport_packet_type_e {
     HCI_TRANSPORT_PACKET_CMD,
@@ -16,11 +17,8 @@ typedef enum hci_transport_packet_type_e {
 } hci_transport_packet_type_t;
 
 typedef struct hci_transport_s {
-    uint8_t *(*send_buffer_get)(void);
-    uint16_t (*send_buffer_len_get)(void);
-    uint16_t (*receive_buffer_len_get)(void);
     void (*packet_send)(hci_transport_packet_type_t packet_type, uint8_t *packet, hci_transport_sent_cb_t sent_cb, void *param);
-    void (*init)(hci_transport_event_handle_t event_handle, hci_transport_acl_handle_t acl_handle);
+    void (*init)(hci_transport_event_handle_t event_handle, hci_transport_acl_handle_t acl_handle, hci_transport_buffer_get_t receive_buffer_get);
 } hci_transport_t;
 
 #endif  // _HCI_TRANSPORT_COMMON_H

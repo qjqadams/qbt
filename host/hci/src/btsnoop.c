@@ -35,7 +35,7 @@ void btsnoop_recored_out(uint32_t Packet_Flag, uint8_t *Data, uint32_t Data_Len)
     recored_header.Included_Length_Be = UIN32_BYTE_ORDER_CONVERT(Data_Len);
     recored_header.Packet_Flags_Be = UIN32_BYTE_ORDER_CONVERT(Packet_Flag);
     recored_header.Cumulative_Drops_Be = 0;
-    Timestamp_ms = port_time_get() + BTSNOOP_JANUARY_1_1970;
+    Timestamp_ms = port_time_get()*1000 + BTSNOOP_JANUARY_1_1970;
     recored_header.Timestamp_Microseconds_Be = UIN64_BYTE_ORDER_CONVERT(Timestamp_ms);
     port_btsnoop_out((uint8_t *)&recored_header, sizeof(recored_header));
     port_btsnoop_out((uint8_t *)Data, Data_Len);

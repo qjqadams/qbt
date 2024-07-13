@@ -47,6 +47,7 @@ typedef struct send_para_record_s {
     uint8_t *data;
     uint16_t data_len;
     cb_fun_t sent_cb;
+    void *cb_param;
 } send_para_record_t;
 static send_para_record_t send_para_record = {0};
 
@@ -56,6 +57,7 @@ typedef struct receive_para_record_s {
     uint8_t *data;
     uint16_t data_len;
     cb_fun_t received_cb;
+    void *cb_param;
 } receive_para_record_t;
 static receive_para_record_t receive_para_record = {0};
 
@@ -78,23 +80,25 @@ uint8_t async_cb_buffer[256];
 uint16_t async_cb_buffer_read_index = 0;
 uint16_t async_cb_buffer_write_index = 0;
 
-static void win_transport_send(uint8_t *data, uint16_t data_len, cb_fun_t sent_cb)
+static void win_transport_send(uint8_t *data, uint16_t data_len, cb_fun_t sent_cb, void *cb_param)
 {
     // printf("win_transport_send %x %x %x %x data_len=%d\n", data[0], data[1], data[2], data[3], data_len);
     send_para_record.need_to_send = 1;
     send_para_record.data = data;
     send_para_record.data_len = data_len;
     send_para_record.sent_cb = sent_cb;
+    send_para_record.cb_param = cb_param;
     return;
 }
 
-static void win_transport_receive(uint8_t *data, uint16_t data_len, cb_fun_t received_cb)
+static void win_transport_receive(uint8_t *data, uint16_t data_len, cb_fun_t received_cb, void *cb_param)
 {
     receive_para_record.need_to_receive = 1;
     receive_para_record.received_real_len = 0;
     receive_para_record.data = data;
     receive_para_record.data_len = data_len;
     receive_para_record.received_cb = received_cb;
+    receive_para_record.cb_param = cb_param;
     // printf("win_transport_receive: data_len=%d\n", data_len);
     return;
 }
@@ -198,7 +202,7 @@ static void usb_write_cb(struct libusb_transfer *transfer)
     if (transfer->status == LIBUSB_TRANSFER_COMPLETED) {
         // printf("usb_write_cb: LIBUSB_TRANSFER_COMPLETED\n");
         if(send_para_record.sent_cb) {
-            win_async_call_func((async_func_t)send_para_record.sent_cb, NULL);
+            win_async_call_func((async_func_t)send_para_record.sent_cb, send_para_record.cb_param);
         }
     }
     else {
@@ -398,7 +402,7 @@ static void hci_readable_event_handler(void *param)
         receive_para_record.received_real_len = 0;
         receive_para_record.need_to_receive = 0; //It has to be put before received_cb(), because received_cb() might also receive data.
         if(receive_para_record.received_cb) {
-            receive_para_record.received_cb();
+            receive_para_record.received_cb(receive_para_record.cb_param);
         }
     }
 }

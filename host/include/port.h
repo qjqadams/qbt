@@ -6,8 +6,8 @@
 #include "port_common.h"
 
 typedef struct {
-	void (*transport_send)(uint8_t *data, uint16_t data_len, cb_fun_t sent_cb);
-	void (*transport_receive)(uint8_t *data, uint16_t data_len, cb_fun_t received_cb);
+	void (*transport_send)(uint8_t *data, uint16_t data_len, cb_fun_t sent_cb, void *cb_param);
+	void (*transport_receive)(uint8_t *data, uint16_t data_len, cb_fun_t received_cb, void *cb_param);
 	void (*async_call_func)(async_func_t func, void *param);
 	void (*add_timer)(uint32_t timeout_ms, timeout_cb_t cb, void *param); //ms
 	void (*debug_out)(uint8_t *data, uint16_t data_len);

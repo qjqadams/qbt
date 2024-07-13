@@ -19,14 +19,14 @@ uint8_t port_ui_register(port_ui_t *port_ui)
 	return 1;
 }
 
-void port_transport_send(uint8_t *data, uint16_t data_len, cb_fun_t sent_cb)
+void port_transport_send(uint8_t *data, uint16_t data_len, cb_fun_t sent_cb, void *cb_param)
 {
-	s_port_ui->transport_send(data, data_len, sent_cb);
+	s_port_ui->transport_send(data, data_len, sent_cb, cb_param);
 }
 
-void port_transport_receive(uint8_t *data, uint16_t data_len, cb_fun_t received_cb)
+void port_transport_receive(uint8_t *data, uint16_t data_len, cb_fun_t received_cb, void *cb_param)
 {
-	s_port_ui->transport_receive(data, data_len, received_cb);
+	s_port_ui->transport_receive(data, data_len, received_cb, cb_param);
 }
 
 void port_async_call_func(async_func_t func, void *param)
