@@ -23,11 +23,6 @@ typedef struct hci_peer_info_s {
     uint8_t Num_Data_Packets_Can_Send;  // acl or iso flow controller
 } hci_peer_info_t;
 
-typedef struct hci_receive_buffer_info_s {
-    uint16_t retain_count;  // 引用计数
-    uint8_t reveive_buffer[HCI_TRANSPORT_HEADER_LEN+HCI_RECEIVE_BUFFER_SIZE+HCI_TRANSPORT_TAIL_LEN];
-} hci_receive_buffer_info_t;
-
 typedef struct hci_context_s {
     uint8_t init_state;  // hci_init_state_t
     uint8_t BD_ADDR[6];
@@ -38,7 +33,8 @@ typedef struct hci_context_s {
     uint8_t Total_Num_LE_ACL_Data_Packets;  // acl flow controller
     uint16_t ISO_Data_Packet_Length;
     uint8_t Total_Num_ISO_Data_Packets;  // iso flow controller
-    hci_receive_buffer_info_t receive_buffer_info[HCI_RECEIVE_BUFFER_NUM];
+    uint16_t receive_buffer_retain_count;  // 引用计数
+    uint8_t reveive_buffer[HCI_TRANSPORT_HEADER_LEN+HCI_RECEIVE_BUFFER_SIZE+HCI_TRANSPORT_TAIL_LEN];
     uint8_t send_buffer[HCI_TRANSPORT_HEADER_LEN+HCI_SEND_BUFFER_SIZE+HCI_TRANSPORT_TAIL_LEN];
     hci_peer_info_t peer_info[MAX_NUM_CONNECTION];
     node_t *can_send_notification_list;
@@ -48,6 +44,7 @@ typedef struct hci_context_s {
 hci_context_t hci_context = {0};
 
 static void hci_try_to_call_next_can_sand_notification(void);
+static void hci_packet_received_cb(hci_transport_packet_type_t packet_type, void *param);
 
 static inline hci_peer_info_t *hci_peer_info_get_by_handle(uint16_t conn_hdl)
 {
@@ -89,58 +86,23 @@ static inline hci_peer_info_t *hci_empty_peer_info_get(void)
     return NULL;
 }
 
-static uint8_t *hci_reveive_buffer_alloc(void)
+void hci_receice_packet_retain(void)
 {
-    uint8_t i = 0;
-
-    for(; i < HCI_RECEIVE_BUFFER_NUM; i++) {
-        if(!hci_context.receive_buffer_info[i].retain_count) {
-            hci_context.receive_buffer_info[i].retain_count++;
-            return hci_context.receive_buffer_info[i].reveive_buffer;
-        }
-    }
-    DBG_EPRINTF("hci_reveive_buffer_alloc failed!!!\n");
-    return NULL;
+    hci_context.receive_buffer_retain_count++;
 }
 
-// static void hci_reveive_buffer_release(uint8_t *buffer)
-// {
-//     uint8_t i = 0;
-
-//     for(; i < HCI_RECEIVE_BUFFER_NUM; i++) {
-//         if(hci_context.receive_buffer_info[i].retain_count
-//             && (hci_context.receive_buffer_info[i].reveive_buffer == buffer)) {
-//             hci_context.receive_buffer_info[i].retain_count--;
-//             return;
-//         }
-//     }
-//     DBG_WPRINTF("unknow buffer=0x%x\n", buffer);
-// }
-
-void hci_packet_retain(uint8_t *packet)
+void hci_receive_packet_release(void)
 {
-    uint8_t i = 0;
-
-    for(; i < HCI_RECEIVE_BUFFER_NUM; i++) {
-        if(hci_context.receive_buffer_info[i].retain_count 
-            && ((hci_context.receive_buffer_info[i].reveive_buffer+HCI_TRANSPORT_HEADER_LEN) == packet)) {
-            hci_context.receive_buffer_info[i].retain_count++;
+    if(hci_context.receive_buffer_retain_count) {
+        hci_context.receive_buffer_retain_count--;
+        if(!hci_context.receive_buffer_retain_count) {
+            hci_context.receive_buffer_retain_count++;
+            hci_context.transport->packet_receive(hci_context.reveive_buffer, hci_packet_received_cb, &hci_context.reveive_buffer[HCI_TRANSPORT_HEADER_LEN]);
         }
     }
-}
-
-void hci_packet_release(uint8_t *packet)
-{
-    uint8_t i = 0;
-
-    for(; i < HCI_RECEIVE_BUFFER_NUM; i++) {
-        if(hci_context.receive_buffer_info[i].retain_count 
-            && ((hci_context.receive_buffer_info[i].reveive_buffer+HCI_TRANSPORT_HEADER_LEN) == packet)) {
-            hci_context.receive_buffer_info[i].retain_count--;
-            return;
-        }
+    else {
+        DBG_WPRINTF("failed!!! retain_count=0x%x\n", hci_context.receive_buffer_retain_count);
     }
-    DBG_WPRINTF("unknow packet=0x%x\n", packet);
 }
 
 static void hci_call_events_handler(uint8_t event_id, void *param)
@@ -422,13 +384,22 @@ static void hci_event_packet_handle(hci_event_packet_t *event_packet)
 
         hci_call_events_handler(HCI_EVT_EVENT_PACKET_RECEIVED, event_packet);
     }
-    hci_packet_release((uint8_t *)event_packet);
 }
 
 static void hci_acl_packet_handle(hci_acl_packet_t *acl_packet)
 {
     hci_call_events_handler(HCI_EVT_ACL_PACKET_RECEIVED, acl_packet);
-    hci_packet_release((uint8_t *)acl_packet);
+}
+
+static void hci_packet_received_cb(hci_transport_packet_type_t packet_type, void *param)
+{
+    if(packet_type == HCI_TRANSPORT_PACKET_EVENT) {
+        hci_event_packet_handle(param);
+    }
+    else if(packet_type == HCI_TRANSPORT_PACKET_ACL) {
+        hci_acl_packet_handle(param);
+    }
+    hci_receive_packet_release();
 }
 
 static void hci_packet_sent_cb(void *param)
@@ -524,7 +495,7 @@ void hci_init(transport_type_t transport_type)
         hci_cmd_packet_t *cmd_packet = (hci_cmd_packet_t *)&hci_context.send_buffer[HCI_TRANSPORT_HEADER_LEN];
 
         hci_context.transport = &hci_transport_h4;
-        hci_context.transport->init(hci_event_packet_handle, hci_acl_packet_handle, hci_reveive_buffer_alloc);
+        hci_context.transport->init();
         // reset controller
         hci_context.init_state = HCI_INITIALIZING;
         hci_context.hci_send_busy = true;
@@ -532,6 +503,9 @@ void hci_init(transport_type_t transport_type)
         cmd_packet->header.OpCode = HCI_RESET_OPCODE;
         cmd_packet->header.Parameter_Total_Length = sizeof(HCI_Reset_t);
         hci_context.transport->packet_send(HCI_TRANSPORT_PACKET_CMD, hci_context.send_buffer, NULL, NULL);
+        // receice packet form controller
+        hci_context.receive_buffer_retain_count++;
+        hci_context.transport->packet_receive(hci_context.reveive_buffer, hci_packet_received_cb, &hci_context.reveive_buffer[HCI_TRANSPORT_HEADER_LEN]);
     }
     else {
         DBG_WPRINTF("hci_init: transport_type=%x unknow!!!\n", transport_type);

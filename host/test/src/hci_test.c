@@ -47,7 +47,7 @@ void hci_test_hci_packet_received_handle(void *param)
             }
         }
     }
-    hci_packet_release(param);
+    hci_receive_packet_release();
 }
 
 static void hci_test_handle(uint16_t event_id, void *event_param, void *original_param)
@@ -56,7 +56,7 @@ static void hci_test_handle(uint16_t event_id, void *event_param, void *original
         port_add_timer(1000, hci_test_timeout_cb, NULL);
     }
     else if(event_id == HCI_EVT_EVENT_PACKET_RECEIVED) {
-        hci_packet_retain(event_param);
+        hci_receice_packet_retain();
         port_async_call_func(hci_test_hci_packet_received_handle, event_param);
     }
 }

@@ -5,8 +5,8 @@
 #include "hci_cmd_packet.h"
 #include "hci_acl_packet.h"
 
-void hci_packet_retain(uint8_t *packet);
-void hci_packet_release(uint8_t *packet);
+void hci_receice_packet_retain(void);
+void hci_receive_packet_release(void);
 hci_cmd_packet_t *hci_cmd_send_buffer_get(void);
 hci_acl_packet_t *hci_acl_send_buffer_get(void);
 uint16_t hci_acl_max_len_get(void);
