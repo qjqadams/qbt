@@ -50,7 +50,7 @@ void hci_test_hci_packet_received_handle(void *param)
     hci_receive_packet_release();
 }
 
-static void hci_test_handle(uint16_t event_id, void *event_param, void *original_param)
+static void hci_test_handle(hci_event_id_t event_id, void *event_param, void *original_param)
 {
     if(event_id == HCI_EVT_OPENED) {
         port_add_timer(1000, hci_test_timeout_cb, NULL);

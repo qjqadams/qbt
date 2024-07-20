@@ -2,8 +2,8 @@ INCLUDE_PATH := -I$(PROJ_PATH)/host/include
 
 SUBDIR :=   common \
 			hci \
+			gap \
 			test
-			# gap \
 			# l2cap \
 			# att \
 			# gatt \
