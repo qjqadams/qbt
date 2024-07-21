@@ -88,6 +88,14 @@ typedef union gap_peripheral_ind_param_u {
     gap_peripheral_ind_hci_event_packet_received_param_t hci_event_packet_received;
 } gap_peripheral_ind_param_t;
 
+typedef union gap_peripheral_events_param_u {
+    gap_evt_peripheral_modes_enter_finished_param_t modes_enter_finished;
+    gap_evt_peripheral_modes_exit_finished_param_t modes_exit_finished;
+    gap_evt_peripheral_modes_exited_param_t modes_exited;
+    gap_evt_peripheral_disconnected_param_t disconnected;
+    gap_evt_peripheral_connected_param_t connected;
+} gap_peripheral_events_param_t;
+
 typedef struct gap_peripheral_context_s {
     uint8_t Device_Name[GAP_DEVICE_NAME_MAX_SIZE];
     uint8_t device_name_len;
@@ -103,7 +111,7 @@ typedef struct gap_peripheral_context_s {
     uint8_t peer_device_address[6];
     fsm_t fsm;
     gap_peripheral_state_context_t state_context;
-    gap_peripheral_indication_t indication;
+    gap_peripheral_events_param_t events_param;
     gap_peripheral_ind_param_t ind_param;
     hci_events_handler_node_t hci_events_handler_node;
     hci_can_send_notification_node_t hci_cmd_notification_node;

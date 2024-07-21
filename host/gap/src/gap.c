@@ -32,19 +32,9 @@ void gap_call_events_handler(gap_event_id_t event_id, void *param)
     }
 }
 
-static void gap_async_fsm_indication_cb(void *param)
-{
-    gap_context_t *context = param;
-
-    fsm_indication(&context->fsm, context->indication, &context->ind_param);
-}
-
 static void gap_hci_can_send_notification_cb(void *param)
 {
-    gap_context_t *context = param;
-
-    context->indication = GAP_IND_HCI_COMMAND_CAN_SEND_NOW;
-    port_async_call_func(gap_async_fsm_indication_cb, context);
+    fsm_indication(param, GAP_IND_HCI_COMMAND_CAN_SEND_NOW, NULL);
 }
 
 static void gap_hci_events_handler(hci_event_id_t event_id, void *param, void *original_param)
@@ -53,14 +43,11 @@ static void gap_hci_events_handler(hci_event_id_t event_id, void *param, void *o
 
     DBG_IPRINTF("gap_hci_events_handler: event_id=%x\n", event_id);
     if(event_id == HCI_EVT_OPENED) {
-        context->indication = GAP_IND_HCI_EVT_OPENED;
-        port_async_call_func(gap_async_fsm_indication_cb, context);
+        fsm_indication(&context->fsm, GAP_IND_HCI_EVT_OPENED, NULL);
     }
     else if(event_id == HCI_EVT_EVENT_PACKET_RECEIVED) {
-        context->indication = GAP_IND_HCI_EVENT_PACKET_RECEIVED;
         context->ind_param.hci_event_packet_received.event_packet = param;
-        hci_receice_packet_retain();
-        port_async_call_func(gap_async_fsm_indication_cb, context);
+        fsm_indication(&context->fsm, GAP_IND_HCI_EVENT_PACKET_RECEIVED, &context->ind_param.hci_event_packet_received);
     }
 }
 
@@ -68,7 +55,7 @@ static void gap_state_idle_ind_hci_evt_opened(gap_context_t *context, void *para
 {
     DBG_IPRINTF("gap_state_idle_ind_hci_evt_opened: context=0x%x\n", context);
     context->hci_cmd_notification_node.cb = gap_hci_can_send_notification_cb;
-    context->hci_cmd_notification_node.param = context;
+    context->hci_cmd_notification_node.param = &context->fsm;
     hci_cmd_can_send_notification_add(&context->hci_cmd_notification_node);
     context->state_context.initializing.sending_code = HCI_READ_BD_ADDR_OPCODE;  // todo
     fsm_state_change(&context->fsm, GAP_STATE_INITIALIZING);
@@ -104,7 +91,6 @@ static void gap_state_initializing_ind_hci_event_packet_received(gap_context_t *
             }
         }
     }
-    hci_receive_packet_release();
 }
 
 void gap_events_handler_register(gap_events_handler_node_t *handler_node)

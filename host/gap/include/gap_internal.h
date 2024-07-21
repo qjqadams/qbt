@@ -62,7 +62,7 @@ typedef struct gap_context_s {
     node_t *events_handler_list;
     fsm_t fsm;
     gap_state_context_t state_context;
-    gap_indication_t indication;
+    // gap_indication_t indication;
     gap_ind_param_t ind_param;
 } gap_context_t;
 
