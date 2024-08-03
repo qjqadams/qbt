@@ -4,7 +4,7 @@
 #include "fsm_ui.h"
 #include "port_ui.h"
 #include "hci_ui.h"
-#include "gap_events.h"
+#include "gap_common.h"
 
 #define GAP_PERIPHERAL_MAX_NUM  (4)
 

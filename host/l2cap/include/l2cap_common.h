@@ -35,7 +35,8 @@ typedef enum l2cap_modes_s {
     L2CAP_MODE_ENHANCED_CREDIT_BASED_FLOW_CONTROL,
 } l2cap_modes_t;
 
-typedef void (*l2cap_channel_handle_t)(uint16_t Connection_Handle, uint16_t Channel_ID, uint8_t *channel_data, uint16_t data_len);
+typedef void (*l2cap_received_cb_t)(void *param, uint8_t *channel_data, uint16_t data_len);
+typedef void (*l2cap_sent_cb_t)(void *param);
 
 typedef struct l2cap_channel_node_s {
     struct node_s *next;
@@ -45,7 +46,6 @@ typedef struct l2cap_channel_node_s {
     l2cap_modes_t mode;
     uint16_t MTU;
     uint16_t MPS;  // LE Credit Based Flow Control Mode (LE only) or Enhanced Credit Based Flow Control Mode (BR/EDR and LE)
-    uint8_t first_acl_received;
     uint16_t receive_Credits;
     uint16_t receive_len;
     uint16_t wait_receive_len;
@@ -54,11 +54,11 @@ typedef struct l2cap_channel_node_s {
     uint8_t send_Credits;
     uint16_t send_len;
     uint16_t wait_send_len;
-    uint8_t can_send_cb_busy;
     uint8_t *send_data;
-    l2cap_channel_handle_t handle;
-    hci_can_send_notification_node_t hci_acl_notification_node;
-    node_t *can_send_notification_list;
+    void *sent_param;
+    l2cap_sent_cb_t sent_cb;
+    void *received_param;
+    l2cap_received_cb_t received_cb;
 } l2cap_channel_node_t;
 
 typedef void (*l2cap_events_handle_t)(uint16_t event_id, void *param);
@@ -67,16 +67,5 @@ typedef struct l2cap_events_handler_node_s {
     struct node_s *next;
     l2cap_events_handle_t handle;
 } l2cap_events_handler_node_t;
-
-typedef void (*l2cap_can_send_notification_cb_t)(void *param);
-typedef uint8_t (*l2cap_channel_can_send_t)(void *param);
-
-typedef struct l2cap_can_send_notification_node_s {
-    struct node_s *next;
-    uint16_t Connection_Handle;
-    uint16_t Local_Channel_ID;
-    l2cap_can_send_notification_cb_t cb;
-    void *cb_param;
-} l2cap_can_send_notification_node_t;
 
 #endif  // _L2CAP_COMMON_H

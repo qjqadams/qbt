@@ -112,7 +112,7 @@ static void hci_call_events_handler(uint8_t event_id, void *param)
 
     while(node_tmp) {
         handler_node = (hci_events_handler_node_t *)node_tmp;
-        DBG_IPRINTF("hci_call_events_handler\n");
+        // DBG_IPRINTF("hci_call_events_handler\n");
         handler_node->handle(event_id, param, handler_node->original_param);
         node_tmp = node_tmp->next;
     }
@@ -150,6 +150,7 @@ static void hci_try_to_call_next_can_sand_notification(void)
             else {
                 DBG_EPRINTF("type == 0x%x is not implemented\n", notification_node->type);
             }
+            notification_node = (hci_can_send_notification_node_t *)notification_node->next;
         }
     }
     DBG_IPRINTF("hci_send_busy=0x%x hci_can_send_cb_busy=0x%x notification_node=0x%x\n", hci_context.hci_send_busy, hci_context.hci_can_send_cb_busy, notification_node);
@@ -278,13 +279,14 @@ static void hci_event_packet_handle(hci_event_packet_t *event_packet)
             }
             case HCI_LE_SET_HOST_FEATURE_OPCODE: {
                 uint8_t Status = event_packet->Event_Parameter.HCI_Command_Complete.Return_Parameters.HCI_LE_Set_Host_Feature_Return.Status;
-
+                hci_evt_opened_param_t event_param = {0};
                 DBG_IPRINTF("HCI_LE_SET_HOST_FEATURE_OPCODE Status=0x%x\n", Status);
                 // init complete
                 hci_context.init_state = HCI_INIT_COMPLETE;
                 hci_context.hci_send_busy = false;
                 hci_context.hci_can_send_cb_busy = false;
-                hci_call_events_handler(HCI_EVT_OPENED, NULL);
+                event_param.acl_max_len = hci_context.ACL_Data_Packet_Length;
+                hci_call_events_handler(HCI_EVT_OPENED, &event_param);
                 break;
             }
             default:

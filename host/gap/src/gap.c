@@ -4,7 +4,6 @@
 #include <string.h>
 #define DBG_LEVEL  (DBG_LEVEL_INFO)
 #include "debug_log.h"
-#include "gap_common.h"
 #include "gap_internal.h"
 
 gap_context_t gap_context = {0};
