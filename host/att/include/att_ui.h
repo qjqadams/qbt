@@ -3,9 +3,8 @@
 
 #include "att_common.h"
 
-uint16_t att_attribute_add(uuid16_t type, uint8_t permissions, att_access_mode_t access_mode, attribute_value_access_t *access);
-uint16_t att_attribute_value_read(uint16_t handle, uint16_t offset, uint16_t len, uint8_t *value);
-uint16_t att_attribute_value_write(uint16_t handle, uint16_t offset, uint16_t len, uint8_t *value);
-void att_init(void);
+void att_can_send_notification_add(att_can_send_notification_node_t *notification_node);
+void att_alloc(uint8_t *att_handle, att_context_t *context);
+void att_init(uint8_t att_handle, uint8_t gap_handle, gap_role_type_t gap_role);
 
 #endif  // _ATT_UI_H

@@ -61,7 +61,7 @@ static void gap_peripheral_handle_free(uint8_t peripheral_handle)
     }
 }
 
-static gap_peripheral_context_t *gap_peripheral_context_find(uint8_t peripheral_handle)
+static gap_peripheral_context_t *gap_peripheral_context_get(uint8_t peripheral_handle)
 {
     if((peripheral_handle < GAP_PERIPHERAL_MAX_NUM) && gap_context.peripheral_context[peripheral_handle]) {
         return gap_context.peripheral_context[peripheral_handle];
@@ -468,7 +468,7 @@ void gap_peripheral_destory(uint8_t peripheral_handle)
 {
     gap_peripheral_context_t *context = NULL;
 
-    context = gap_peripheral_context_find(peripheral_handle);
+    context = gap_peripheral_context_get(peripheral_handle);
     if(context) {
         hci_events_handler_unregister(&context->hci_events_handler_node);
         gap_peripheral_handle_free(peripheral_handle);
@@ -480,7 +480,7 @@ void gap_peripheral_modes_enter(uint8_t peripheral_handle, gap_peripheral_modes_
     gap_peripheral_context_t *context = NULL;
     uint8_t device_name_len = 0;
 
-    context = gap_peripheral_context_find(peripheral_handle);
+    context = gap_peripheral_context_get(peripheral_handle);
     if(context) {
         for(device_name_len = 0; device_name_len < GAP_DEVICE_NAME_MAX_SIZE; device_name_len++) {
             if(!Device_Name[device_name_len]) {
@@ -502,7 +502,7 @@ void gap_peripheral_modes_exit(uint8_t peripheral_handle)
 {
     gap_peripheral_context_t *context = NULL;
 
-    context = gap_peripheral_context_find(peripheral_handle);
+    context = gap_peripheral_context_get(peripheral_handle);
     if(context) {
         fsm_indication(&context->fsm, GAP_PERIPHERAL_IND_MODES_EXIT, NULL);
     }
@@ -512,7 +512,7 @@ void gap_peripheral_advertising_data_builder_register(uint8_t peripheral_handle,
 {
     gap_peripheral_context_t *context = NULL;
 
-    context = gap_peripheral_context_find(peripheral_handle);
+    context = gap_peripheral_context_get(peripheral_handle);
     if(context) {
         add_node_to_tail(&context->advertising_data_builder_list, (node_t *)builder_node);
     }
@@ -522,7 +522,7 @@ void gap_peripheral_advertising_data_builder_unregister(uint8_t peripheral_handl
 {
     gap_peripheral_context_t *context = NULL;
 
-    context = gap_peripheral_context_find(peripheral_handle);
+    context = gap_peripheral_context_get(peripheral_handle);
     if(context) {
         remove_node_form_list(&context->advertising_data_builder_list, (node_t *)builder_node);
     }

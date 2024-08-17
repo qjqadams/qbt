@@ -4,8 +4,8 @@ SUBDIR :=   common \
 			hci \
 			gap \
 			l2cap \
+			att \
 			test
-			# att \
 			# gatt \
 			# sm \
 			# test \

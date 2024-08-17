@@ -155,7 +155,7 @@ static void hci_try_to_call_next_can_sand_notification(void)
     }
     DBG_IPRINTF("hci_send_busy=0x%x hci_can_send_cb_busy=0x%x notification_node=0x%x\n", hci_context.hci_send_busy, hci_context.hci_can_send_cb_busy, notification_node);
 
-    if(notification_node) {
+    if(notification_node && notification_node->cb) {
         remove_node_form_list(&hci_context.can_send_notification_list, (node_t *)notification_node);
         hci_context.hci_can_send_cb_busy = true;
         // Asynchronous call required
