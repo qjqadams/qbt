@@ -56,7 +56,7 @@ static void att_handle_free(uint8_t att_handle)
 }
 #endif
 
-static att_context_t *att_context_get(uint8_t att_handle)
+att_context_t *att_context_get(uint8_t att_handle)
 {
     if((att_handle < ATT_MAX_NUM) && att_contexts[att_handle]) {
         return att_contexts[att_handle];
@@ -278,6 +278,7 @@ static void att_server_state_transaction_ongoing_ind_can_send_now(att_bearer_t *
             uint16_t group_start = 0;
             uint16_t group_end = 0;
             uint16_t attribute_value_len = 0;
+            uint8_t *attribute_value = NULL;
 
             for(;;) {
                 if(att_db_attribute_find_by_group_type(&context->att_db_info, Starting_Handle
@@ -287,7 +288,7 @@ static void att_server_state_transaction_ongoing_ind_can_send_now(att_bearer_t *
 
                     // If the attribute value is longer than (ATT_MTU - 6) or 251 octets, whichever is smaller, then
                     // the first (ATT_MTU - 6) or 251 octets shall be included in this response.
-                    att_db_attribute_value_info_read(&context->att_db_info, group_start, &attribute_value_len, NULL);
+                    att_db_attribute_value_info_get(&context->att_db_info, group_start, &attribute_value_len, &attribute_value);
                     if((attribute_value_len > 251)) {
                         attribute_value_len = 251;
                     }
@@ -307,7 +308,7 @@ static void att_server_state_transaction_ongoing_ind_can_send_now(att_bearer_t *
                         tuples_len += sizeof(tuple->Attribute_Handle);
                         tuple->End_Group_Handle = group_end;
                         tuples_len += sizeof(tuple->End_Group_Handle);
-                        att_db_attribute_value_read(&context->att_db_info, tuple->Attribute_Handle, 0, attribute_value_len, tuple->Attribute_Value);
+                        memcpy(tuple->Attribute_Value, attribute_value, attribute_value_len);
                         tuples_len += attribute_value_len;
                         if((tuple->End_Group_Handle != received_pdu->parameters.read_by_group_type_req.Ending_Handle)
                             && (tuple->End_Group_Handle != 0xFFFF)) {
@@ -354,6 +355,7 @@ static void att_server_state_transaction_ongoing_ind_can_send_now(att_bearer_t *
             uint8_t tuples_len = 0;
             uint16_t Attribute_Handle = 0;
             uint16_t attribute_value_len = 0;
+            uint8_t *attribute_value = NULL;
 
             for(;;) {
                 if(att_db_attribute_find_by_type(&context->att_db_info, Starting_Handle
@@ -363,7 +365,7 @@ static void att_server_state_transaction_ongoing_ind_can_send_now(att_bearer_t *
                     
                     // If the attribute value is longer than (ATT_MTU - 4) or 253 octets, whichever is
                     // smaller, then the first (ATT_MTU - 4) or 253 octets shall be included in this response.
-                    att_db_attribute_value_info_read(&context->att_db_info, Attribute_Handle, &attribute_value_len, NULL);
+                    att_db_attribute_value_info_get(&context->att_db_info, Attribute_Handle, &attribute_value_len, &attribute_value);
                     if((attribute_value_len > 253)) {
                         attribute_value_len = 253;
                     }
@@ -381,7 +383,7 @@ static void att_server_state_transaction_ongoing_ind_can_send_now(att_bearer_t *
                         // TODO: permissions checkout
                         tuple->Attribute_Handle = Attribute_Handle;
                         tuples_len += sizeof(tuple->Attribute_Handle);
-                        att_db_attribute_value_read(&context->att_db_info, tuple->Attribute_Handle, 0, attribute_value_len, tuple->Attribute_Value);
+                        memcpy(tuple->Attribute_Value, attribute_value, attribute_value_len);
                         tuples_len += attribute_value_len;
                         if((tuple->Attribute_Handle != received_pdu->parameters.read_by_type_req.Ending_Handle)
                             && (tuple->Attribute_Handle != 0xFFFF)) {
@@ -472,9 +474,10 @@ static void att_server_state_transaction_ongoing_ind_can_send_now(att_bearer_t *
         att_read_rsp_parameter_t *att_read_rsp = &send_pdu->parameters.att_read_rsp;
         uint16_t Attribute_Handle = received_pdu->parameters.att_read_req.Attribute_Handle;
         uint16_t attribute_value_len = 0;
+        uint8_t *attribute_value = NULL;
 
         // TODO: permissions checkout
-        att_db_attribute_value_info_read(&context->att_db_info, Attribute_Handle, &attribute_value_len, NULL);
+        att_db_attribute_value_info_get(&context->att_db_info, Attribute_Handle, &attribute_value_len, &attribute_value);
         DBG_IPRINTF("Attribute_Handle=0x%x attribute_value_len=0x%x\n", Attribute_Handle, attribute_value_len);
         if(attribute_value_len > (att_mtu - 1)) {
             attribute_value_len = att_mtu - 1;
@@ -482,7 +485,7 @@ static void att_server_state_transaction_ongoing_ind_can_send_now(att_bearer_t *
         if(attribute_value_len) {
             send_pdu->Attribute_Opcode = ATT_READ_RSP_OPCODE;
             send_pdu_len += sizeof(send_pdu->Attribute_Opcode);
-            att_db_attribute_value_read(&context->att_db_info, Attribute_Handle, 0, attribute_value_len, att_read_rsp->Attribute_Value);
+            memcpy(att_read_rsp->Attribute_Value, attribute_value, attribute_value_len);
             send_pdu_len += attribute_value_len;
         }
         else {
@@ -499,9 +502,10 @@ static void att_server_state_transaction_ongoing_ind_can_send_now(att_bearer_t *
         att_read_blob_rsp_parameter_t *att_read_blob_rsp = &send_pdu->parameters.att_read_blob_rsp;
         att_read_blob_req_parameter_t *att_read_blob_req = &received_pdu->parameters.att_read_blob_req;
         uint16_t attribute_value_len = 0;
+        uint8_t *attribute_value = NULL;
 
         // TODO: permissions checkout
-        att_db_attribute_value_info_read(&context->att_db_info, att_read_blob_req->Attribute_Handle, &attribute_value_len, NULL);
+        att_db_attribute_value_info_get(&context->att_db_info, att_read_blob_req->Attribute_Handle, &attribute_value_len, &attribute_value);
         // If the attribute value is longer than (Value Offset + ATT_MTU-1) then (ATT_MTU-1) octets from 
         // Value Offset shall be included in this response.
         if(attribute_value_len > (att_read_blob_req->Value_Offset + att_mtu - 1)) {
@@ -513,7 +517,7 @@ static void att_server_state_transaction_ongoing_ind_can_send_now(att_bearer_t *
         if(attribute_value_len) {
             send_pdu->Attribute_Opcode = ATT_READ_BLOB_RSP_OPCODE;
             send_pdu_len += sizeof(send_pdu->Attribute_Opcode);
-            att_db_attribute_value_read(&context->att_db_info, att_read_blob_req->Attribute_Handle, att_read_blob_req->Value_Offset, attribute_value_len, att_read_blob_rsp->Part_Attribute_Value);
+            memcpy(att_read_blob_rsp->Part_Attribute_Value, attribute_value + att_read_blob_req->Value_Offset, attribute_value_len);
             send_pdu_len += attribute_value_len;
         }
         else {
@@ -544,7 +548,7 @@ static void att_server_state_transaction_ongoing_ind_can_send_now(att_bearer_t *
                 , received_pdu->parameters.find_by_type_value_req.Ending_Handle
                 , received_pdu->parameters.find_by_type_value_req.Attribute_Type
                 , &Attribute_Handle)) {
-                att_db_attribute_value_info_read(&context->att_db_info, Attribute_Handle, &attribute_value_len, &attribute_value);
+                att_db_attribute_value_info_get(&context->att_db_info, Attribute_Handle, &attribute_value_len, &attribute_value);
                 if((attribute_value_len == src_attribute_value_len) 
                     && !memcmp(received_pdu->parameters.find_by_type_value_req.Attribute_Value, attribute_value, attribute_value_len)) {
                     if((tuples_len + sizeof(*tuple)) > (att_mtu - 1)) {

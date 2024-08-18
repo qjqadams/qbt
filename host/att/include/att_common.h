@@ -7,7 +7,6 @@
 #include "gap_ui.h"
 #include "l2cap_ui.h"
 #include "att_events.h"
-#include "att_db_ui.h"
 
 // The default key size is 16 bytes.
 // By default, no authorization is required for attributes.
@@ -28,6 +27,27 @@
 #define ATT_MTU_DEFAULT  (23)
 #define ATT_CHANNEL_MTU  (256)
 #define EATT_BEARER_NUM  (4)
+
+#define ATT_ATTRIBUTE_MAX_HANDLE  (256)
+#define ATT_GROUP_TYPE_MAX_NUM  (8)
+
+typedef void (*att_attribute_changed_cb)(uint16_t att_handle, void *param);
+
+typedef struct att_attribute_s {
+    uuid16_t type;
+    uint8_t permissions;
+    uint8_t value_len;
+    uint8_t *value;
+    att_attribute_changed_cb changed_cb;
+    void *cb_param;
+} __attribute__((packed)) att_attribute_t;
+
+typedef struct att_db_info_u {
+    att_attribute_t data_base[ATT_ATTRIBUTE_MAX_HANDLE + 1];
+    uint16_t cur_max_handle;
+    uuid16_t group_type[ATT_GROUP_TYPE_MAX_NUM];
+    uint16_t group_type_num;
+} att_db_info_t;
 
 typedef enum att_bearer_type_e {
     ATT_BEARER_NULL,
