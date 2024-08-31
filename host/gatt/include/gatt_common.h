@@ -38,15 +38,21 @@
 #define GATT_CHARACTERISTIC_PROPERTIES_AUTHENTICATED_SIGNED_WRITES_MASK  (0x40)
 #define GATT_CHARACTERISTIC_PROPERTIES_EXTENDED_PROPERTIES_MASK  (0x80)
 
+#define GATT_SERVER_KEY_CHARACTERISTIC_MAX_NUM  (16)
+
+typedef void (*gatt_server_characteristic_value_written_cb_t)(uint8_t *value, uint8_t value_len, void *param);
+
+typedef struct gatt_server_key_characteristic_s {
+    uint8_t written;  // true: characteristic被写啦  false: characteristic未被写
+    uint16_t characteristic_value_handle;
+    uint16_t cccd_handle;
+    gatt_server_characteristic_value_written_cb_t cb;
+    void *param;
+} gatt_server_key_characteristic_t;
+
 typedef struct gatt_service_definition_value_s {
     uuid16_t Service_UUID;
 } __attribute__((packed)) gatt_service_definition_value_t;
-
-typedef struct gatt_include_definition_value_s {
-    uuid16_t Included_Service_Attribute_Handle;
-    uint16_t End_Group_Handle;
-    uint16_t Service_UUID;
-} __attribute__((packed)) gatt_include_definition_value_t;
 
 typedef struct gatt_characteristic_declaration_value_s {
     uint8_t Characteristic_Properties;
@@ -54,13 +60,31 @@ typedef struct gatt_characteristic_declaration_value_s {
     uuid16_t Characteristic_UUID;
 } __attribute__((packed)) gatt_characteristic_declaration_value_t;
 
+typedef struct service_change_value_s {
+    uint16_t start_of_range;
+    uint16_t end_of_range;
+} __attribute__((packed)) service_change_value_t;
+
+typedef struct client_supported_features_value_s {
+    uint8_t value;
+} __attribute__((packed)) client_supported_features_value_t;
+
+typedef struct database_hash_value_s {
+    uint8_t value[16];
+} __attribute__((packed)) database_hash_value_t;
+
+typedef struct server_supported_features_value_s {
+    uint8_t value;
+} __attribute__((packed)) server_supported_features_value_t;
+
+
 typedef struct gatt_characteristic_extended_properties_value_s {
     uint16_t Reliable_Write : 1;
     uint16_t Writable_Auxiliaries : 1;
     uint16_t : 14;
 } __attribute__((packed)) gatt_characteristic_extended_properties_value_t;
 
-typedef uint8_t gatt_characteristic_user_description_value_tuple_t;
+typedef uint8_t *gatt_characteristic_user_description_value_t;
 
 typedef struct gatt_client_characteristic_configuration_value_s {
     uint16_t Notification : 1;
@@ -83,8 +107,35 @@ typedef struct gatt_characteristic_presentation_format_value_s {
 
 typedef uint16_t gatt_characteristic_aggregate_format_vuale_tuple_t;
 
+typedef struct gatt_server_context_s {
+    uint8_t att_context_handle;
+    uint8_t characteristics_num;
+    gatt_server_key_characteristic_t characteristics[GATT_SERVER_KEY_CHARACTERISTIC_MAX_NUM];
+    // DEFINED GENERIC ATTRIBUTE PROFILE SERVICE
+    gatt_service_definition_value_t server_definition;
+    // Service Changed declaration
+    gatt_characteristic_declaration_value_t service_changed_declaration;
+    service_change_value_t service_changed;
+    gatt_client_characteristic_configuration_value_t sevice_change_ccc;
+    // Client Supported Features declaration
+    gatt_characteristic_declaration_value_t client_supported_features_declaration;
+    client_supported_features_value_t client_supported_features;
+    // Database Hash declaration
+    gatt_characteristic_declaration_value_t database_hash_declaration;
+    database_hash_value_t database_hash;
+    // Server Supported Features declaration
+    gatt_characteristic_declaration_value_t server_supported_features_declaration;
+    server_supported_features_value_t server_supported_features;
+} gatt_server_context_t;
+
+typedef struct gatt_include_definition_value_s {
+    uuid16_t Included_Service_Attribute_Handle;
+    uint16_t End_Group_Handle;
+    uint16_t Service_UUID;
+} __attribute__((packed)) gatt_include_definition_value_t;
+
 typedef struct gatt_characteristic_descriptor_param_s {
-    uint8_t permissions;
+    uint8_t permissions;  // 仅当characteristic_user_description时使用
     uint8_t len;
     uint8_t *value_addr;
 } gatt_characteristic_descriptor_param_t;

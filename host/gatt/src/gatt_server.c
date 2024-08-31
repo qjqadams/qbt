@@ -1,0 +1,268 @@
+#include <stddef.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <string.h>
+#define DBG_LEVEL  (DBG_LEVEL_INFO)
+#include "debug_log.h"
+#include "gatt_internal.h"
+
+static uint8_t gatt_server_handle_alloc(gatt_server_context_t *context, uint8_t *gatt_server_handle)
+{
+    uint8_t i = 0;
+
+    if(context && gatt_server_handle) {
+        for(i = 0; i < GATT_SERVER_MAX_NUM; i++) {
+            if(gatt_context.server_contexts[i] == context) {
+                DBG_EPRINTF("context=0x%x already created!!!\n", context);
+                return false;
+            }
+        }
+        for(i = 0; i < GATT_SERVER_MAX_NUM; i++) {
+            if(!gatt_context.server_contexts[i]) {
+                gatt_context.server_contexts[i] = context;
+                gatt_server_handle[0] = i;
+                return true;
+            }
+        }
+    }
+    DBG_EPRINTF("att_handle_alloc failed!!! context=0x%x\n", context);
+    return false;
+}
+
+#if 0
+static void gatt_server_handle_free(uint8_t gatt_server_handle)
+{
+    if((gatt_server_handle < GATT_SERVER_MAX_NUM) && (gatt_context.server_contexts[i])) {
+        gatt_context.server_contexts[i] = NULL;
+    }
+    else {
+        DBG_EPRINTF("gatt_server_handle=0x%x GATT_SERVER_MAX_NUM=0x%x gatt_server_context=0x%x\n", gatt_server_handle, GATT_SERVER_MAX_NUM, gatt_context.server_contexts[i]);
+    }
+}
+#endif
+
+gatt_server_context_t *gatt_server_context_get(uint8_t gatt_server_handle)
+{
+    if((gatt_server_handle < GATT_SERVER_MAX_NUM) && gatt_context.server_contexts[gatt_server_handle]) {
+        return gatt_context.server_contexts[gatt_server_handle];
+    }
+    DBG_EPRINTF("gatt_server_handle=0x%x does not exist!!!\n", gatt_server_handle);
+    return NULL;
+}
+
+gatt_server_context_t *gatt_server_context_get_by_key_characteristic(gatt_server_key_characteristic_t *characteristic)
+{
+    uint8_t i = 0;
+
+    for(i = 0; i < GATT_SERVER_MAX_NUM; i++) {
+        if(gatt_context.server_contexts[i] && (characteristic >= gatt_context.server_contexts[i]->characteristics) && (characteristic <= &gatt_context.server_contexts[i]->characteristics[GATT_SERVER_KEY_CHARACTERISTIC_MAX_NUM])) {
+            return gatt_context.server_contexts[i];
+        }
+        
+    }
+    DBG_EPRINTF("characteristic=0x%x does not exist!!!\n", characteristic);
+    return NULL;
+}
+
+static void gatt_server_try_to_handle_key_characteristic(gatt_server_context_t *context)
+{
+    gatt_client_characteristic_configuration_value_t *cccd = NULL;
+    uint8_t i;
+
+    for(i = 0; i < context->characteristics_num; i++) {
+        if(context->characteristics[i].written) {
+            att_db_attribute_value_info_get(context->att_context_handle, context->characteristics[i].cccd_handle, NULL, (uint8_t **)&cccd);
+        }
+        if(cccd->Indication) {
+            // TODO: att indication
+        }
+    }
+}
+
+static void gatt_server_attribute_written_cb(uint16_t att_handle, void *param)
+{
+    gatt_server_context_t *context = param;
+    uint8_t i = 0;
+    
+    DBG_IPRINTF("gatt_server_attribute_written_cb: att_handle=0x%x\r\n", att_handle);
+    // 是否是key characteristic被写
+    for(i = 0; i < context->characteristics_num; i++) {
+        if(context->characteristics[i].characteristic_value_handle == att_handle) {
+            context->characteristics[i].written = true;  // 记下characteristics已被写
+            gatt_server_try_to_handle_key_characteristic(context);
+            return;
+        }
+    }
+}
+
+static void gatt_server_key_characteristic_add(gatt_server_context_t *context, uint16_t characteristic_value_handle, uint16_t cccd_handle, gatt_server_characteristic_value_written_cb_t cb, void *param)
+{
+    if(context->characteristics_num < GATT_SERVER_KEY_CHARACTERISTIC_MAX_NUM) {
+        context->characteristics[context->characteristics_num].characteristic_value_handle = characteristic_value_handle;
+        context->characteristics[context->characteristics_num].cccd_handle = cccd_handle;
+        context->characteristics[context->characteristics_num].cb = cb;
+        context->characteristics[context->characteristics_num].param = param;
+        context->characteristics_num++;
+    }
+    else {
+        DBG_EPRINTF("failed! characteristics_num=0x%x >= GATT_SERVER_KEY_CHARACTERISTIC_MAX_NUM=0x%x\r\n", context->characteristics_num, GATT_SERVER_KEY_CHARACTERISTIC_MAX_NUM);
+    }
+}
+
+uint16_t gatt_permary_service_define(uint8_t gatt_server_handle, gatt_service_definition_value_t *definition_value)
+{
+    gatt_server_context_t *context = NULL;
+
+    context = gatt_server_context_get(gatt_server_handle);
+    return att_db_attribute_add(context->att_context_handle, UUID16_PRIMARY_SERVICE, ATT_PERMISSIONS_READABLE, sizeof(gatt_service_definition_value_t), (uint8_t *)definition_value, NULL, NULL);
+}
+
+uint16_t gatt_include_define(uint8_t gatt_server_handle, gatt_include_definition_value_t *definition_value)
+{
+    gatt_server_context_t *context = NULL;
+
+    context = gatt_server_context_get(gatt_server_handle);
+    return att_db_attribute_add(context->att_context_handle, UUID16_PRIMARY_SERVICE, ATT_PERMISSIONS_READABLE, sizeof(gatt_include_definition_value_t), (uint8_t *)definition_value, NULL, NULL);
+}
+
+uint16_t gatt_characteristic_definition(uint8_t gatt_server_handle, gatt_characteristic_declaration_value_t *declaration_value, uint8_t *characteristic_value, uint16_t characteristic_value_len
+    , uint8_t characteristic_value_permissions, gatt_server_characteristic_value_written_cb_t written_cb, void *cb_param, uint8_t descriptors_types, gatt_characteristic_descriptor_param_t *descriptors_param)
+{
+    gatt_server_context_t *context = NULL;
+    uint16_t characteristic_handle = 0;
+    uint16_t characteristic_value_handle = 0;
+    uint16_t cccd_handle = 0;
+
+    context = gatt_server_context_get(gatt_server_handle);
+    // characteristic declaration
+    characteristic_handle = att_db_attribute_add(context->att_context_handle, UUID16_CHARACTERISTIC, ATT_PERMISSIONS_READABLE, sizeof(gatt_characteristic_declaration_value_t), (uint8_t *)declaration_value, NULL, NULL);
+    // characteristic value
+    characteristic_value_handle = att_db_attribute_add(context->att_context_handle, declaration_value->Characteristic_UUID, characteristic_value_permissions, characteristic_value_len, characteristic_value, gatt_server_attribute_written_cb, context);
+    declaration_value->Characteristic_Value_Attribute_Handle = characteristic_value_handle;  // 设置characteristic_value_handle
+    // characteristic descriptors
+    if(descriptors_types & GATT_DESCRIPTOR_TYPE_CHARACTERISTIC_EXTENDED_PROPERTIES_MASK) {
+        att_db_attribute_add(context->att_context_handle, UUID16_CHARACTERISTIC_EXTENDED_PROPERTIES, ATT_PERMISSIONS_READABLE, sizeof(gatt_characteristic_extended_properties_value_t), descriptors_param->value_addr, NULL, NULL);
+        descriptors_param++;
+    }
+    if(descriptors_types & GATT_DESCRIPTOR_TYPE_CHARACTERISTIC_USER_DESCRIPTION_MASK) {
+        att_db_attribute_add(context->att_context_handle, UUID16_CHARACTERISTIC_USER_DESCRIPTION, descriptors_param->permissions, descriptors_param->len, descriptors_param->value_addr, NULL, NULL);
+        descriptors_param++;
+    }
+    if(descriptors_types & GATT_DESCRIPTOR_TYPE_CLIENT_CHARACTERISTIC_CONFIGURATION) {
+        cccd_handle = att_db_attribute_add(context->att_context_handle, UUID16_CLIENT_CHARACTERISTIC_CONFIGURATION, ATT_PERMISSIONS_READABLE | ATT_PERMISSIONS_WRITEABLE | ATT_PERMISSIONS_AUTHENTICATION, sizeof(gatt_client_characteristic_configuration_value_t), descriptors_param->value_addr, NULL, NULL);
+        descriptors_param++;
+    }
+    if(descriptors_types & GATT_DESCRIPTOR_TYPE_SERVER_CHARACTERISTIC_CONFIGURATION) {
+        att_db_attribute_add(context->att_context_handle, UUID16_SERVER_CHARACTERISTIC_CONFIGURATION, ATT_PERMISSIONS_READABLE | ATT_PERMISSIONS_WRITEABLE | ATT_PERMISSIONS_AUTHENTICATION, sizeof(gatt_server_characteristic_configuration_value_t), descriptors_param->value_addr, NULL, NULL);
+        descriptors_param++;
+    }
+    if(descriptors_types & GATT_DESCRIPTOR_TYPE_CHARACTERISTIC_PRESENTATION_FORMAT) {
+        att_db_attribute_add(context->att_context_handle, UUID16_CHARACTERISTIC_PRESENTATION_FORMAT, ATT_PERMISSIONS_READABLE, sizeof(gatt_characteristic_presentation_format_value_t), descriptors_param->value_addr, NULL, NULL);
+        descriptors_param++;
+    }
+    if(descriptors_types & GATT_DESCRIPTOR_TYPE_CHARACTERISTIC_AGGREGATE_FORMAT) {
+        att_db_attribute_add(context->att_context_handle, UUID16_CHARACTERISTIC_AGGREGATE_FORMAT, ATT_PERMISSIONS_READABLE, descriptors_param->len, descriptors_param->value_addr, NULL, NULL);
+        descriptors_param++;
+    }
+    if(written_cb || cccd_handle) {
+        gatt_server_key_characteristic_add(context, characteristic_value_handle, cccd_handle, written_cb, cb_param);
+    }
+    return characteristic_handle;
+}
+
+static void gatt_server_client_supported_features_written_cb(uint8_t *value, uint8_t value_len, void *param)
+{
+    DBG_IPRINTF("client_supported_features_written\r\n");
+}
+
+static void gatt_service_add(uint8_t gatt_server_handle)
+{
+    gatt_server_context_t *context = NULL;
+    gatt_characteristic_descriptor_param_t descriptors_param[1];
+
+    context = gatt_server_context_get(gatt_server_handle);
+    // add att group type
+    att_db_attribute_group_type_add(context->att_context_handle, UUID16_PRIMARY_SERVICE);
+    att_db_attribute_group_type_add(context->att_context_handle, UUID16_SECONDARY_SERVICE);
+    att_db_attribute_group_type_add(context->att_context_handle, UUID16_CHARACTERISTIC);
+
+    context->server_definition.Service_UUID = UUID16_GENERIC_ATTRIBUTE_SERVICE;
+    gatt_permary_service_define(gatt_server_handle, &context->server_definition);
+    // Service Changed declaration
+    context->service_changed_declaration.Characteristic_Properties = GATT_CHARACTERISTIC_PROPERTIES_INDICATE;
+    context->service_changed_declaration.Characteristic_UUID = UUID16_SERVICE_CHANGED;
+    descriptors_param[0].value_addr = (uint8_t *)&context->sevice_change_ccc;
+    descriptors_param[0].len = sizeof(context->sevice_change_ccc);
+    gatt_characteristic_definition(
+        gatt_server_handle,
+        &context->service_changed_declaration,
+        (uint8_t *)&context->service_changed,
+        sizeof(context->service_changed),
+        ATT_PERMISSIONS_INDICATION,
+        NULL, NULL,
+        GATT_DESCRIPTOR_TYPE_CLIENT_CHARACTERISTIC_CONFIGURATION, descriptors_param
+    );
+    // Client Supported Features declaration
+    context->client_supported_features_declaration.Characteristic_Properties = GATT_CHARACTERISTIC_PROPERTIES_READ | GATT_CHARACTERISTIC_PROPERTIES_WRITE;
+    context->client_supported_features_declaration.Characteristic_UUID = UUID16_CLIENT_SUPPORTED_FEATURES;
+    gatt_characteristic_definition(
+        gatt_server_handle,
+        &context->client_supported_features_declaration,
+        (uint8_t *)&context->client_supported_features,
+        sizeof(context->client_supported_features),
+        ATT_PERMISSIONS_READABLE | ATT_PERMISSIONS_WRITEABLE,
+        gatt_server_client_supported_features_written_cb, context,
+        GATT_DESCRIPTOR_TYPE_NULL, NULL
+    );
+    // Database Hash declaration
+    context->database_hash_declaration.Characteristic_Properties = GATT_CHARACTERISTIC_PROPERTIES_READ;
+    context->database_hash_declaration.Characteristic_UUID = UUID16_DATABASE_HASH;
+    gatt_characteristic_definition(
+        gatt_server_handle,
+        &context->database_hash_declaration,
+        (uint8_t *)&context->database_hash,
+        sizeof(context->database_hash),
+        ATT_PERMISSIONS_READABLE,
+        NULL, NULL,
+        GATT_DESCRIPTOR_TYPE_NULL, NULL
+    );
+    // Server Supported Features declaration
+    context->server_supported_features_declaration.Characteristic_Properties = GATT_CHARACTERISTIC_PROPERTIES_READ;
+    context->server_supported_features_declaration.Characteristic_UUID = UUID16_SERVER_SUPPORTED_FEATURES;
+    gatt_characteristic_definition(
+        gatt_server_handle,
+        &context->server_supported_features_declaration,
+        (uint8_t *)&context->server_supported_features,
+        sizeof(context->server_supported_features),
+        ATT_PERMISSIONS_READABLE,
+        NULL, NULL,
+        GATT_DESCRIPTOR_TYPE_NULL, NULL
+    );
+}
+
+void gatt_server_alloc(uint8_t *gatt_server_handle, gatt_server_context_t *context)
+{
+    if(gatt_server_handle_alloc(context, gatt_server_handle)) {
+        return;
+    }
+    DBG_EPRINTF("context=0x%x alloc failed!!!\n", context);
+}
+
+void gatt_server_init(uint8_t gatt_server_handle, uint8_t att_context_handle)
+{
+    gatt_server_context_t *context = NULL;
+    
+    context = gatt_server_context_get(gatt_server_handle);
+    memset(context, 0, sizeof(gatt_server_context_t));
+    context->characteristics_num = 0;
+    context->att_context_handle = att_context_handle;
+    gatt_service_add(gatt_server_handle);
+}
+
+void gatt_server_characteristic_update(uint8_t gatt_server_handle, uint16_t att_handle, uint8_t *value, uint16_t value_len)
+{
+    gatt_server_context_t *context = NULL;
+    
+    context = gatt_server_context_get(gatt_server_handle);
+    att_db_attribute_value_update(context->att_context_handle, att_handle, value, value_len);
+}

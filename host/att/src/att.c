@@ -106,6 +106,17 @@ static uint8_t att_handle_get(att_context_t *context, uint8_t *att_handle)
 }
 #endif
 
+static void att_pdu_send(att_bearer_t *bearer, att_pdu_t *pdu, uint16_t pdu_len)
+{
+    if(bearer->send_ready && bearer->can_send_cb_ready && pdu && pdu_len) {
+        bearer->send_ready = false;
+        l2cap_packet_send(&bearer->channel, (uint8_t *)pdu, pdu_len);
+    }
+    else {
+        DBG_EPRINTF("send_ready=0x%x can_send_cb_ready=0x%x pdu=0x%x pdu_len=0x%x\n", bearer->send_ready, bearer->can_send_cb_ready, pdu, pdu_len);
+    }
+}
+
 static void att_l2cap_sent_cb(void *param)
 {
     att_bearer_t *bearer = param;
@@ -151,8 +162,8 @@ static void att_can_send_internal_async_cb(void *param)
 {
     att_can_send_notification_internal_node_t *notification_internal_node = param;
 
+    notification_internal_node->bearer->can_send_cb_ready = true;
     notification_internal_node->cb(notification_internal_node->param);
-    notification_internal_node->bearer->can_send_cb_ready = false;
     att_try_to_call_next_can_sand_notification();
 }
 
@@ -174,11 +185,13 @@ static void att_try_to_call_next_can_sand_notification(void)
     att_bearer_t *bearer = NULL;
     uint8_t i = 0;
 
+    DBG_IPRINTF("att_try_to_call_next_can_sand_notification start\n");
     // 先看内部的notification_internal_list
     notification_internal_node = (att_can_send_notification_internal_node_t *)att_notification_internal_list;
     while(notification_internal_node) {
         bearer = notification_internal_node->bearer;
         if(bearer->send_ready && bearer->can_send_cb_ready) {
+            DBG_IPRINTF("send_ready=0x%x can_send_cb_ready=0x%x\n", bearer->send_ready, bearer->can_send_cb_ready);
             break;
         }
         notification_internal_node = (att_can_send_notification_internal_node_t *)notification_internal_node->next;
@@ -187,6 +200,7 @@ static void att_try_to_call_next_can_sand_notification(void)
         remove_node_form_list(&att_notification_internal_list, (node_t *)notification_internal_node);
         bearer->can_send_cb_ready = false;
         // Asynchronous call required
+        DBG_IPRINTF("att_can_send_internal_async_cb\r\n");
         port_async_call_func(att_can_send_internal_async_cb, notification_internal_node);
     }
     else {
@@ -219,6 +233,7 @@ static void att_try_to_call_next_can_sand_notification(void)
             bearer->can_send_cb_ready = false;
             selected_bearer = bearer;
             // Asynchronous call required
+            DBG_IPRINTF("att_can_send_async_cb\r\n");
             port_async_call_func(att_can_send_async_cb, notification_node);
         }
     }
@@ -236,11 +251,13 @@ static void att_server_can_send_notification_cb(void *param)
 {
     att_bearer_t *bearer = param;
 
+    DBG_IPRINTF("att_server_can_send_notification_cb\n");
     fsm_indication(&bearer->server_fsm, ATT_SERVER_IND_CAN_SEND_NOW, &bearer->server_ind_param.l2cap_can_send_now);
 }
 
 static void att_server_state_idle_ind_pdu_received(att_bearer_t *bearer, att_server_ind_pdu_received_t *att_server_ind_param)
 {
+    DBG_IPRINTF("att_server_state_idle_ind_pdu_received\n");
     if(att_server_ind_param->att_pdu->Attribute_Opcode == ATT_WRITE_CMD_OPCODE) {
 
     }
@@ -248,13 +265,13 @@ static void att_server_state_idle_ind_pdu_received(att_bearer_t *bearer, att_ser
         
     }
     else {
+        fsm_state_change(&bearer->server_fsm, ATT_SERVER_STATE_TRANSACTION_ONGOING);
         bearer->server_ind_param.l2cap_can_send_now.receive_pdu = att_server_ind_param->att_pdu;
         bearer->server_ind_param.l2cap_can_send_now.receive_pdu_len = att_server_ind_param->att_pdu_len;
         bearer->server_notification_node.bearer = bearer;
         bearer->server_notification_node.cb = att_server_can_send_notification_cb;
         bearer->server_notification_node.param = bearer;
         att_can_send_notification_internal_add(&bearer->server_notification_node);
-        fsm_state_change(&bearer->server_fsm, ATT_SERVER_STATE_TRANSACTION_ONGOING);
     }
 }
 
@@ -277,6 +294,7 @@ static void att_server_state_transaction_ongoing_ind_can_send_now(att_bearer_t *
             uint8_t tuples_len = 0;
             uint16_t group_start = 0;
             uint16_t group_end = 0;
+            att_attribute_t *attribute = NULL;
             uint16_t attribute_value_len = 0;
             uint8_t *attribute_value = NULL;
 
@@ -288,7 +306,9 @@ static void att_server_state_transaction_ongoing_ind_can_send_now(att_bearer_t *
 
                     // If the attribute value is longer than (ATT_MTU - 6) or 251 octets, whichever is smaller, then
                     // the first (ATT_MTU - 6) or 251 octets shall be included in this response.
-                    att_db_attribute_value_info_get(&context->att_db_info, group_start, &attribute_value_len, &attribute_value);
+                    attribute = att_db_attribute_get(&context->att_db_info, group_start);
+                    attribute_value_len = attribute->value_len;
+                    attribute_value = attribute->value;
                     if((attribute_value_len > 251)) {
                         attribute_value_len = 251;
                     }
@@ -339,7 +359,7 @@ static void att_server_state_transaction_ongoing_ind_can_send_now(att_bearer_t *
                 send_pdu->parameters.error_rsp.Error_Code = ATT_ERR_CODE_ATTRIBUTE_NOT_FOUND;
                 send_pdu_len += sizeof(send_pdu->parameters.error_rsp);
             }
-            l2cap_packet_send(&bearer->channel, (uint8_t *)send_pdu, send_pdu_len);
+            att_pdu_send(bearer, send_pdu, send_pdu_len);
         }
         else {
             // TODO: send error
@@ -354,6 +374,7 @@ static void att_server_state_transaction_ongoing_ind_can_send_now(att_bearer_t *
             uint16_t Starting_Handle = received_pdu->parameters.read_by_type_req.Starting_Handle;
             uint8_t tuples_len = 0;
             uint16_t Attribute_Handle = 0;
+            att_attribute_t *attribute = NULL;
             uint16_t attribute_value_len = 0;
             uint8_t *attribute_value = NULL;
 
@@ -365,7 +386,9 @@ static void att_server_state_transaction_ongoing_ind_can_send_now(att_bearer_t *
                     
                     // If the attribute value is longer than (ATT_MTU - 4) or 253 octets, whichever is
                     // smaller, then the first (ATT_MTU - 4) or 253 octets shall be included in this response.
-                    att_db_attribute_value_info_get(&context->att_db_info, Attribute_Handle, &attribute_value_len, &attribute_value);
+                    attribute = att_db_attribute_get(&context->att_db_info, Attribute_Handle);
+                    attribute_value_len = attribute->value_len;
+                    attribute_value = attribute->value;
                     if((attribute_value_len > 253)) {
                         attribute_value_len = 253;
                     }
@@ -414,7 +437,7 @@ static void att_server_state_transaction_ongoing_ind_can_send_now(att_bearer_t *
                 send_pdu->parameters.error_rsp.Error_Code = ATT_ERR_CODE_ATTRIBUTE_NOT_FOUND;
                 send_pdu_len += sizeof(send_pdu->parameters.error_rsp);
             }
-            l2cap_packet_send(&bearer->channel, (uint8_t *)send_pdu, send_pdu_len);
+            att_pdu_send(bearer, send_pdu, send_pdu_len);
         }
         else {
             // TODO: send error
@@ -468,16 +491,19 @@ static void att_server_state_transaction_ongoing_ind_can_send_now(att_bearer_t *
             send_pdu->parameters.error_rsp.Error_Code = ATT_ERR_CODE_ATTRIBUTE_NOT_FOUND;
             send_pdu_len += sizeof(send_pdu->parameters.error_rsp);
         }
-        l2cap_packet_send(&bearer->channel, (uint8_t *)send_pdu, send_pdu_len);
+        att_pdu_send(bearer, send_pdu, send_pdu_len);
     }
     else if(received_pdu->Attribute_Opcode == ATT_READ_REQ_OPCODE) {
         att_read_rsp_parameter_t *att_read_rsp = &send_pdu->parameters.att_read_rsp;
         uint16_t Attribute_Handle = received_pdu->parameters.att_read_req.Attribute_Handle;
+        att_attribute_t *attribute = NULL;
         uint16_t attribute_value_len = 0;
         uint8_t *attribute_value = NULL;
 
         // TODO: permissions checkout
-        att_db_attribute_value_info_get(&context->att_db_info, Attribute_Handle, &attribute_value_len, &attribute_value);
+        attribute = att_db_attribute_get(&context->att_db_info, Attribute_Handle);
+        attribute_value_len = attribute->value_len;
+        attribute_value = attribute->value;
         DBG_IPRINTF("Attribute_Handle=0x%x attribute_value_len=0x%x\n", Attribute_Handle, attribute_value_len);
         if(attribute_value_len > (att_mtu - 1)) {
             attribute_value_len = att_mtu - 1;
@@ -496,16 +522,19 @@ static void att_server_state_transaction_ongoing_ind_can_send_now(att_bearer_t *
             send_pdu->parameters.error_rsp.Error_Code = ATT_ERR_CODE_INVALID_HANDLE;
             send_pdu_len += sizeof(send_pdu->parameters.error_rsp);
         }
-        l2cap_packet_send(&bearer->channel, (uint8_t *)send_pdu, send_pdu_len);
+        att_pdu_send(bearer, send_pdu, send_pdu_len);
     }
     else if(received_pdu->Attribute_Opcode == ATT_READ_BLOB_REQ_OPCODE) {
         att_read_blob_rsp_parameter_t *att_read_blob_rsp = &send_pdu->parameters.att_read_blob_rsp;
         att_read_blob_req_parameter_t *att_read_blob_req = &received_pdu->parameters.att_read_blob_req;
+        att_attribute_t *attribute = NULL;
         uint16_t attribute_value_len = 0;
         uint8_t *attribute_value = NULL;
 
         // TODO: permissions checkout
-        att_db_attribute_value_info_get(&context->att_db_info, att_read_blob_req->Attribute_Handle, &attribute_value_len, &attribute_value);
+        attribute = att_db_attribute_get(&context->att_db_info, att_read_blob_req->Attribute_Handle);
+        attribute_value_len = attribute->value_len;
+        attribute_value = attribute->value;
         // If the attribute value is longer than (Value Offset + ATT_MTU-1) then (ATT_MTU-1) octets from 
         // Value Offset shall be included in this response.
         if(attribute_value_len > (att_read_blob_req->Value_Offset + att_mtu - 1)) {
@@ -528,7 +557,7 @@ static void att_server_state_transaction_ongoing_ind_can_send_now(att_bearer_t *
             send_pdu->parameters.error_rsp.Error_Code = ATT_ERR_CODE_INVALID_HANDLE;
             send_pdu_len += sizeof(send_pdu->parameters.error_rsp);
         }
-        l2cap_packet_send(&bearer->channel, (uint8_t *)send_pdu, send_pdu_len);
+        att_pdu_send(bearer, send_pdu, send_pdu_len);
     }
     else if(received_pdu->Attribute_Opcode == ATT_FIND_BY_TYPE_VALUE_REQ_OPCODE) {
         att_find_by_type_value_rsp_parameter_tuple_t *tuple = send_pdu->parameters.find_by_type_value_rsp.tuple;
@@ -540,6 +569,7 @@ static void att_server_state_transaction_ongoing_ind_can_send_now(att_bearer_t *
         uint8_t tuples_len = 0;
         uint16_t Attribute_Handle = 0;
         uint16_t attribute_value_len = 0;
+        att_attribute_t *attribute = NULL;
         uint8_t *attribute_value = NULL;
         uint16_t Group_End_Handle = 0;
 
@@ -548,7 +578,9 @@ static void att_server_state_transaction_ongoing_ind_can_send_now(att_bearer_t *
                 , received_pdu->parameters.find_by_type_value_req.Ending_Handle
                 , received_pdu->parameters.find_by_type_value_req.Attribute_Type
                 , &Attribute_Handle)) {
-                att_db_attribute_value_info_get(&context->att_db_info, Attribute_Handle, &attribute_value_len, &attribute_value);
+                attribute = att_db_attribute_get(&context->att_db_info, Attribute_Handle);
+                attribute_value_len = attribute->value_len;
+                attribute_value = attribute->value;
                 if((attribute_value_len == src_attribute_value_len) 
                     && !memcmp(received_pdu->parameters.find_by_type_value_req.Attribute_Value, attribute_value, attribute_value_len)) {
                     if((tuples_len + sizeof(*tuple)) > (att_mtu - 1)) {
@@ -600,7 +632,7 @@ static void att_server_state_transaction_ongoing_ind_can_send_now(att_bearer_t *
             send_pdu->parameters.error_rsp.Error_Code = ATT_ERR_CODE_ATTRIBUTE_NOT_FOUND;
             send_pdu_len += sizeof(send_pdu->parameters.error_rsp);
         }
-        l2cap_packet_send(&bearer->channel, (uint8_t *)send_pdu, send_pdu_len);
+        att_pdu_send(bearer, send_pdu, send_pdu_len);
     }
     else {
         DBG_EPRINTF("Attribute_Opcode=0x%x is not implemented!!!\n", received_pdu->Attribute_Opcode);
@@ -638,6 +670,13 @@ static void att_gap_events_handle(gap_event_id_t event_id, void *event_param, vo
             fsm_init(&context->att_bearer.server_fsm, att_server_fsm_table, sizeof(att_server_fsm_table)/sizeof(att_server_fsm_table[0]), ATT_SERVER_STATE_IDLE, (void *)att_server_fsm_other_handle, &context->att_bearer);
         }
     }
+    else if(event_id == GAP_EVT_PERIPHERAL_DISCONNECTED) {
+        gap_evt_peripheral_disconnected_param_t *gap_event_param = event_param;
+        if(context->gap_handle == gap_event_param->peripheral_handle) {
+            context->att_bearer.bearer_type = ATT_BEARER_NULL;
+            l2cap_channel_unregister(&context->att_bearer.channel);
+        }
+    }
 }
 
 void att_can_send_notification_add(att_can_send_notification_node_t *notification_node)
@@ -651,7 +690,7 @@ void att_can_send_notification_add(att_can_send_notification_node_t *notificatio
 void att_alloc(uint8_t *att_handle, att_context_t *context)
 {
     if(att_handle_alloc(context, att_handle)) {
-        return ;
+        return;
     }
     DBG_EPRINTF("context=0x%x alloc failed!!!\n", context);
 }

@@ -3,7 +3,6 @@
 
 #include <stdint.h>
 #include "uuid_ui.h"
-#include "hci_ui.h"
 #include "gap_ui.h"
 #include "l2cap_ui.h"
 #include "att_events.h"
@@ -31,14 +30,14 @@
 #define ATT_ATTRIBUTE_MAX_HANDLE  (256)
 #define ATT_GROUP_TYPE_MAX_NUM  (8)
 
-typedef void (*att_attribute_changed_cb)(uint16_t att_handle, void *param);
+typedef void (*att_attribute_written_cb_t)(uint16_t att_handle, void *param);
 
 typedef struct att_attribute_s {
     uuid16_t type;
     uint8_t permissions;
-    uint8_t value_len;
+    uint16_t value_len;
     uint8_t *value;
-    att_attribute_changed_cb changed_cb;
+    att_attribute_written_cb_t written_cb;
     void *cb_param;
 } __attribute__((packed)) att_attribute_t;
 

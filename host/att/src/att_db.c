@@ -40,7 +40,7 @@ uint8_t att_db_attribute_is_group_handle(att_db_info_t *info, uuid16_t group_han
     return false;
 }
 
-uint16_t att_db_attribute_add(uint8_t att_context_handle, uuid16_t type, uint8_t permissions, uint16_t value_len, uint8_t *value, att_attribute_changed_cb changed_cb, void *cb_param)
+uint16_t att_db_attribute_add(uint8_t att_context_handle, uuid16_t type, uint8_t permissions, uint16_t value_len, uint8_t *value, att_attribute_written_cb_t written_cb, void *cb_param)
 {
     uint16_t ret = 0;
     att_context_t *context = NULL;
@@ -54,7 +54,7 @@ uint16_t att_db_attribute_add(uint8_t att_context_handle, uuid16_t type, uint8_t
         info->data_base[info->cur_max_handle].permissions = permissions;
         info->data_base[info->cur_max_handle].value_len = value_len;
         info->data_base[info->cur_max_handle].value = value;
-        info->data_base[info->cur_max_handle].changed_cb = changed_cb;
+        info->data_base[info->cur_max_handle].written_cb = written_cb;
         info->data_base[info->cur_max_handle].cb_param = cb_param;
         return info->cur_max_handle;
     }
@@ -63,9 +63,14 @@ uint16_t att_db_attribute_add(uint8_t att_context_handle, uuid16_t type, uint8_t
     return ret;
 }
 
-uint8_t att_db_attribute_value_info_get(att_db_info_t *info, uint16_t att_handle, uint16_t *value_len, uint8_t **value_ptr)
+uint8_t att_db_attribute_value_info_get(uint8_t att_context_handle, uint16_t att_handle, uint16_t *value_len, uint8_t **value_ptr)
 {
-    if(att_handle && (att_handle <= info->cur_max_handle)) {
+    att_context_t *context = NULL;
+    att_db_info_t *info = NULL;
+
+    context = att_context_get(att_context_handle);
+    info = &context->att_db_info;
+    if(context && att_handle && (att_handle <= info->cur_max_handle)) {
         if(value_len){
             *value_len = info->data_base[att_handle].value_len;
         }
@@ -75,21 +80,46 @@ uint8_t att_db_attribute_value_info_get(att_db_info_t *info, uint16_t att_handle
         return true;
     }
     else {
-        DBG_WPRINTF("att_handle=0x%x att_db_attribute_num=0x%x\n", att_handle, info->cur_max_handle);
+        DBG_WPRINTF("att_context_handle=0x%x context=0x%x att_handle=0x%x att_db_attribute_num=0x%x\n", att_context_handle, context, att_handle, info->cur_max_handle);
     }
     return false;
 }
 
-void att_db_attribute_value_changed(att_db_info_t *info, uint16_t att_handle)
+void att_db_attribute_value_update(uint8_t att_context_handle, uint16_t att_handle, uint8_t *value, uint16_t value_len)
 {
-    if(att_handle && (att_handle <= info->cur_max_handle) && (info->data_base[att_handle].changed_cb)) {
-        
-        info->data_base[att_handle].changed_cb(att_handle, info->data_base[att_handle].cb_param);
+    att_context_t *context = NULL;
+    att_db_info_t *info = NULL;
+
+    context = att_context_get(att_context_handle);
+    info = &context->att_db_info;
+    if(context && att_handle && (att_handle <= info->cur_max_handle) && value) {
+        info->data_base[att_handle].value_len = value_len;
+        info->data_base[att_handle].value = value;
+        if(info->data_base[att_handle].written_cb) {
+            info->data_base[att_handle].written_cb(att_handle, info->data_base[att_handle].cb_param);
+        }
     }
     else {
-        DBG_WPRINTF("att_handle=0x%x att_db_attribute_num=0x%x changed_cb=0x%x\n", att_handle, info->cur_max_handle, info->data_base[att_handle].changed_cb);
+        DBG_WPRINTF("att_context_handle=0x%x context=0x%x att_handle=0x%x att_db_attribute_num=0x%x value=0x%x\n", att_context_handle, context, att_handle, info->cur_max_handle, value);
     }
 }
+
+#if 0
+void att_db_attribute_value_written(uint8_t att_context_handle, uint16_t att_handle)
+{
+    att_context_t *context = NULL;
+    att_db_info_t *info = NULL;
+
+    context = att_context_get(att_context_handle);
+    info = &context->att_db_info;
+    if(att_handle && (att_handle <= info->cur_max_handle) && (info->data_base[att_handle].written_cb)) {
+        info->data_base[att_handle].written_cb(att_handle, info->data_base[att_handle].cb_param);
+    }
+    else {
+        DBG_WPRINTF("att_context_handle=0x%x att_handle=0x%x att_db_attribute_num=0x%x written_cb=0x%x\n", att_context_handle, att_handle, info->cur_max_handle, info->data_base[att_handle].written_cb);
+    }
+}
+#endif
 
 uint8_t att_db_attribute_permissions_get(att_db_info_t *info, uint16_t att_handle)
 {
@@ -217,4 +247,13 @@ uint8_t att_db_attribute_find(att_db_info_t *info, uint16_t Starting_Handle, uin
     }
     DBG_WPRINTF("att_db_attribute_find_by_type: fialed!!!\n");
     return false;
+}
+
+att_attribute_t *att_db_attribute_get(att_db_info_t *info, uint16_t att_handle)
+{
+    if(att_handle && (att_handle <= info->cur_max_handle)) {
+        return &info->data_base[att_handle];
+    }
+    DBG_WPRINTF("att_db_attribute_get: fialed!!! att_handle=0x%x\n", att_handle);
+    return NULL;
 }
