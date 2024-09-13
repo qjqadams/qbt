@@ -14,15 +14,15 @@ static uint8_t peripheral_handle = 0;
 static gap_peripheral_modes_t peripheral_modes = {0};
 // att
 static att_context_t att_context = {0};
-static uint8_t att_handle = 0;
+static uint8_t att_context_handle = 0;
 
 static void gap_events_handle(gap_event_id_t event_id, void *param, void *original_param)
 {
     if(event_id == GAP_EVT_OPENED) {
         DBG_IPRINTF("GAP_EVT_OPENED\n");
         gap_peripheral_create(&peripheral_handle, &peripheral_context);
-        att_alloc(&att_handle, &att_context);
-        att_init(att_handle, peripheral_handle, GAP_ROLE_PERIPHERAL);
+        att_alloc(&att_context_handle, &att_context);
+        att_init(att_context_handle, peripheral_handle, GAP_ROLE_PERIPHERAL);
         peripheral_modes.bonding_mode = GAP_BONDABLE_MODE;
         peripheral_modes.discovery_mode = GAP_GENERAL_DISCOVERABLE_MODE;
         peripheral_modes.connection_mode = GAP_UNDIRECTED_CONNECTABLE_MODE;

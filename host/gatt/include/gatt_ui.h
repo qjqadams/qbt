@@ -10,7 +10,7 @@ uint16_t gatt_characteristic_definition(uint8_t gatt_server_handle, gatt_charact
     , uint8_t characteristic_value_permissions, gatt_server_characteristic_value_written_cb_t written_cb, void *cb_param, uint8_t descriptors_types, gatt_characteristic_descriptor_param_t *descriptors_param);
 void gatt_server_alloc(uint8_t *gatt_server_handle, gatt_server_context_t *context);
 void gatt_server_init(uint8_t gatt_server_handle, uint8_t att_context_handle);
-void gatt_server_characteristic_update(uint8_t gatt_server_handle, uint16_t att_handle, uint8_t *value, uint16_t value_len);
+void gatt_server_characteristic_update(uint8_t gatt_server_handle, uint16_t Attribute_Handle, uint8_t *value, uint16_t value_len);
 void gatt_init(void);
 
 #endif  // _GATT_UI_H

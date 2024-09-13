@@ -61,7 +61,7 @@
 // ATT_ERROR_RSP_OPCODE  (0x01)
 typedef struct att_error_rsp_parameter_s {
     uint8_t Request_Opcode_In_Error;
-    uint16_t Attribut_Handle_In_Error;
+    uint16_t Attribute_Handle_In_Error;
     uint8_t Error_Code;
 } __attribute__((packed)) att_error_rsp_parameter_t;
 
@@ -178,6 +178,26 @@ typedef struct att_read_by_group_type_rsp_parameter_s {
     att_read_by_group_type_rsp_parameter_tuple_t tuple[1];
 } __attribute__((packed)) att_read_by_group_type_rsp_parameter_t;
 
+//  ATT_WRITE_REQ_OPCODE  (0x12)
+typedef struct att_write_req_parameter_s {
+    uint16_t Attribute_Handle;
+    uint8_t Attribute_Value[1];
+} __attribute__((packed)) att_write_req_parameter_t;
+
+// ATT_WRITE_RSP_OPCODE  (0x13)
+typedef struct att_write_rsp_parameter_s {
+    uint16_t Attribute_Handle;
+} __attribute__((packed)) att_write_rsp_parameter_t;
+
+typedef struct att_handle_value_ntf_parameter_s {
+    uint16_t Attribute_Handle;
+    uint8_t Attribute_Value[1];
+} __attribute__((packed)) att_handle_value_ntf_parameter_t;
+
+typedef struct att_handle_value_ind_parameter_s {
+    uint16_t Attribute_Handle;
+    uint8_t Attribute_Value[1];
+} __attribute__((packed)) att_handle_value_ind_parameter_t;
 
 typedef union att_pdu_parameters_u {
     att_error_rsp_parameter_t error_rsp;
@@ -195,6 +215,10 @@ typedef union att_pdu_parameters_u {
     att_read_blob_rsp_parameter_t att_read_blob_rsp;
     att_read_by_group_type_req_parameter_t read_by_group_type_req;
     att_read_by_group_type_rsp_parameter_t read_by_group_type_rsp;
+    att_write_req_parameter_t write_req;
+    att_write_rsp_parameter_t write_rsp;
+    att_handle_value_ntf_parameter_t handle_value_ntf;
+    att_handle_value_ind_parameter_t handle_value_ind;
 } __attribute__((packed)) att_pdu_parameters_t;
 
 typedef struct att_pdu_s {

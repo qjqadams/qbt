@@ -430,6 +430,7 @@ void hci_cmd_packet_send(hci_cmd_packet_t *cmd_packet)
     if(!hci_context.hci_send_busy && ((uint8_t *)cmd_packet == &hci_context.send_buffer[HCI_TRANSPORT_HEADER_LEN])) {
         hci_context.hci_send_busy = true;
         hci_context.transport->packet_send(HCI_TRANSPORT_PACKET_CMD, hci_context.send_buffer, hci_packet_sent_cb, NULL);
+        hci_context.Num_HCI_Command_Packets--;
     }
     else {
         DBG_EPRINTF("hci_send_busy=0x%x hci_can_send_cb_busy=0x%x cmd_packet=0x%x send_buffer=0x%x\n"
@@ -439,9 +440,13 @@ void hci_cmd_packet_send(hci_cmd_packet_t *cmd_packet)
 
 void hci_acl_packet_send(hci_acl_packet_t *acl_packet)
 {
+    hci_peer_info_t *info = NULL;
+
     if(!hci_context.hci_send_busy && ((uint8_t *)acl_packet == &hci_context.send_buffer[HCI_TRANSPORT_HEADER_LEN])) {
         hci_context.hci_send_busy = true;
         hci_context.transport->packet_send(HCI_TRANSPORT_PACKET_ACL, hci_context.send_buffer, hci_packet_sent_cb, NULL);
+        info = hci_peer_info_get_by_handle(acl_packet->header.Handle);
+        info->Num_Data_Packets_Can_Send--;
     }
     else {
         DBG_EPRINTF("hci_acl_packet_send: Can't send now!!!\n");

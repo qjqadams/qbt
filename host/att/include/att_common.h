@@ -6,6 +6,7 @@
 #include "gap_ui.h"
 #include "l2cap_ui.h"
 #include "att_events.h"
+#include "att_messages.h"
 
 // The default key size is 16 bytes.
 // By default, no authorization is required for attributes.
@@ -37,6 +38,7 @@ typedef struct att_attribute_s {
     uint8_t permissions;
     uint16_t value_len;
     uint8_t *value;
+    uint16_t max_variable_len;  // 0：固定长度  other：最大可变长度
     att_attribute_written_cb_t written_cb;
     void *cb_param;
 } __attribute__((packed)) att_attribute_t;
@@ -83,19 +85,18 @@ typedef void (*att_notification_cb_t)(void *param);
 
 typedef struct att_bearer_s att_bearer_t;
 
-typedef struct att_can_send_notification_internal_node_s {
+typedef struct att_can_send_notification_node_s {
     struct node_s *next;
-    att_bearer_t *bearer;
     att_notification_cb_t cb;
     void *param;
-} att_can_send_notification_internal_node_t;
+} att_can_send_notification_node_t;
 
 typedef struct att_bearer_s {
     att_bearer_type_t bearer_type;
     uint8_t receive_buffer[ATT_CHANNEL_MTU];
     uint8_t send_buffer[ATT_CHANNEL_MTU];
     uint8_t send_ready;  // busy: Data is being sent
-    uint8_t can_send_cb_ready;  // busy: notification_cb_t is being called
+    att_can_send_notification_node_t *notification_in_process;  // NULL: idle  Other: 处理notification中
     l2cap_channel_node_t channel;
     node_t *can_send_notification_list;
     uint16_t mtu;
@@ -103,7 +104,7 @@ typedef struct att_bearer_s {
     fsm_t server_fsm;
     // att_server_state_context_t state_context;
     att_server_ind_param_t server_ind_param;
-    att_can_send_notification_internal_node_t server_notification_node;
+    att_can_send_notification_node_t server_notification_node;
 } att_bearer_t;
 
 typedef struct att_context_s {
@@ -112,6 +113,9 @@ typedef struct att_context_s {
     att_db_info_t att_db_info;
     att_bearer_t eatt_bearers[EATT_BEARER_NUM];
     att_bearer_t att_bearer;
+    node_t *msg_list;
+    att_msg_node_t *msg_in_process;
+    att_can_send_notification_node_t notification_node;
     hci_events_handler_node_t hci_events_handler_node;
     gap_events_handler_node_t gap_events_handler_node;
 } att_context_t;
@@ -124,13 +128,5 @@ typedef struct att_events_handler_node_s {
 } att_events_handler_node_t;
 
 typedef void (*att_notification_cb_t)(void *param);
-
-typedef struct att_can_send_notification_node_s {
-    struct node_s *next;
-    uint8_t att_handle;
-    att_bearer_type_t type;
-    att_notification_cb_t cb;
-    void *param;
-} att_can_send_notification_node_t;
 
 #endif  // _ATT_COMMON_H

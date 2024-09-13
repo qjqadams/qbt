@@ -48,7 +48,7 @@ typedef struct gatt_server_key_characteristic_s {
     uint16_t cccd_handle;
     gatt_server_characteristic_value_written_cb_t cb;
     void *param;
-} gatt_server_key_characteristic_t;
+} __attribute__((packed)) gatt_server_key_characteristic_t;
 
 typedef struct gatt_service_definition_value_s {
     uuid16_t Service_UUID;
@@ -109,12 +109,16 @@ typedef uint16_t gatt_characteristic_aggregate_format_vuale_tuple_t;
 
 typedef struct gatt_server_context_s {
     uint8_t att_context_handle;
+    att_msg_node_t att_msg;
+    gatt_server_key_characteristic_t *characteristic_in_handle;
+    att_can_send_notification_node_t *notification_node;
     uint8_t characteristics_num;
     gatt_server_key_characteristic_t characteristics[GATT_SERVER_KEY_CHARACTERISTIC_MAX_NUM];
     // DEFINED GENERIC ATTRIBUTE PROFILE SERVICE
     gatt_service_definition_value_t server_definition;
     // Service Changed declaration
     gatt_characteristic_declaration_value_t service_changed_declaration;
+    uint16_t service_changed_handle;
     service_change_value_t service_changed;
     gatt_client_characteristic_configuration_value_t sevice_change_ccc;
     // Client Supported Features declaration

@@ -130,16 +130,6 @@ static void hci_transport_h4_packet_receive(uint8_t *packet, hci_transport_recei
 
 static void hci_transport_h4_transport_sent_cb(void *param)
 {
-    hci_h4_packet_t *h4_packet = (hci_h4_packet_t *)param;
-
-    if(h4_packet->packet_type == HCI_H4_CMD_PACKET) {
-        btsnoop_recored_out(PACKET_DIRECTION_FLAG_SENT | PACKET_COMMAND_FLAG_CMD_EVENT, (uint8_t *)h4_packet
-            , sizeof(h4_packet->packet_type) + sizeof(h4_packet->hci_data.cmd_packet.header) + h4_packet->hci_data.cmd_packet.header.Parameter_Total_Length);
-    }
-    else if(h4_packet->packet_type == HCI_H4_ACL_PACKET) {
-        btsnoop_recored_out(PACKET_DIRECTION_FLAG_SENT | PACKET_COMMAND_FLAG_DATA, (uint8_t *)h4_packet
-            , sizeof(h4_packet->packet_type) + sizeof(h4_packet->hci_data.acl_packet.header) + h4_packet->hci_data.acl_packet.header.Data_Total_Length);
-    }
     if(transport_h4_sent_cb) {
         transport_h4_sent_cb(transport_h4_sent_param);
     }
@@ -158,6 +148,8 @@ static void hci_transport_h4_packet_send(hci_transport_packet_type_t packet_type
         port_transport_send((uint8_t *)h4_packet
             , sizeof(h4_packet->packet_type) + sizeof(h4_packet->hci_data.cmd_packet.header) + h4_packet->hci_data.cmd_packet.header.Parameter_Total_Length
             , hci_transport_h4_transport_sent_cb, packet);
+        btsnoop_recored_out(PACKET_DIRECTION_FLAG_SENT | PACKET_COMMAND_FLAG_CMD_EVENT, (uint8_t *)h4_packet
+            , sizeof(h4_packet->packet_type) + sizeof(h4_packet->hci_data.cmd_packet.header) + h4_packet->hci_data.cmd_packet.header.Parameter_Total_Length);
     }
     else if(packet_type == HCI_TRANSPORT_PACKET_ACL) {
         DBG_IPRINTF("send ACL %x %x %x %x len=%x\n", packet[0], packet[1], packet[2], packet[3]
@@ -166,6 +158,8 @@ static void hci_transport_h4_packet_send(hci_transport_packet_type_t packet_type
         port_transport_send((uint8_t *)h4_packet
             , sizeof(h4_packet->packet_type) + sizeof(h4_packet->hci_data.acl_packet.header) + h4_packet->hci_data.acl_packet.header.Data_Total_Length
             , hci_transport_h4_transport_sent_cb, packet);
+        btsnoop_recored_out(PACKET_DIRECTION_FLAG_SENT | PACKET_COMMAND_FLAG_DATA, (uint8_t *)h4_packet
+            , sizeof(h4_packet->packet_type) + sizeof(h4_packet->hci_data.acl_packet.header) + h4_packet->hci_data.acl_packet.header.Data_Total_Length);
     }
     else {
         DBG_EPRINTF("hci_transport_h4_packet_send: unknow packet_type=0x%x\n", packet_type);
