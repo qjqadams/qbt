@@ -83,8 +83,6 @@ typedef union att_server_ind_param_s {
 
 typedef void (*att_notification_cb_t)(void *param);
 
-typedef struct att_bearer_s att_bearer_t;
-
 typedef struct att_can_send_notification_node_s {
     struct node_s *next;
     att_notification_cb_t cb;
