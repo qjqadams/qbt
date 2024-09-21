@@ -125,6 +125,4 @@ typedef struct att_events_handler_node_s {
     att_events_handle_t handle;
 } att_events_handler_node_t;
 
-typedef void (*att_notification_cb_t)(void *param);
-
 #endif  // _ATT_COMMON_H
