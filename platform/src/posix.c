@@ -111,7 +111,7 @@ static void posix_async_call_func(async_func_t func, uint8_t param_num, void **p
         }
         // printf("posix_async_call_func: pipe_fd=%d func=0x%p param_num=%d param=0x%p\n", s_pipe_fd[1], msg.func, msg.param_num, param);
         if(write(s_pipe_fd[1], &msg, sizeof(msg)) != sizeof(msg)) {
-            printf("posix_async_call_func: fialed!!! func=0x%p param=0x%p\n", msg.func, msg.param_num);
+            printf("posix_async_call_func: fialed!!! func=0x%p param_num=%d\n", msg.func, msg.param_num);
         }
     }
     else {
@@ -359,7 +359,7 @@ static void usb_write_cb(struct libusb_transfer *transfer)
     if (transfer->status == LIBUSB_TRANSFER_COMPLETED) {
         printf("usb_write_cb: LIBUSB_TRANSFER_COMPLETED\n");
         if(send_para_record.sent_cb) {
-            posix_async_call_func((async_func_t)send_para_record.sent_cb, send_para_record.cb_param);
+            posix_async_call_func((async_func_t)send_para_record.sent_cb, 1, &send_para_record.cb_param);
         }
     }
     else {
