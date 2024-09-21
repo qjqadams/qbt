@@ -11,6 +11,7 @@
 
 #define MAX_NUM_TIMER  (16)
 #define MAX_NUM_HANDLE  (2)
+#define ASYNC_FUNC_PARAM_MAX_NUM  (2)
 
 /* You may want to change the VENDOR_ID and PRODUCT_ID
  * depending on your device.
@@ -28,8 +29,9 @@
 #define EP_OUT_ADDR    0x01
 
 typedef struct {
-	void *param;
 	async_func_t func;
+    uint8_t param_num;
+	void *params[ASYNC_FUNC_PARAM_MAX_NUM];
 } async_cb_msg_t;
 
 typedef void (* object_event_handler_t)(void *param);
@@ -103,29 +105,37 @@ static void win_transport_receive(uint8_t *data, uint16_t data_len, cb_fun_t rec
     return;
 }
 
-static void win_async_call_func(async_func_t func, void *param)
+static void win_async_call_func(async_func_t func, uint8_t param_num, void **params)
 {
     async_cb_msg_t msg = {0};
 
-    msg.func = func;
-    msg.param = param;
-    // printf("win_async_call_func: sizeof(async_cb_buffer)=%d async_cb_buffer_write_index=%d async_cb_buffer_read_index=%d\n", sizeof(async_cb_buffer), async_cb_buffer_write_index, async_cb_buffer_read_index);
-    if(((async_cb_buffer_write_index >= async_cb_buffer_read_index) && (sizeof(msg) > (sizeof(async_cb_buffer) - async_cb_buffer_write_index + async_cb_buffer_read_index))) 
-        || ((async_cb_buffer_write_index < async_cb_buffer_read_index) && (sizeof(msg) > (async_cb_buffer_read_index - async_cb_buffer_write_index)))) {
-        printf("async_cb_read_thread: fifo overflow!!! sizeof(async_cb_buffer)=%d async_cb_buffer_write_index=%d async_cb_buffer_read_index=%d\n"
-            , (uint32_t)sizeof(async_cb_buffer), async_cb_buffer_write_index, async_cb_buffer_read_index);
-    }
+    if(func && (param_num <= ASYNC_FUNC_PARAM_MAX_NUM)) {
+        msg.func = func;
+        msg.param_num = param_num;
+        if(param_num) {
+            memcpy(msg.params, params, param_num * sizeof(params[0]));
+        }
+        // printf("win_async_call_func: sizeof(async_cb_buffer)=%d async_cb_buffer_write_index=%d async_cb_buffer_read_index=%d\n", sizeof(async_cb_buffer), async_cb_buffer_write_index, async_cb_buffer_read_index);
+        if(((async_cb_buffer_write_index >= async_cb_buffer_read_index) && (sizeof(msg) > (sizeof(async_cb_buffer) - async_cb_buffer_write_index + async_cb_buffer_read_index))) 
+            || ((async_cb_buffer_write_index < async_cb_buffer_read_index) && (sizeof(msg) > (async_cb_buffer_read_index - async_cb_buffer_write_index)))) {
+            printf("async_cb_read_thread: fifo overflow!!! sizeof(async_cb_buffer)=%d async_cb_buffer_write_index=%d async_cb_buffer_read_index=%d\n"
+                , (uint32_t)sizeof(async_cb_buffer), async_cb_buffer_write_index, async_cb_buffer_read_index);
+        }
 
-    if((sizeof(async_cb_buffer) - async_cb_buffer_write_index) >= sizeof(msg)) {
-        memcpy(&async_cb_buffer[async_cb_buffer_write_index], &msg, sizeof(msg));
-        async_cb_buffer_write_index += sizeof(msg);
+        if((sizeof(async_cb_buffer) - async_cb_buffer_write_index) >= sizeof(msg)) {
+            memcpy(&async_cb_buffer[async_cb_buffer_write_index], &msg, sizeof(msg));
+            async_cb_buffer_write_index += sizeof(msg);
+        }
+        else {
+            memcpy(&async_cb_buffer[async_cb_buffer_write_index], &msg, (sizeof(async_cb_buffer) - async_cb_buffer_write_index));
+            memcpy(&async_cb_buffer[0], (uint8_t *)&msg + (sizeof(async_cb_buffer) - async_cb_buffer_write_index), sizeof(msg) - (sizeof(async_cb_buffer) - async_cb_buffer_write_index));
+            async_cb_buffer_write_index = sizeof(msg) - (sizeof(async_cb_buffer) - async_cb_buffer_write_index);
+        }
+        SetEvent(async_cb_event);
     }
     else {
-        memcpy(&async_cb_buffer[async_cb_buffer_write_index], &msg, (sizeof(async_cb_buffer) - async_cb_buffer_write_index));
-        memcpy(&async_cb_buffer[0], (uint8_t *)&msg + (sizeof(async_cb_buffer) - async_cb_buffer_write_index), sizeof(msg) - (sizeof(async_cb_buffer) - async_cb_buffer_write_index));
-        async_cb_buffer_write_index = sizeof(msg) - (sizeof(async_cb_buffer) - async_cb_buffer_write_index);
+        printf("win_async_call_func error!!! func=0x%p param_num=%d params=0x%p\n", func, param_num, params);
     }
-    SetEvent(async_cb_event);
 }
 
 void win_add_timer(uint32_t timeout_ms, timeout_cb_t cb, void *param)
@@ -202,7 +212,7 @@ static void usb_write_cb(struct libusb_transfer *transfer)
     if (transfer->status == LIBUSB_TRANSFER_COMPLETED) {
         // printf("usb_write_cb: LIBUSB_TRANSFER_COMPLETED\n");
         if(send_para_record.sent_cb) {
-            win_async_call_func((async_func_t)send_para_record.sent_cb, send_para_record.cb_param);
+            win_async_call_func((async_func_t)send_para_record.sent_cb, 1, &send_para_record.cb_param);
         }
     }
     else {
@@ -338,13 +348,13 @@ static void async_cb_event_handler(void *param)
     if((async_cb_buffer_write_index > async_cb_buffer_read_index) && (sizeof(msg) <= (async_cb_buffer_write_index - async_cb_buffer_read_index))) {
         memcpy(&msg, &async_cb_buffer[async_cb_buffer_read_index], sizeof(msg));
         async_cb_buffer_read_index += sizeof(msg);
-        msg.func(msg.param);
+        msg.func(msg.params);
     }
     else if((async_cb_buffer_write_index < async_cb_buffer_read_index) && (sizeof(msg) <= (sizeof(async_cb_buffer) - async_cb_buffer_read_index + async_cb_buffer_write_index))) {
         memcpy(&msg, &async_cb_buffer[async_cb_buffer_read_index], sizeof(async_cb_buffer) - async_cb_buffer_read_index);
         memcpy((uint8_t *)&msg + (sizeof(async_cb_buffer) - async_cb_buffer_read_index), &async_cb_buffer[0], sizeof(msg) - (sizeof(async_cb_buffer) - async_cb_buffer_read_index));
         async_cb_buffer_read_index = sizeof(msg) - (sizeof(async_cb_buffer) - async_cb_buffer_read_index);
-        msg.func(msg.param);
+        msg.func(msg.params);
     }
     else {
         ResetEvent(async_cb_event);

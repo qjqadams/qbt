@@ -24,6 +24,7 @@
 #include "port.h"
 
 #define TIMER_MAX_NUM  (16)
+#define ASYNC_FUNC_PARAM_MAX_NUM  (2)
 
 #define DRIVER_BY_LINUX_TTYACM  (0)
 #define DRIVER_BY_TERMUX_TCP  (1)
@@ -31,9 +32,10 @@
 #define DRIVER_TYPE  (DRIVER_BY_TERMUX_LIBUSB)
 
 typedef struct {
-	void *param;
 	async_func_t func;
-} pipe_msg_t;
+    uint8_t param_num;
+	void *params[ASYNC_FUNC_PARAM_MAX_NUM];
+} __attribute__((packed)) async_cb_msg_t;
 
 typedef struct loop_timer_s {
     struct timeval expired_time;
@@ -97,15 +99,23 @@ static void posix_transport_receive(uint8_t *data, uint16_t data_len, cb_fun_t r
     return;
 }
 
-static void posix_async_call_func(async_func_t func, void *param)
+static void posix_async_call_func(async_func_t func, uint8_t param_num, void **params)
 {
-    pipe_msg_t msg = {0};
+    async_cb_msg_t msg = {0};
 
-    msg.func = func;
-    msg.param = param;
-    // printf("posix_async_call_func: pipe_fd=%d func=0x%p param=0x%p\n", s_pipe_fd[1], msg.func, msg.param);
-    if(write(s_pipe_fd[1], &msg, sizeof(msg)) != sizeof(msg)) {
-        printf("posix_async_call_func: fialed!!! func=0x%p param=0x%p\n", msg.func, msg.param);
+    if(func && (param_num <= ASYNC_FUNC_PARAM_MAX_NUM)) {
+        msg.func = func;
+        msg.param_num = param_num;
+        if(param_num) {
+            memcpy(msg.params, params, param_num * sizeof(params[0]));
+        }
+        // printf("posix_async_call_func: pipe_fd=%d func=0x%p param_num=%d param=0x%p\n", s_pipe_fd[1], msg.func, msg.param_num, param);
+        if(write(s_pipe_fd[1], &msg, sizeof(msg)) != sizeof(msg)) {
+            printf("posix_async_call_func: fialed!!! func=0x%p param=0x%p\n", msg.func, msg.param_num);
+        }
+    }
+    else {
+        printf("win_async_call_func error!!! func=0x%p param_num=%d params=0x%p\n", func, param_num, params);
     }
 }
 
@@ -508,7 +518,7 @@ void platform_loop_execute(void)
     long deleta_time = 0;
     int32_t ret = 0;
     uint8_t i = 0;
-    pipe_msg_t msg = {0};
+    async_cb_msg_t msg = {0};
     
     while (is_loop) {
         // get next timeout
@@ -589,7 +599,7 @@ void platform_loop_execute(void)
                     printf("posix_loop_execute: read error\n");
                 }
                 else {
-                    msg.func(msg.param);
+                    msg.func(msg.params);
                 }
 			}
 #if (DRIVER_TYPE == DRIVER_BY_LINUX_TTYACM) && (DRIVER_TYPE == DRIVER_BY_TERMUX_TCP)

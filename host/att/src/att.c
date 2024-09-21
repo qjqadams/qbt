@@ -157,7 +157,7 @@ static void att_l2cap_received_cb(void *param, uint8_t *channel_data, uint16_t d
             att_context_t *context = att_context_get_by_bearer(bearer);
             if((context->msg_in_process->id == ATT_MSG_SERVER_INDICATION) && context->msg_in_process->cb) {
                 // ATT_MSG_SERVER_INDICATION处理完成
-                port_async_call_func(context->msg_in_process->cb, context->msg_in_process->cb_param);
+                port_async_call_func(context->msg_in_process->cb, 1, &context->msg_in_process->cb_param);
                 context->msg_in_process = NULL;
                 att_try_to_process_next_msg(context);
             }
@@ -173,9 +173,9 @@ static void att_l2cap_received_cb(void *param, uint8_t *channel_data, uint16_t d
 
 }
 
-static void att_can_send_async_cb(void *param)
+static void att_can_send_async_cb(void **params)
 {
-    att_bearer_t *bearer = param;
+    att_bearer_t *bearer = params[0];
     att_can_send_notification_node_t *notification_node = bearer->notification_in_process;
 
     bearer->notification_in_process = NULL;
@@ -201,7 +201,7 @@ static void att_try_to_call_next_can_sand_notification(att_bearer_t *bearer)
         bearer->notification_in_process = notification_node;
         // Asynchronous call required
         DBG_IPRINTF("att_can_send_internal_async_cb\r\n");
-        port_async_call_func(att_can_send_async_cb, bearer);
+        port_async_call_func(att_can_send_async_cb, 1, (void **)&bearer);
     }
 }
 
@@ -770,7 +770,7 @@ static void att_can_send_notification_cb(void *param)
         }
         att_pdu_send(bearer, send_pdu, send_pdu_len);
         // ATT_MSG_SERVER_NOTIFICATION处理完成
-        port_async_call_func(context->msg_in_process->cb, context->msg_in_process->cb_param);
+        port_async_call_func(context->msg_in_process->cb, 1, &context->msg_in_process->cb_param);
         context->msg_in_process = NULL;
         att_try_to_process_next_msg(context);
     }

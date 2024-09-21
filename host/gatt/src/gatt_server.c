@@ -66,9 +66,9 @@ gatt_server_context_t *gatt_server_context_get_by_key_characteristic(gatt_server
     return NULL;
 }
 
-static void gatt_att_msg_server_indication_cb(void *param)
+static void gatt_att_msg_server_indication_cb(void **params)
 {
-    gatt_server_context_t *context = param;
+    gatt_server_context_t *context = params[0];
 
     if(context->characteristic_in_handle->cb) {
         // 处理完成
@@ -88,9 +88,9 @@ static void gatt_att_msg_server_indication_cb(void *param)
     }
 }
 
-static void gatt_att_msg_server_notification_cb(void *param)
+static void gatt_att_msg_server_notification_cb(void **params)
 {
-    gatt_server_context_t *context = param;
+    gatt_server_context_t *context = params[0];
     gatt_client_characteristic_configuration_value_t *cccd = NULL;
 
     att_db_attribute_value_info_get(context->att_context_handle, context->characteristic_in_handle->cccd_handle, NULL, (uint8_t **)&cccd);
@@ -119,9 +119,9 @@ static void gatt_att_msg_server_notification_cb(void *param)
     }
 }
 
-static void gatt_async_call_characteristics_cb(void *param)
+static void gatt_async_call_characteristics_cb(void **params)
 {
-    gatt_server_context_t *context = param;
+    gatt_server_context_t *context = params[0];
     uint8_t *characteristic_value = NULL;
     uint16_t characteristic_value_len = 0;
 
@@ -165,7 +165,7 @@ static void gatt_server_try_to_handle_key_characteristic(gatt_server_context_t *
                     }
                 }
                 if(context->characteristics[i].cb) {
-                    port_async_call_func(gatt_async_call_characteristics_cb, context);
+                    port_async_call_func(gatt_async_call_characteristics_cb, 1, (void **)&context);
                     break;
                 }
                 else {

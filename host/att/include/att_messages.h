@@ -25,7 +25,7 @@ typedef union att_msg_param_u {
     att_msg_server_indication_param_t server_indication;
 } att_msg_param_t;
 
-typedef void (*att_msg_cb_t)(void *param);
+typedef void (*att_msg_cb_t)(void **params);
 
 typedef struct att_msg_node_s {
     struct node_s *next;

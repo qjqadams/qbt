@@ -118,9 +118,9 @@ static void hci_call_events_handler(uint8_t event_id, void *param)
     }
 }
 
-static void hci_can_send_async_cb(void *param)
+static void hci_can_send_async_cb(void **params)
 {
-    hci_can_send_notification_node_t *notification_node = param;
+    hci_can_send_notification_node_t *notification_node = params[0];
 
     notification_node->cb(notification_node->param);
     hci_context.hci_can_send_cb_busy = false;
@@ -159,7 +159,7 @@ static void hci_try_to_call_next_can_sand_notification(void)
         remove_node_form_list(&hci_context.can_send_notification_list, (node_t *)notification_node);
         hci_context.hci_can_send_cb_busy = true;
         // Asynchronous call required
-        port_async_call_func(hci_can_send_async_cb, notification_node);
+        port_async_call_func(hci_can_send_async_cb, 1, (void **)&notification_node);
     }
 }
 

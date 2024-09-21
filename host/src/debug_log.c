@@ -16,9 +16,9 @@ static uint16_t str_index = 0;
 // 	// nothing to do
 // }
 
-static void dbg_async_func(void *param)
+static void dbg_async_func(void **params)
 {
-	port_debug_out(param, DEBUG_BUFFER_SIZE);
+	port_debug_out(params[0], DEBUG_BUFFER_SIZE);
 }
 
 static inline void dbg_out(void *data, uint16_t data_len)
@@ -34,7 +34,7 @@ static inline void dbg_out(void *data, uint16_t data_len)
 		if(data_len > free_num) {
 			memcpy(&dbg_double_buf[buf_index][str_index], data, free_num);
 			// output 
-			port_async_call_func(dbg_async_func, dbg_double_buf[buf_index]);
+			port_async_call_func(dbg_async_func, 1, (void **)&dbg_double_buf[buf_index]);
 			// switch buffer
 			buf_index = !buf_index;
 			str_index = 0;
@@ -44,7 +44,7 @@ static inline void dbg_out(void *data, uint16_t data_len)
 		else if(data_len == free_num) {
 			// output
 			memcpy(&dbg_double_buf[buf_index][str_index], data, data_len);
-			port_async_call_func(dbg_async_func, dbg_double_buf[buf_index]);
+			port_async_call_func(dbg_async_func, 1, (void **)&dbg_double_buf[buf_index]);
 			// switch buffer
 			buf_index = !buf_index;
 			str_index = 0;

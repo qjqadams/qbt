@@ -17,15 +17,15 @@ uint8_t posix_buf[64] = {0};
 
 void posix_test_cb(void *param);
 
-void posix_test_async_func(void *param)
+void posix_test_async_func(void **params)
 {
-    timer_param_t *p = (timer_param_t *)param;
+    timer_param_t *p = (timer_param_t *)params[0];
     uint8_t buf[7] = {0};
     uint16_t real_len = 0;
 
     port_add_timer(p->timeout, posix_test_cb, p);
     // printf("posix_test_async_func: %s\n", (uint8_t *)p->param);
-    if(param == &param4) {
+    if(params[0] == &param4) {
         real_len = ring_buffer_read(&posix_rbuf, buf, 5);
         if(real_len) {
             buf[real_len] = '\n';
@@ -36,7 +36,7 @@ void posix_test_async_func(void *param)
             printf("read 0 byte\n");
         }
     }
-    else if(param == &param0) {
+    else if(params[0] == &param0) {
         real_len = ring_buffer_write(&posix_rbuf, (uint8_t *)"12345678", 8);
         if(real_len == 8) {
             printf("write 8 byte ok\n");
@@ -50,7 +50,7 @@ void posix_test_async_func(void *param)
 
 void posix_test_cb(void *param)
 {
-    port_async_call_func(posix_test_async_func, param);
+    port_async_call_func(posix_test_async_func, 1, &param);
 }
 
 void posix_test_init(void)

@@ -28,9 +28,9 @@ static void hci_test_can_send_notification_cb(void *param)
     hci_cmd_packet_send(cmd_packet);
 }
 
-void hci_test_hci_packet_received_handle(void *param)
+void hci_test_hci_packet_received_handle(void **params)
 {
-    hci_evt_event_packet_received_param_t *event_packet = param;
+    hci_evt_event_packet_received_param_t *event_packet = params[0];
     HCI_Command_Complete_t *HCI_Command_Complete = NULL;
 
     if(event_packet->header.Event_Code == HCI_COMMAND_COMPLETE_EVENT_CODE) {
@@ -57,7 +57,7 @@ static void hci_test_handle(hci_event_id_t event_id, void *event_param, void *or
     }
     else if(event_id == HCI_EVT_EVENT_PACKET_RECEIVED) {
         hci_receice_packet_retain();
-        port_async_call_func(hci_test_hci_packet_received_handle, event_param);
+        port_async_call_func(hci_test_hci_packet_received_handle, 1, &event_param);
     }
 }
 
@@ -83,7 +83,7 @@ static void hci_test_handle(uint16_t event_id, void *event_param, void *original
 
     if(event_id == HCI_EVT_EVENT_PACKET_RECEIVED) {
         hci_packet_retain(event_param);
-        port_async_call_func(hci_test_hci_packet_received_handle, event_param);
+        port_async_call_func(hci_test_hci_packet_received_handle, 1, &event_param);
     }
 }
 
