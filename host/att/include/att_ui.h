@@ -9,8 +9,8 @@ uint8_t att_db_attribute_value_info_get(uint8_t att_context_handle, uint16_t Att
 void att_db_attribute_value_update(uint8_t att_context_handle, uint16_t Attribute_Handle, uint8_t *value, uint16_t value_len);
 // void att_db_attribute_value_written(uint8_t att_context_handle, uint16_t Attribute_Handle)
 
-void att_alloc(uint8_t *Attribute_Handle, att_context_t *context);
-void att_init(uint8_t Attribute_Handle, uint8_t gap_handle, gap_role_type_t gap_role);
+void att_alloc(uint8_t *att_context_handle, att_context_t *context);
+void att_init(uint8_t att_context_handle, uint8_t gap_handle, gap_role_type_t gap_role);
 void att_msg_push(uint8_t att_context_handle, att_msg_node_t *msg);
 
 #endif  // _ATT_UI_H

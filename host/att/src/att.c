@@ -23,11 +23,11 @@ fsm_table_t att_server_fsm_table[] = {
     {ATT_SERVER_STATE_TRANSACTION_ONGOING, ATT_SERVER_IND_CAN_SEND_NOW, (void *)att_server_state_transaction_ongoing_ind_can_send_now},
 };
 
-static uint8_t att_handle_alloc(att_context_t *context, uint8_t *Attribute_Handle)
+static uint8_t att_handle_alloc(att_context_t *context, uint8_t *att_context_handle)
 {
     uint8_t i = 0;
 
-    if(context && Attribute_Handle) {
+    if(context && att_context_handle) {
         for(i = 0; i < ATT_MAX_NUM; i++) {
             if(att_contexts[i] == context) {
                 DBG_EPRINTF("context=0x%x already created!!!\n", context);
@@ -37,7 +37,7 @@ static uint8_t att_handle_alloc(att_context_t *context, uint8_t *Attribute_Handl
         for(i = 0; i < ATT_MAX_NUM; i++) {
             if(!att_contexts[i]) {
                 att_contexts[i] = context;
-                Attribute_Handle[0] = i;
+                att_context_handle[0] = i;
                 return true;
             }
         }
@@ -47,23 +47,23 @@ static uint8_t att_handle_alloc(att_context_t *context, uint8_t *Attribute_Handl
 }
 
 #if 0
-static void att_handle_free(uint8_t Attribute_Handle)
+static void att_handle_free(uint8_t att_context_handle)
 {
-    if((Attribute_Handle < ATT_MAX_NUM) && (att_contexts[Attribute_Handle])) {
-        att_contexts[Attribute_Handle] = NULL;
+    if((att_context_handle < ATT_MAX_NUM) && (att_contexts[att_context_handle])) {
+        att_contexts[att_context_handle] = NULL;
     }
     else {
-        DBG_EPRINTF("Attribute_Handle=0x%x ATT_MAX_NUM=0x%x att_context=0x%x\n", Attribute_Handle, ATT_MAX_NUM, att_contexts[Attribute_Handle]);
+        DBG_EPRINTF("att_context_handle=0x%x ATT_MAX_NUM=0x%x att_context=0x%x\n", att_context_handle, ATT_MAX_NUM, att_contexts[att_context_handle]);
     }
 }
 #endif
 
-att_context_t *att_context_get(uint8_t Attribute_Handle)
+att_context_t *att_context_get(uint8_t att_context_handle)
 {
-    if((Attribute_Handle < ATT_MAX_NUM) && att_contexts[Attribute_Handle]) {
-        return att_contexts[Attribute_Handle];
+    if((att_context_handle < ATT_MAX_NUM) && att_contexts[att_context_handle]) {
+        return att_contexts[att_context_handle];
     }
-    DBG_EPRINTF("Attribute_Handle=0x%x does not exist!!!\n", Attribute_Handle);
+    DBG_EPRINTF("att_context_handle=0x%x does not exist!!!\n", att_context_handle);
     return NULL;
 }
 
@@ -91,14 +91,14 @@ static att_context_t *att_context_get_by_bearer(att_bearer_t *bearer)
 }
 
 #if 0
-static uint8_t att_handle_get(att_context_t *context, uint8_t *Attribute_Handle)
+static uint8_t att_handle_get(att_context_t *context, uint8_t *att_context_handle)
 {
     uint8_t i = 0;
 
-    if(context && Attribute_Handle) {
+    if(context && att_context_handle) {
         for(i = 0; i < ATT_MAX_NUM; i++) {
             if(att_contexts[i] == context) {
-                Attribute_Handle[0] = i;
+                att_context_handle[0] = i;
                 return true;
             }
         }
@@ -685,19 +685,19 @@ static void att_gap_events_handle(gap_event_id_t event_id, void *event_param, vo
     }
 }
 
-void att_alloc(uint8_t *Attribute_Handle, att_context_t *context)
+void att_alloc(uint8_t *att_context_handle, att_context_t *context)
 {
-    if(att_handle_alloc(context, Attribute_Handle)) {
+    if(att_handle_alloc(context, att_context_handle)) {
         return;
     }
     DBG_EPRINTF("context=0x%x alloc failed!!!\n", context);
 }
 
-void att_init(uint8_t Attribute_Handle, uint8_t gap_handle, gap_role_type_t gap_role)
+void att_init(uint8_t att_context_handle, uint8_t gap_handle, gap_role_type_t gap_role)
 {
     att_context_t *context = NULL;
 
-    context = att_context_get(Attribute_Handle);
+    context = att_context_get(att_context_handle);
     if(context) {
         context->gap_handle = gap_handle;
         context->gap_role = gap_role;
@@ -706,7 +706,7 @@ void att_init(uint8_t Attribute_Handle, uint8_t gap_handle, gap_role_type_t gap_
         gap_events_handler_register(&context->gap_events_handler_node);
     }
     else {
-        DBG_EPRINTF("Attribute_Handle=0x%x invalid!!!\r\n", Attribute_Handle);
+        DBG_EPRINTF("att_context_handle=0x%x invalid!!!\r\n", att_context_handle);
     }
 }
 
