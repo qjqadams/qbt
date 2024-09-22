@@ -51,6 +51,7 @@ static uint8_t gap_peripheral_handle_alloc(gap_peripheral_context_t *context, ui
     return false;
 }
 
+#if 0
 static void gap_peripheral_handle_free(uint8_t peripheral_handle)
 {
     if((peripheral_handle < GAP_PERIPHERAL_MAX_NUM) && (gap_context.peripheral_context[peripheral_handle])) {
@@ -60,8 +61,9 @@ static void gap_peripheral_handle_free(uint8_t peripheral_handle)
         DBG_EPRINTF("peripheral_handle=0x%x GAP_PERIPHERAL_MAX_NUM=0x%x peripheral_context=0x%x\n", peripheral_handle, GAP_PERIPHERAL_MAX_NUM, gap_context.peripheral_context[peripheral_handle]);
     }
 }
+#endif
 
-static gap_peripheral_context_t *gap_peripheral_context_get(uint8_t peripheral_handle)
+gap_peripheral_context_t *gap_peripheral_context_get(uint8_t peripheral_handle)
 {
     if((peripheral_handle < GAP_PERIPHERAL_MAX_NUM) && gap_context.peripheral_context[peripheral_handle]) {
         return gap_context.peripheral_context[peripheral_handle];
@@ -267,8 +269,15 @@ static void gap_peripheral_state_modes_entering_ind_hci_event_packet_received(ga
         else if(HCI_Command_Complete->Command_Opcode == HCI_LE_SET_EXTENDED_ADVERTISING_ENABLE_OPCODE
             && !HCI_Command_Complete->Return_Parameters.HCI_LE_Set_Extended_Advertising_Enable_Return.Status) {
             fsm_state_change(&context->fsm, GAP_PERIPHERAL_STATE_MODES_ENTERED);
-            gap_peripheral_handle_get(context, &context->events_param.modes_enter_finished.peripheral_handle);
-            gap_call_events_handler(GAP_EVT_PERIPHERAL_MODES_ENTER_FINISHED, &context->events_param.modes_enter_finished);
+            if(gap_context.msg_in_process && (gap_context.msg_in_process->id == GAP_MSG_PERIPHERAL_MODES_ENTER)) {
+                void *params[1] = {0};
+                gap_context.msg_result.peripheral_modes_enter.status = GAP_MSG_STATUS_SUCCEEDED;
+                params[0] = &gap_context;
+                port_async_call_func(gap_msg_process_finished, 1, params);
+            }
+            else {
+                DBG_EPRINTF("error!!! msg_in_process=0x%x id=0x%d\n", gap_context.msg_in_process, gap_context.msg_in_process->id);
+            }
         }
     }
 }
@@ -430,8 +439,15 @@ static void gap_peripheral_state_modes_exiting_ind_hci_event_packet_received(gap
             && !HCI_Command_Complete->Return_Parameters.HCI_LE_Set_Extended_Advertising_Enable_Return.Status) {
             fsm_state_change(&context->fsm, GAP_PERIPHERAL_STATE_IDLE);
             DBG_IPRINTF("GAP_EVT_PERIPHERAL_MODES_EXIT_FINISHED\n");
-            gap_peripheral_handle_get(context, &context->events_param.modes_exit_finished.peripheral_handle);
-            gap_call_events_handler(GAP_EVT_PERIPHERAL_MODES_EXIT_FINISHED, &context->events_param.modes_exit_finished);
+            if(gap_context.msg_in_process && (gap_context.msg_in_process->id == GAP_MSG_PERIPHERAL_MODES_EXIT)) {
+                void *params[1] = {0};
+                gap_context.msg_result.peripheral_modes_exit.status = GAP_MSG_STATUS_SUCCEEDED;
+                params[0] = &gap_context;
+                port_async_call_func(gap_msg_process_finished, 1, params);
+            }
+            else {
+                DBG_EPRINTF("error!!! msg_in_process=0x%x id=0x%d\n", gap_context.msg_in_process, gap_context.msg_in_process->id);
+            }
         }
     }
 }
@@ -451,60 +467,28 @@ static void gap_peripheral_state_connected_ind_hci_event_packet_received(gap_per
     }
 }
 
-void gap_peripheral_create(uint8_t *peripheral_handle, gap_peripheral_context_t *context/*, gatt_server_context_t *gatt_server_context*/)
+void gap_peripheral_alloc(uint8_t *peripheral_handle, gap_peripheral_context_t *context)
 {
     if(gap_peripheral_handle_alloc(context, peripheral_handle)) {
-        context->Advertising_Handle = peripheral_handle[0];
+        return;
+    }
+    DBG_EPRINTF("context=0x%x alloc failed!!!\n", context);
+}
+
+void gap_peripheral_init(uint8_t peripheral_handle)
+{
+    gap_peripheral_context_t *context = NULL;
+
+    context = gap_peripheral_context_get(peripheral_handle);
+    if(context) {
+        context->Advertising_Handle = peripheral_handle;
         context->hci_events_handler_node.original_param = context;
         context->hci_events_handler_node.handle = gap_peripheral_hci_events_handle;
         hci_events_handler_register(&context->hci_events_handler_node);
         fsm_init(&context->fsm, gap_peripheral_fsm_table, sizeof(gap_peripheral_fsm_table)/sizeof(gap_peripheral_fsm_table[0]), GAP_PERIPHERAL_STATE_IDLE, NULL, context);
-        return ;
     }
-    DBG_EPRINTF("context=0x%x create failed!!!\n", context);
-}
-
-void gap_peripheral_destory(uint8_t peripheral_handle)
-{
-    gap_peripheral_context_t *context = NULL;
-
-    context = gap_peripheral_context_get(peripheral_handle);
-    if(context) {
-        hci_events_handler_unregister(&context->hci_events_handler_node);
-        gap_peripheral_handle_free(peripheral_handle);
-    }
-}
-
-void gap_peripheral_modes_enter(uint8_t peripheral_handle, gap_peripheral_modes_t *peripheral_modes, gap_address_generation_mode_t generation_mode, uint8_t *random_address_to_use, uint8_t *Device_Name)
-{
-    gap_peripheral_context_t *context = NULL;
-    uint8_t device_name_len = 0;
-
-    context = gap_peripheral_context_get(peripheral_handle);
-    if(context) {
-        for(device_name_len = 0; device_name_len < GAP_DEVICE_NAME_MAX_SIZE; device_name_len++) {
-            if(!Device_Name[device_name_len]) {
-                break;
-            }
-        }
-        memcpy(context->ind_param.modes_enter.Device_Name, Device_Name, device_name_len);
-        context->ind_param.modes_enter.device_name_len = device_name_len;
-        memcpy(&context->ind_param.modes_enter.peripheral_modes, peripheral_modes, sizeof(context->ind_param.modes_enter.peripheral_modes));
-        context->ind_param.modes_enter.address_generation_mode = generation_mode;
-        if(random_address_to_use) {
-            memcpy(context->ind_param.modes_enter.random_address_to_use, random_address_to_use, sizeof(context->ind_param.modes_enter.random_address_to_use));
-        }
-        fsm_indication(&context->fsm, GAP_PERIPHERAL_IND_MODES_ENTER, &context->ind_param.modes_enter);
-    }
-}
-
-void gap_peripheral_modes_exit(uint8_t peripheral_handle)
-{
-    gap_peripheral_context_t *context = NULL;
-
-    context = gap_peripheral_context_get(peripheral_handle);
-    if(context) {
-        fsm_indication(&context->fsm, GAP_PERIPHERAL_IND_MODES_EXIT, NULL);
+    else {
+        DBG_EPRINTF("peripheral_handle=0x%x invalid!!!\r\n", peripheral_handle);
     }
 }
 

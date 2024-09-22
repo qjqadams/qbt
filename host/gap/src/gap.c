@@ -87,6 +87,8 @@ static void gap_state_initializing_ind_hci_event_packet_received(gap_context_t *
                 memcpy(context->public_device_address, HCI_Command_Complete->Return_Parameters.HCI_Read_BD_ADDR_Return.BD_ADDR, sizeof(context->public_device_address));
                 fsm_state_change(&context->fsm, GAP_STATE_OPENED);
                 gap_call_events_handler(GAP_EVT_OPENED, NULL);
+                context->msg_in_process = NULL;
+                gap_try_to_process_next_msg(context);
             }
         }
     }
@@ -108,4 +110,61 @@ void gap_init(void)
     gap_context.hci_events_handler_node.original_param = &gap_context;
     gap_context.hci_events_handler_node.handle = gap_hci_events_handler;
     hci_events_handler_register(&gap_context.hci_events_handler_node);
+    gap_context.msg_in_process = (void *)true;
+}
+
+void gap_try_to_process_next_msg(gap_context_t *context)
+{
+    gap_msg_node_t *msg = NULL;
+
+    if(!context->msg_in_process) {
+        msg = (gap_msg_node_t *)pop_node_form_head(&context->msg_list);
+        if(msg) {
+            if(msg->id == GAP_MSG_PERIPHERAL_MODES_ENTER) {
+                uint8_t device_name_len = 0;
+                gap_peripheral_context_t *peripheral_context = gap_peripheral_context_get(msg->param.peripheral_modes_enter.peripheral_handle);
+                if(peripheral_context) {
+                    context->msg_in_process = msg;
+                    for(device_name_len = 0; device_name_len < GAP_DEVICE_NAME_MAX_SIZE; device_name_len++) {
+                        if(!msg->param.peripheral_modes_enter.Device_Name[device_name_len]) {
+                            break;
+                        }
+                    }
+                    memcpy(peripheral_context->ind_param.modes_enter.Device_Name, msg->param.peripheral_modes_enter.Device_Name, device_name_len);
+                    peripheral_context->ind_param.modes_enter.device_name_len = device_name_len;
+                    memcpy(&peripheral_context->ind_param.modes_enter.peripheral_modes, &msg->param.peripheral_modes_enter.peripheral_modes, sizeof(peripheral_context->ind_param.modes_enter.peripheral_modes));
+                    peripheral_context->ind_param.modes_enter.address_generation_mode = msg->param.peripheral_modes_enter.generation_mode;
+                    if(msg->param.peripheral_modes_enter.generation_mode == GAP_ADDRESS_GENERATION_MODE_RANDOM) {
+                        memcpy(peripheral_context->ind_param.modes_enter.random_address_to_use, msg->param.peripheral_modes_enter.random_address_to_use, sizeof(peripheral_context->ind_param.modes_enter.random_address_to_use));
+                    }
+                    fsm_indication(&peripheral_context->fsm, GAP_PERIPHERAL_IND_MODES_ENTER, &peripheral_context->ind_param.modes_enter);
+                }
+            }
+            else if(msg->id == GAP_MSG_PERIPHERAL_MODES_EXIT) {
+                gap_peripheral_context_t *peripheral_context = gap_peripheral_context_get(msg->param.peripheral_modes_enter.peripheral_handle);
+                if(peripheral_context) {
+                    context->msg_in_process = msg;
+                    fsm_indication(&context->fsm, GAP_PERIPHERAL_IND_MODES_EXIT, NULL);
+                }
+            }
+        }
+    }
+}
+
+void gap_msg_process_finished(void **params)
+{
+    gap_context_t *context = params[0];
+
+    context->msg_in_process->cb(gap_context.msg_in_process->cb_param, &context->msg_result);
+    context->msg_in_process = NULL;
+    gap_try_to_process_next_msg(context);
+}
+
+void gap_msg_push(gap_msg_node_t *msg)
+{
+    gap_context_t *context = &gap_context;
+
+    DBG_IPRINTF("gap_msg_push id=0x%x\n", msg->id);
+    add_node_to_tail(&context->msg_list, (node_t *)msg);
+    gap_try_to_process_next_msg(context);
 }

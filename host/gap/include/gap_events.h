@@ -5,8 +5,6 @@
 
 typedef enum gap_event_id_u {
     GAP_EVT_OPENED,
-    GAP_EVT_PERIPHERAL_MODES_ENTER_FINISHED,
-    GAP_EVT_PERIPHERAL_MODES_EXIT_FINISHED,
     GAP_EVT_PERIPHERAL_MODES_EXITED,
     GAP_EVT_PERIPHERAL_DISCONNECTED,
     GAP_EVT_PERIPHERAL_CONNECTED,
@@ -14,16 +12,6 @@ typedef enum gap_event_id_u {
 
 // GAP_EVT_OPENED
 // No parameter
-
-// GAP_EVT_PERIPHERAL_MODES_ENTER_FINISHED
-typedef struct gap_evt_peripheral_modes_enter_finished_param_s {
-    uint8_t peripheral_handle;
-} gap_evt_peripheral_modes_enter_finished_param_t;
-
-// GAP_EVT_PERIPHERAL_MODES_EXIT_FINISHED
-typedef struct gap_evt_peripheral_modes_exit_finished_param_s {
-    uint8_t peripheral_handle;
-} gap_evt_peripheral_modes_exit_finished_param_t;
 
 // GAP_EVT_PERIPHERAL_MODES_EXITED
 typedef struct gap_evt_peripheral_modes_exited_param_s {

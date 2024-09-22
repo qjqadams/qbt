@@ -4,6 +4,7 @@
 #include "fsm_ui.h"
 #include "hci_ui.h"
 #include "gap_events.h"
+#include "gap_messages.h"
 
 #define GAP_DEVICE_NAME_MAX_SIZE  (16)
 
@@ -26,12 +27,6 @@ typedef struct gap_advertising_data_builder_node_s {
     void *original_param;
     gap_advertising_data_build_t build;
 } gap_advertising_data_builder_node_t;
-
-typedef enum gap_address_generation_mode_e {
-    GAP_ADDRESS_GENERATION_MODE_PUBLIC,
-    GAP_ADDRESS_GENERATION_MODE_RANDOM,
-    GAP_ADDRESS_GENERATION_MODE_RESOLVABLE_PRIVATE,
-} gap_address_generation_mode_t;
 
 // gap_peripheral_state_idle_context_t
 
@@ -89,8 +84,6 @@ typedef union gap_peripheral_ind_param_u {
 } gap_peripheral_ind_param_t;
 
 typedef union gap_peripheral_events_param_u {
-    gap_evt_peripheral_modes_enter_finished_param_t modes_enter_finished;
-    gap_evt_peripheral_modes_exit_finished_param_t modes_exit_finished;
     gap_evt_peripheral_modes_exited_param_t modes_exited;
     gap_evt_peripheral_disconnected_param_t disconnected;
     gap_evt_peripheral_connected_param_t connected;

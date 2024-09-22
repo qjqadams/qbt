@@ -59,6 +59,9 @@ typedef struct gap_context_s {
     gap_peripheral_context_t *peripheral_context[GAP_PERIPHERAL_MAX_NUM];
     hci_events_handler_node_t hci_events_handler_node;
     hci_can_send_notification_node_t hci_cmd_notification_node;
+    node_t *msg_list;
+    gap_msg_node_t *msg_in_process;
+    gap_msg_result_t msg_result;
     node_t *events_handler_list;
     fsm_t fsm;
     gap_state_context_t state_context;
@@ -69,5 +72,9 @@ typedef struct gap_context_s {
 extern gap_context_t gap_context;
 
 void gap_call_events_handler(gap_event_id_t event_id, void *param);
+void gap_try_to_process_next_msg(gap_context_t *context);
+void gap_msg_process_finished(void **params);
+
+gap_peripheral_context_t *gap_peripheral_context_get(uint8_t peripheral_handle);
 
 #endif  // _GAP_INTERNAL_H_
