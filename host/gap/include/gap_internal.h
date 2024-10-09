@@ -71,10 +71,10 @@ typedef struct gap_context_s {
 
 extern gap_context_t gap_context;
 
-void gap_call_events_handler(gap_event_id_t event_id, void *param);
-void gap_try_to_process_next_msg(gap_context_t *context);
-void gap_msg_process_finished(void **params);
+extern void gap_call_events_handler(gap_event_id_t event_id, void *param);
+extern void gap_try_to_process_next_msg(gap_context_t *context);
+extern void gap_msg_process_finished(void **params);
 
-gap_peripheral_context_t *gap_peripheral_context_get(uint8_t peripheral_handle);
+extern gap_peripheral_context_t *gap_peripheral_context_get(uint8_t peripheral_handle);
 
 #endif  // _GAP_INTERNAL_H_

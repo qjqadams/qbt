@@ -113,6 +113,7 @@ typedef struct att_context_s {
     att_bearer_t att_bearer;
     node_t *msg_list;
     att_msg_node_t *msg_in_process;
+    att_msg_result_t msg_result;
     att_can_send_notification_node_t notification_node;
     hci_events_handler_node_t hci_events_handler_node;
     gap_events_handler_node_t gap_events_handler_node;

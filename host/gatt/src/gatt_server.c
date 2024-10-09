@@ -66,56 +66,60 @@ gatt_server_context_t *gatt_server_context_get_by_key_characteristic(gatt_server
     return NULL;
 }
 
-static void gatt_att_msg_server_indication_cb(void **params)
+static void gatt_att_msg_server_indication_cb(void *cb_param, att_msg_result_t *result)
 {
-    gatt_server_context_t *context = params[0];
+    gatt_server_context_t *context = cb_param;
 
-    if(context->characteristic_in_handle->cb) {
-        // 处理完成
-        uint8_t *characteristic_value = NULL;
-        uint16_t characteristic_value_len = 0;
-        att_db_attribute_value_info_get(context->att_context_handle, context->characteristic_in_handle->characteristic_value_handle, &characteristic_value_len, &characteristic_value);
-        context->characteristic_in_handle->written = false;
-        context->characteristic_in_handle->cb(characteristic_value, characteristic_value_len, context->characteristic_in_handle->param);
-        context->characteristic_in_handle = NULL;
-        gatt_server_try_to_handle_key_characteristic(context);
-    }
-    else {
-        // 处理完成
-        context->characteristic_in_handle->written = false;
-        context->characteristic_in_handle = NULL;
-        gatt_server_try_to_handle_key_characteristic(context);
+    if(result->server_indication.status == ATT_MSG_STATUS_SUCCEEDED) {
+        if(context->characteristic_in_handle->cb) {
+            // 处理完成
+            uint8_t *characteristic_value = NULL;
+            uint16_t characteristic_value_len = 0;
+            att_db_attribute_value_info_get(context->att_context_handle, context->characteristic_in_handle->characteristic_value_handle, &characteristic_value_len, &characteristic_value);
+            context->characteristic_in_handle->written = false;
+            context->characteristic_in_handle->cb(characteristic_value, characteristic_value_len, context->characteristic_in_handle->param);
+            context->characteristic_in_handle = NULL;
+            gatt_server_try_to_handle_key_characteristic(context);
+        }
+        else {
+            // 处理完成
+            context->characteristic_in_handle->written = false;
+            context->characteristic_in_handle = NULL;
+            gatt_server_try_to_handle_key_characteristic(context);
+        }
     }
 }
 
-static void gatt_att_msg_server_notification_cb(void **params)
+static void gatt_att_msg_server_notification_cb(void *cb_param, att_msg_result_t *result)
 {
-    gatt_server_context_t *context = params[0];
+    gatt_server_context_t *context = cb_param;
     gatt_client_characteristic_configuration_value_t *cccd = NULL;
 
-    att_db_attribute_value_info_get(context->att_context_handle, context->characteristic_in_handle->cccd_handle, NULL, (uint8_t **)&cccd);
-    if(cccd->Indication) {
-        context->att_msg.id = ATT_MSG_SERVER_INDICATION;
-        context->att_msg.param.server_indication.Attribute_Handle = context->characteristic_in_handle->characteristic_value_handle;
-        context->att_msg.cb = gatt_att_msg_server_indication_cb;
-        context->att_msg.cb_param = context;
-        att_msg_push(context->att_context_handle, &context->att_msg);
-    }
-    else if(context->characteristic_in_handle->cb) {
-        // 处理完成
-        uint8_t *characteristic_value = NULL;
-        uint16_t characteristic_value_len = 0;
-        att_db_attribute_value_info_get(context->att_context_handle, context->characteristic_in_handle->characteristic_value_handle, &characteristic_value_len, &characteristic_value);
-        context->characteristic_in_handle->written = false;
-        context->characteristic_in_handle->cb(characteristic_value, characteristic_value_len, context->characteristic_in_handle->param);
-        context->characteristic_in_handle = NULL;
-        gatt_server_try_to_handle_key_characteristic(context);
-    }
-    else {
-        // 处理完成
-        context->characteristic_in_handle->written = false;
-        context->characteristic_in_handle = NULL;
-        gatt_server_try_to_handle_key_characteristic(context);
+    if(result->server_notification.status == ATT_MSG_STATUS_SUCCEEDED) {
+        att_db_attribute_value_info_get(context->att_context_handle, context->characteristic_in_handle->cccd_handle, NULL, (uint8_t **)&cccd);
+        if(cccd->Indication) {
+            context->att_msg.id = ATT_MSG_SERVER_INDICATION;
+            context->att_msg.param.server_indication.Attribute_Handle = context->characteristic_in_handle->characteristic_value_handle;
+            context->att_msg.cb = gatt_att_msg_server_indication_cb;
+            context->att_msg.cb_param = context;
+            att_msg_push(context->att_context_handle, &context->att_msg);
+        }
+        else if(context->characteristic_in_handle->cb) {
+            // 处理完成
+            uint8_t *characteristic_value = NULL;
+            uint16_t characteristic_value_len = 0;
+            att_db_attribute_value_info_get(context->att_context_handle, context->characteristic_in_handle->characteristic_value_handle, &characteristic_value_len, &characteristic_value);
+            context->characteristic_in_handle->written = false;
+            context->characteristic_in_handle->cb(characteristic_value, characteristic_value_len, context->characteristic_in_handle->param);
+            context->characteristic_in_handle = NULL;
+            gatt_server_try_to_handle_key_characteristic(context);
+        }
+        else {
+            // 处理完成
+            context->characteristic_in_handle->written = false;
+            context->characteristic_in_handle = NULL;
+            gatt_server_try_to_handle_key_characteristic(context);
+        }
     }
 }
 

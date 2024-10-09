@@ -155,7 +155,7 @@ void gap_msg_process_finished(void **params)
 {
     gap_context_t *context = params[0];
 
-    context->msg_in_process->cb(gap_context.msg_in_process->cb_param, &context->msg_result);
+    context->msg_in_process->cb(context->msg_in_process->cb_param, &context->msg_result);
     context->msg_in_process = NULL;
     gap_try_to_process_next_msg(context);
 }

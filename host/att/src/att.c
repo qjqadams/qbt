@@ -156,10 +156,11 @@ static void att_l2cap_received_cb(void *param, uint8_t *channel_data, uint16_t d
         case ATT_HANDLE_VALUE_CFM_OPCODE:{
             att_context_t *context = att_context_get_by_bearer(bearer);
             if((context->msg_in_process->id == ATT_MSG_SERVER_INDICATION) && context->msg_in_process->cb) {
+                void *params[1] = {0};
                 // ATT_MSG_SERVER_INDICATION处理完成
-                port_async_call_func(context->msg_in_process->cb, 1, &context->msg_in_process->cb_param);
-                context->msg_in_process = NULL;
-                att_try_to_process_next_msg(context);
+                context->msg_result.server_indication.status = ATT_MSG_STATUS_SUCCEEDED;
+                params[0] = context;
+                port_async_call_func(att_msg_process_finished, 1, params);
             }
             else {
                 DBG_WPRINTF("An incorrect CFM packet was received!!!\n");
@@ -755,6 +756,7 @@ static void att_can_send_notification_cb(void *param)
     uint16_t att_mtu = bearer->mtu ? bearer->mtu : ATT_MTU_DEFAULT;
 
     if(msg->id == ATT_MSG_SERVER_NOTIFICATION) {
+        void *params[1] = {0};
         att_attribute_t *attribute = att_db_attribute_get(&context->att_db_info, msg->param.server_notification.Attribute_Handle);
         send_pdu->Attribute_Opcode = ATT_HANDLE_VALUE_NTF_OPCODE;
         send_pdu_len += sizeof(send_pdu->Attribute_Opcode);
@@ -770,9 +772,9 @@ static void att_can_send_notification_cb(void *param)
         }
         att_pdu_send(bearer, send_pdu, send_pdu_len);
         // ATT_MSG_SERVER_NOTIFICATION处理完成
-        port_async_call_func(context->msg_in_process->cb, 1, &context->msg_in_process->cb_param);
-        context->msg_in_process = NULL;
-        att_try_to_process_next_msg(context);
+        context->msg_result.server_notification.status = ATT_MSG_STATUS_SUCCEEDED;
+        params[0] = context;
+        port_async_call_func(att_msg_process_finished, 1, params);
     }
     else if(msg->id == ATT_MSG_SERVER_INDICATION) {
         att_attribute_t *attribute = att_db_attribute_get(&context->att_db_info, msg->param.server_indication.Attribute_Handle);
@@ -809,6 +811,15 @@ static void att_try_to_process_next_msg(att_context_t *context)
             }
         }
     }
+}
+
+void att_msg_process_finished(void **params)
+{
+    att_context_t *context = params[0];
+
+    context->msg_in_process->cb(context->msg_in_process->cb_param, &context->msg_result);
+    context->msg_in_process = NULL;
+    att_try_to_process_next_msg(context);
 }
 
 void att_msg_push(uint8_t att_context_handle, att_msg_node_t *msg)

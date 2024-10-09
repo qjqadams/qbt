@@ -18,4 +18,6 @@ extern uint8_t att_db_attribute_find_by_type(att_db_info_t *info, uint16_t Start
 extern uint8_t att_db_attribute_find(att_db_info_t *info, uint16_t Starting_Handle, uint16_t Ending_Handle, uint16_t *Attribute_Handle);
 extern att_attribute_t *att_db_attribute_get(att_db_info_t *info, uint16_t att_handle);
 
+extern void att_msg_process_finished(void **params);
+
 #endif  // _ATT_INTERNAL_H_
