@@ -364,7 +364,28 @@ void gatt_server_alloc(uint8_t *gatt_server_handle, gatt_server_context_t *conte
     DBG_EPRINTF("context=0x%x alloc failed!!!\n", context);
 }
 
-void gatt_server_init(uint8_t gatt_server_handle, uint8_t att_context_handle)
+static void gatt_gap_events_handle(gap_event_id_t event_id, void *event_param, void *original_param)
+{
+    gatt_server_context_t *context = original_param;
+
+    if(event_id == GAP_EVT_PERIPHERAL_CONNECTED) {
+        // TODO:是否绑定，若绑定则恢复CCCD
+    }
+    else if(event_id == GAP_EVT_PERIPHERAL_DISCONNECTED) {
+        gatt_client_characteristic_configuration_value_t *cccd = NULL;
+        uint8_t i = 0;
+        // 清除CCCD
+        for(i = 0; i < context->characteristics_num; i++) {
+            if(context->characteristics[i].cccd_handle) {
+                att_db_attribute_value_info_get(context->att_context_handle, context->characteristics[i].cccd_handle, NULL, (uint8_t **)&cccd);
+                cccd->Notification = 0;
+                cccd->Indication = 0;
+            }
+        }
+    }
+}
+
+void gatt_server_init(uint8_t gatt_server_handle, uint8_t att_context_handle, uint8_t gap_role_handle)
 {
     gatt_server_context_t *context = NULL;
     
@@ -372,6 +393,10 @@ void gatt_server_init(uint8_t gatt_server_handle, uint8_t att_context_handle)
     memset(context, 0, sizeof(gatt_server_context_t));
     context->characteristics_num = 0;
     context->att_context_handle = att_context_handle;
+    context->gap_role_handle = gap_role_handle;
+    context->gap_events_handler_node.original_param = context;
+    context->gap_events_handler_node.handle = gatt_gap_events_handle;
+    gap_events_handler_register(&context->gap_events_handler_node);
     gatt_service_add(gatt_server_handle);
 }
 

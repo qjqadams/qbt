@@ -77,7 +77,7 @@ node_t *pop_node_form_head(node_t **list)
         *list = node_tmp->next;
         return node_tmp;
     }
-    DBG_EPRINTF("list=0x%x list[0]=0x%x\n", list, list[0]);
+    DBG_WPRINTF("list=0x%x list[0]=0x%x\n", list, list[0]);
     return NULL;
 }
 

@@ -1,7 +1,8 @@
 #ifndef _GATT_COMMON_H
 #define _GATT_COMMON_H
 
-#include "att_common.h"
+#include "att_ui.h"
+#include "gap_ui.h"
 
 // descriptor type
 #define GATT_DESCRIPTOR_TYPE_NULL  (0x00)
@@ -109,6 +110,8 @@ typedef uint16_t gatt_characteristic_aggregate_format_vuale_tuple_t;
 
 typedef struct gatt_server_context_s {
     uint8_t att_context_handle;
+    uint8_t gap_role_handle;
+    gap_events_handler_node_t gap_events_handler_node;
     att_msg_node_t att_msg;
     gatt_server_key_characteristic_t *characteristic_in_handle;
     att_can_send_notification_node_t *notification_node;
