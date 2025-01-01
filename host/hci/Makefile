@@ -6,4 +6,6 @@ SUBDIR :=
 
 SRC :=  hci.c \
 		hci_transport_h4.c \
-		btsnoop.c
+		btsnoop.c \
+		hci_internal.c
+		

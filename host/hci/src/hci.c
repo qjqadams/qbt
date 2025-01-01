@@ -1,174 +1,14 @@
-#include <stddef.h>
-#include <stdbool.h>
-#include <string.h>
 #define DBG_LEVEL  (DBG_LEVEL_INFO)
 #include "debug_log.h"
-#include "hci_common.h"
-#include "hci_transport_ui.h"
+#include "hci_internal.h"
 #include "port_ui.h"
 
-#define MAX_NUM_CONNECTION  (2)
-#define HCI_RECEIVE_BUFFER_NUM  (4) 
-#define HCI_RECEIVE_BUFFER_SIZE  (3+255) // 取EVENT、ACL、SCO、ISO中的最大值
-#define HCI_SEND_BUFFER_SIZE  (3+255)  // 取CMD、ACL、SCO、ISO中的最大值
-
-typedef enum hci_init_state_e {
-    HCI_INITIALIZING,
-    HCI_INIT_COMPLETE,
-} hci_init_state_t;
-
-typedef struct hci_peer_info_s {
-    uint8_t is_valid;
-    uint16_t Connection_Handle;
-    uint8_t Num_Data_Packets_Can_Send;  // acl or iso flow controller
-} hci_peer_info_t;
-
-typedef struct hci_context_s {
-    uint8_t init_state;  // hci_init_state_t
-    uint8_t BD_ADDR[6];
-    uint8_t hci_send_busy;  // busy: Data is being sent
-    uint8_t hci_can_send_cb_busy;  // busy: hci_notification_cb_t is being called
-    uint8_t Num_HCI_Command_Packets;  // cmd flow control
-    uint16_t ACL_Data_Packet_Length;
-    uint8_t Total_Num_LE_ACL_Data_Packets;  // acl flow controller
-    uint16_t ISO_Data_Packet_Length;
-    uint8_t Total_Num_ISO_Data_Packets;  // iso flow controller
-    uint16_t receive_buffer_retain_count;  // 引用计数
-    uint8_t reveive_buffer[HCI_TRANSPORT_HEADER_LEN+HCI_RECEIVE_BUFFER_SIZE+HCI_TRANSPORT_TAIL_LEN];
-    uint8_t send_buffer[HCI_TRANSPORT_HEADER_LEN+HCI_SEND_BUFFER_SIZE+HCI_TRANSPORT_TAIL_LEN];
-    hci_peer_info_t peer_info[MAX_NUM_CONNECTION];
-    node_t *can_send_notification_list;
-    node_t *handler_list;
-    hci_transport_t *transport;
-} hci_context_t;
-hci_context_t hci_context = {0};
-
-static void hci_try_to_call_next_can_sand_notification(void);
-static void hci_packet_received_cb(hci_transport_packet_type_t packet_type, void *param);
-
-static inline hci_peer_info_t *hci_peer_info_get_by_handle(uint16_t conn_hdl)
-{
-    uint8_t i = 0;
-
-    for(; i < MAX_NUM_CONNECTION; i++) {
-        if(hci_context.peer_info[i].is_valid 
-            && hci_context.peer_info[i].Connection_Handle == conn_hdl) {
-            return &hci_context.peer_info[i];
-        }
-    }
-    DBG_WPRINTF("hci_peer_info_get_by_handle(0x%x) failed!!!\n", conn_hdl);
-    return NULL;
-}
-
-static inline void hci_peer_info_remove_by_handle(uint16_t conn_hdl)
-{
-    uint8_t i = 0;
-
-    for(; i < MAX_NUM_CONNECTION; i++) {
-        if(hci_context.peer_info[i].is_valid 
-            && hci_context.peer_info[i].Connection_Handle == conn_hdl) {
-            hci_context.peer_info[i].is_valid = false;
-        }
-    }
-}
-
-static inline hci_peer_info_t *hci_empty_peer_info_get(void)
-{
-    uint8_t i = 0;
-
-    for(; i < MAX_NUM_CONNECTION; i++) {
-        if(!hci_context.peer_info[i].is_valid) {
-            hci_context.peer_info[i].is_valid = true;
-            return &hci_context.peer_info[i];
-        }
-    }
-    DBG_WPRINTF("hci_empty_peer_info_get failed!!!\n");
-    return NULL;
-}
-
-void hci_receice_packet_retain(void)
-{
-    hci_context.receive_buffer_retain_count++;
-}
-
-void hci_receive_packet_release(void)
-{
-    if(hci_context.receive_buffer_retain_count) {
-        hci_context.receive_buffer_retain_count--;
-        if(!hci_context.receive_buffer_retain_count) {
-            hci_context.receive_buffer_retain_count++;
-            hci_context.transport->packet_receive(hci_context.reveive_buffer, hci_packet_received_cb, &hci_context.reveive_buffer[HCI_TRANSPORT_HEADER_LEN]);
-        }
-    }
-    else {
-        DBG_WPRINTF("failed!!! retain_count=0x%x\n", hci_context.receive_buffer_retain_count);
-    }
-}
-
-static void hci_call_events_handler(uint8_t event_id, void *param)
-{
-    node_t *node_tmp = hci_context.handler_list;
-    hci_events_handler_node_t *handler_node = NULL;
-
-    while(node_tmp) {
-        handler_node = (hci_events_handler_node_t *)node_tmp;
-        // DBG_IPRINTF("hci_call_events_handler\n");
-        handler_node->handle(event_id, param, handler_node->original_param);
-        node_tmp = node_tmp->next;
-    }
-}
-
-static void hci_can_send_async_cb(void **params)
-{
-    hci_can_send_notification_node_t *notification_node = params[0];
-
-    notification_node->cb(notification_node->param);
-    hci_context.hci_can_send_cb_busy = false;
-    // No packet may be sent in the callback so try to send the next packet
-    hci_try_to_call_next_can_sand_notification();
-}
-
-static void hci_try_to_call_next_can_sand_notification(void)
-{
-    hci_can_send_notification_node_t *notification_node = NULL;
-    hci_peer_info_t *info = NULL;
-
-	if(!hci_context.hci_send_busy && !hci_context.hci_can_send_cb_busy) {
-        notification_node = (hci_can_send_notification_node_t *)hci_context.can_send_notification_list;
-        while(notification_node) {
-            if(notification_node->type == HCI_SEND_DATA_CMD) {
-                if(hci_context.Num_HCI_Command_Packets) {
-                    break;
-                }
-            }
-            else if(notification_node->type == HCI_SEND_DATA_ACL) {
-                info = hci_peer_info_get_by_handle(notification_node->Connection_Handle);
-                if(info && info->Num_Data_Packets_Can_Send) {
-                    break;
-                }
-            }
-            else {
-                DBG_EPRINTF("type == 0x%x is not implemented\n", notification_node->type);
-            }
-            notification_node = (hci_can_send_notification_node_t *)notification_node->next;
-        }
-    }
-    DBG_IPRINTF("hci_send_busy=0x%x hci_can_send_cb_busy=0x%x notification_node=0x%x\n", hci_context.hci_send_busy, hci_context.hci_can_send_cb_busy, notification_node);
-
-    if(notification_node && notification_node->cb) {
-        remove_node_form_list(&hci_context.can_send_notification_list, (node_t *)notification_node);
-        hci_context.hci_can_send_cb_busy = true;
-        // Asynchronous call required
-        port_async_call_func(hci_can_send_async_cb, 1, (void **)&notification_node);
-    }
-}
-
-static void hci_event_packet_handle(hci_event_packet_t *event_packet)
+static void hci_event_packet_handler(hci_event_packet_t *event_packet)
 {
     // for(uint16_t tmp=0; tmp < event_packet->header.Parameter_Total_Length; tmp++) {
 	// 	DBG_IPRINTF("%x-", *((uint8_t *)&event_packet->Event_Parameter + tmp));
 	// }
-    DBG_IPRINTF("hci_event_packet_handle: init_state=%x event_code=%x event_packet=%x\n", hci_context.init_state, event_packet->header.Event_Code, event_packet);
+    DBG_IPRINTF("hci_event_packet_handler: init_state=%x event_code=%x event_packet=%x\n", hci_context.init_state, event_packet->header.Event_Code, event_packet);
     if(hci_context.init_state != HCI_INIT_COMPLETE) {
         if(event_packet->header.Event_Code == HCI_COMMAND_COMPLETE_EVENT_CODE) {
             hci_cmd_packet_t *cmd_packet = (hci_cmd_packet_t *)&hci_context.send_buffer[HCI_TRANSPORT_HEADER_LEN];
@@ -283,10 +123,11 @@ static void hci_event_packet_handle(hci_event_packet_t *event_packet)
                 DBG_IPRINTF("HCI_LE_SET_HOST_FEATURE_OPCODE Status=0x%x\n", Status);
                 // init complete
                 hci_context.init_state = HCI_INIT_COMPLETE;
-                hci_context.hci_send_busy = false;
-                hci_context.hci_can_send_cb_busy = false;
+                hci_context.send_ready = true;
                 event_param.acl_max_len = hci_context.ACL_Data_Packet_Length;
                 hci_call_events_handler(HCI_EVT_OPENED, &event_param);
+                // 尝试发送第一个cmd
+                hci_try_to_send_next_cmd();
                 break;
             }
             default:
@@ -299,13 +140,13 @@ static void hci_event_packet_handle(hci_event_packet_t *event_packet)
             DBG_IPRINTF("HCI_COMMAND_COMPLETE_EVENT Received: Num_HCI_Command_Packets=%x Command_Opcode=%x\n", event_packet->Event_Parameter.HCI_Command_Complete.Num_HCI_Command_Packets
                 , event_packet->Event_Parameter.HCI_Command_Complete.Command_Opcode);
             hci_context.Num_HCI_Command_Packets = event_packet->Event_Parameter.HCI_Command_Complete.Num_HCI_Command_Packets;
-            hci_try_to_call_next_can_sand_notification();
+            hci_cmd_send_completed(event_packet);
         }
         else if(event_packet->header.Event_Code == HCI_COMMAND_STATUS_EVENT_CODE) {
             DBG_IPRINTF("HCI_COMMAND_STATUS_EVENT Received: Status=%x Num_HCI_Command_Packets=%x Command_Opcode=%x\n", event_packet->Event_Parameter.HCI_Command_Status.Status
                 , event_packet->Event_Parameter.HCI_Command_Status.Num_HCI_Command_Packets, event_packet->Event_Parameter.HCI_Command_Complete.Command_Opcode);
             hci_context.Num_HCI_Command_Packets = event_packet->Event_Parameter.HCI_Command_Status.Num_HCI_Command_Packets;
-            hci_try_to_call_next_can_sand_notification();
+            hci_cmd_send_completed(event_packet);
         }
         else if(event_packet->header.Event_Code == HCI_HARDWARE_ERROR_EVENT_CODE) {
             DBG_IPRINTF("HCI_HARDWARE_ERROR_EVENT Received: Hardware_Code=%x\n", event_packet->Event_Parameter.HCI_Hardware_Error.Hardware_Code);
@@ -313,82 +154,85 @@ static void hci_event_packet_handle(hci_event_packet_t *event_packet)
         else if(event_packet->header.Event_Code == HCI_NUMBER_OF_COMPLETED_PACKET_CODE) {
             HCI_Number_Of_Completed_Packet_t *HCI_Number_Of_Completed_Packet = &event_packet->Event_Parameter.HCI_Number_Of_Completed_Packet;
             HCI_Number_Of_Completed_Packet_Tuple_t *Tuple = HCI_Number_Of_Completed_Packet->Tuple;
-            hci_peer_info_t *info = NULL;
+            hci_connection_resource_t *resource = NULL;
             uint8_t i = 0;
-
             for(; i < HCI_Number_Of_Completed_Packet->Num_Handles; i++) {
-                info = hci_peer_info_get_by_handle(Tuple->Connection_Handle);
-                info->Num_Data_Packets_Can_Send += Tuple[i].Num_Completed_Packets;
+                resource = hci_connection_resource_get(Tuple->Connection_Handle);
+                resource->Num_Data_Packets_Can_Send += Tuple[i].Num_Completed_Packets;
             }
-            hci_try_to_call_next_can_sand_notification();
+            // TODO: if(is iso) hci_try_to_send_next_acl();
+            hci_try_to_send_next_acl();
         }
-        else if(event_packet->header.Event_Code == HCI_DISCONNECTION_COMPLETE_EVENT_CODE) {
-            HCI_Disconnection_Complete_t *HCI_Disconnection_Complete = &event_packet->Event_Parameter.HCI_Disconnection_Complete;
-            
-            DBG_IPRINTF("HCI_DISCONNECTION_COMPLETE_EVENT Received: Status=%x Connection_Handle=%x Reason=%x\n"
-                , HCI_Disconnection_Complete->Status, HCI_Disconnection_Complete->Connection_Handle, HCI_Disconnection_Complete->Reason);
-            if(!HCI_Disconnection_Complete->Status) {
-                hci_peer_info_remove_by_handle(HCI_Disconnection_Complete->Connection_Handle);
+        else {
+            if(event_packet->header.Event_Code == HCI_DISCONNECTION_COMPLETE_EVENT_CODE) {
+                HCI_Disconnection_Complete_t *HCI_Disconnection_Complete = &event_packet->Event_Parameter.HCI_Disconnection_Complete;
+                DBG_IPRINTF("HCI_DISCONNECTION_COMPLETE_EVENT Received: Status=%x Connection_Handle=%x Reason=%x\n"
+                    , HCI_Disconnection_Complete->Status, HCI_Disconnection_Complete->Connection_Handle, HCI_Disconnection_Complete->Reason);
+                if(!HCI_Disconnection_Complete->Status) {
+                    hci_connection_resource_release(HCI_Disconnection_Complete->Connection_Handle);
+                    // TODO: 对应清除acl_list或iso_list中该链路的包
+                }
             }
-        }
-        else if(event_packet->header.Event_Code == HCI_META_EVENT_CODE) {
-            if(event_packet->Event_Parameter.HCI_LE_Meta_event.Subevent_Code == HCI_LE_CONNECTION_COMPLETE_SUBEVENT_CODE) {
-                HCI_LE_Connection_Complete_t *HCI_LE_Connection_Complete = &event_packet->Event_Parameter.HCI_LE_Connection_Complete;
-                hci_peer_info_t *info = NULL;
-
-                DBG_IPRINTF("HCI_LE_CONNECTION_COMPLETE_EVENT Received: Status=%x Connection_Handle=%x Role=%d Peer_Address_Type=%x Peer_Address=%x:%x:%x:%x:%x:%x\n"
-                    , HCI_LE_Connection_Complete->Status, HCI_LE_Connection_Complete->Connection_Handle, HCI_LE_Connection_Complete->Role, HCI_LE_Connection_Complete->Peer_Address_Type
-                    , HCI_LE_Connection_Complete->Peer_Address[5], HCI_LE_Connection_Complete->Peer_Address[4], HCI_LE_Connection_Complete->Peer_Address[3]
-                    , HCI_LE_Connection_Complete->Peer_Address[2], HCI_LE_Connection_Complete->Peer_Address[1], HCI_LE_Connection_Complete->Peer_Address[0]);
-                if(!HCI_LE_Connection_Complete->Status) {
-                    info = hci_empty_peer_info_get();
-                    if(info) {
-                        info->Connection_Handle = HCI_LE_Connection_Complete->Connection_Handle;
-                        info->Num_Data_Packets_Can_Send = hci_context.Total_Num_LE_ACL_Data_Packets;  // acl
+            else if(event_packet->header.Event_Code == HCI_META_EVENT_CODE) {
+                if(event_packet->Event_Parameter.HCI_LE_Meta_event.Subevent_Code == HCI_LE_CONNECTION_COMPLETE_SUBEVENT_CODE) {
+                    HCI_LE_Connection_Complete_t *HCI_LE_Connection_Complete = &event_packet->Event_Parameter.HCI_LE_Connection_Complete;
+                    hci_connection_resource_t *resource = NULL;
+                    DBG_IPRINTF("HCI_LE_CONNECTION_COMPLETE_EVENT Received: Status=%x Connection_Handle=%x Role=%d Peer_Address_Type=%x Peer_Address=%x:%x:%x:%x:%x:%x\n"
+                        , HCI_LE_Connection_Complete->Status, HCI_LE_Connection_Complete->Connection_Handle, HCI_LE_Connection_Complete->Role, HCI_LE_Connection_Complete->Peer_Address_Type
+                        , HCI_LE_Connection_Complete->Peer_Address[5], HCI_LE_Connection_Complete->Peer_Address[4], HCI_LE_Connection_Complete->Peer_Address[3]
+                        , HCI_LE_Connection_Complete->Peer_Address[2], HCI_LE_Connection_Complete->Peer_Address[1], HCI_LE_Connection_Complete->Peer_Address[0]);
+                    if(!HCI_LE_Connection_Complete->Status) {
+                        resource = hci_connection_resource_alloc();
+                        if(resource) {
+                            resource->Connection_Handle = HCI_LE_Connection_Complete->Connection_Handle;
+                            resource->Num_Data_Packets_Can_Send = hci_context.Total_Num_LE_ACL_Data_Packets;  // acl
+                            // TODO: if(is iso) hci_try_to_send_next_acl();
+                            hci_try_to_send_next_acl();
+                        }
+                    }
+                }
+                else if(event_packet->Event_Parameter.HCI_LE_Meta_event.Subevent_Code == HCI_LE_ENHANCED_CONNECTION_COMPLETE_V1_SUBEVENT_CODE) {
+                    HCI_LE_Enhanced_Connection_Complete_v1_t *HCI_LE_Enhanced_Connection_Complete_v1 = &event_packet->Event_Parameter.HCI_LE_Enhanced_Connection_Complete_v1;
+                    hci_connection_resource_t *resource = NULL;
+                    DBG_IPRINTF("HCI_LE_ENHANCED_CONNECTION_COMPLETE_V1_EVENT Received: Status=%x Connection_Handle=%x Role=%d Peer_Address_Type=%x Peer_Address=%x:%x:%x:%x:%x:%x\n"
+                        , HCI_LE_Enhanced_Connection_Complete_v1->Status, HCI_LE_Enhanced_Connection_Complete_v1->Connection_Handle, HCI_LE_Enhanced_Connection_Complete_v1->Role
+                        , HCI_LE_Enhanced_Connection_Complete_v1->Peer_Address_Type, HCI_LE_Enhanced_Connection_Complete_v1->Peer_Address[5], HCI_LE_Enhanced_Connection_Complete_v1->Peer_Address[4]
+                        , HCI_LE_Enhanced_Connection_Complete_v1->Peer_Address[3], HCI_LE_Enhanced_Connection_Complete_v1->Peer_Address[2], HCI_LE_Enhanced_Connection_Complete_v1->Peer_Address[1]
+                        , HCI_LE_Enhanced_Connection_Complete_v1->Peer_Address[0]);
+                    if(!HCI_LE_Enhanced_Connection_Complete_v1->Status) {
+                        resource = hci_connection_resource_alloc();
+                        if(resource) {
+                            resource->Connection_Handle = HCI_LE_Enhanced_Connection_Complete_v1->Connection_Handle;
+                            resource->Num_Data_Packets_Can_Send = hci_context.Total_Num_LE_ACL_Data_Packets;  // acl
+                            
+                        }
+                    }
+                }
+                else if(event_packet->Event_Parameter.HCI_LE_Meta_event.Subevent_Code == HCI_LE_ENHANCED_CONNECTION_COMPLETE_V2_SUBEVENT_CODE) {
+                    HCI_LE_Enhanced_Connection_Complete_v2_t *HCI_LE_Enhanced_Connection_Complete_v2 = &event_packet->Event_Parameter.HCI_LE_Enhanced_Connection_Complete_v2;
+                    hci_connection_resource_t *resource = NULL;
+                    DBG_IPRINTF("HCI_LE_ENHANCED_CONNECTION_COMPLETE_V2_EVENT Received: Status=%x Connection_Handle=%x Role=%d Peer_Address_Type=%x Peer_Address=%x:%x:%x:%x:%x:%x Advertising_Handle=%x Sync_Handle=%x\n"
+                        , HCI_LE_Enhanced_Connection_Complete_v2->Status, HCI_LE_Enhanced_Connection_Complete_v2->Connection_Handle, HCI_LE_Enhanced_Connection_Complete_v2->Role
+                        , HCI_LE_Enhanced_Connection_Complete_v2->Peer_Address_Type, HCI_LE_Enhanced_Connection_Complete_v2->Peer_Address[5], HCI_LE_Enhanced_Connection_Complete_v2->Peer_Address[4]
+                        , HCI_LE_Enhanced_Connection_Complete_v2->Peer_Address[3], HCI_LE_Enhanced_Connection_Complete_v2->Peer_Address[2], HCI_LE_Enhanced_Connection_Complete_v2->Peer_Address[1]
+                        , HCI_LE_Enhanced_Connection_Complete_v2->Peer_Address[0], HCI_LE_Enhanced_Connection_Complete_v2->Advertising_Handle, HCI_LE_Enhanced_Connection_Complete_v2->Sync_Handle);
+                    if(!HCI_LE_Enhanced_Connection_Complete_v2->Status) {
+                        resource = hci_connection_resource_alloc();
+                        if(resource) {
+                            resource->Connection_Handle = HCI_LE_Enhanced_Connection_Complete_v2->Connection_Handle;
+                            resource->Num_Data_Packets_Can_Send = hci_context.Total_Num_LE_ACL_Data_Packets;  // acl
+                            // TODO: if(is iso) hci_try_to_send_next_acl();
+                            hci_try_to_send_next_acl();
+                        }
                     }
                 }
             }
-            else if(event_packet->Event_Parameter.HCI_LE_Meta_event.Subevent_Code == HCI_LE_ENHANCED_CONNECTION_COMPLETE_V1_SUBEVENT_CODE) {
-                HCI_LE_Enhanced_Connection_Complete_v1_t *HCI_LE_Enhanced_Connection_Complete_v1 = &event_packet->Event_Parameter.HCI_LE_Enhanced_Connection_Complete_v1;
-                hci_peer_info_t *info = NULL;
-
-                DBG_IPRINTF("HCI_LE_ENHANCED_CONNECTION_COMPLETE_V1_EVENT Received: Status=%x Connection_Handle=%x Role=%d Peer_Address_Type=%x Peer_Address=%x:%x:%x:%x:%x:%x\n"
-                    , HCI_LE_Enhanced_Connection_Complete_v1->Status, HCI_LE_Enhanced_Connection_Complete_v1->Connection_Handle, HCI_LE_Enhanced_Connection_Complete_v1->Role
-                    , HCI_LE_Enhanced_Connection_Complete_v1->Peer_Address_Type, HCI_LE_Enhanced_Connection_Complete_v1->Peer_Address[5], HCI_LE_Enhanced_Connection_Complete_v1->Peer_Address[4]
-                    , HCI_LE_Enhanced_Connection_Complete_v1->Peer_Address[3], HCI_LE_Enhanced_Connection_Complete_v1->Peer_Address[2], HCI_LE_Enhanced_Connection_Complete_v1->Peer_Address[1]
-                    , HCI_LE_Enhanced_Connection_Complete_v1->Peer_Address[0]);
-                if(!HCI_LE_Enhanced_Connection_Complete_v1->Status) {
-                    info = hci_empty_peer_info_get();
-                    if(info) {
-                        info->Connection_Handle = HCI_LE_Enhanced_Connection_Complete_v1->Connection_Handle;
-                        info->Num_Data_Packets_Can_Send = hci_context.Total_Num_LE_ACL_Data_Packets;  // acl
-                    }
-                }
-            }
-            else if(event_packet->Event_Parameter.HCI_LE_Meta_event.Subevent_Code == HCI_LE_ENHANCED_CONNECTION_COMPLETE_V2_SUBEVENT_CODE) {
-                HCI_LE_Enhanced_Connection_Complete_v2_t *HCI_LE_Enhanced_Connection_Complete_v2 = &event_packet->Event_Parameter.HCI_LE_Enhanced_Connection_Complete_v2;
-                hci_peer_info_t *info = NULL;
-
-                DBG_IPRINTF("HCI_LE_ENHANCED_CONNECTION_COMPLETE_V2_EVENT Received: Status=%x Connection_Handle=%x Role=%d Peer_Address_Type=%x Peer_Address=%x:%x:%x:%x:%x:%x Advertising_Handle=%x Sync_Handle=%x\n"
-                    , HCI_LE_Enhanced_Connection_Complete_v2->Status, HCI_LE_Enhanced_Connection_Complete_v2->Connection_Handle, HCI_LE_Enhanced_Connection_Complete_v2->Role
-                    , HCI_LE_Enhanced_Connection_Complete_v2->Peer_Address_Type, HCI_LE_Enhanced_Connection_Complete_v2->Peer_Address[5], HCI_LE_Enhanced_Connection_Complete_v2->Peer_Address[4]
-                    , HCI_LE_Enhanced_Connection_Complete_v2->Peer_Address[3], HCI_LE_Enhanced_Connection_Complete_v2->Peer_Address[2], HCI_LE_Enhanced_Connection_Complete_v2->Peer_Address[1]
-                    , HCI_LE_Enhanced_Connection_Complete_v2->Peer_Address[0], HCI_LE_Enhanced_Connection_Complete_v2->Advertising_Handle, HCI_LE_Enhanced_Connection_Complete_v2->Sync_Handle);
-                if(!HCI_LE_Enhanced_Connection_Complete_v2->Status) {
-                    info = hci_empty_peer_info_get();
-                    if(info) {
-                        info->Connection_Handle = HCI_LE_Enhanced_Connection_Complete_v2->Connection_Handle;
-                        info->Num_Data_Packets_Can_Send = hci_context.Total_Num_LE_ACL_Data_Packets;  // acl
-                    }
-                }
-            }
+            hci_call_events_handler(HCI_EVT_EVENT_PACKET_RECEIVED, event_packet);
         }
-
-        hci_call_events_handler(HCI_EVT_EVENT_PACKET_RECEIVED, event_packet);
     }
 }
 
-static void hci_acl_packet_handle(hci_acl_packet_t *acl_packet)
+static void hci_acl_packet_handler(hci_acl_packet_t *acl_packet)
 {
     hci_call_events_handler(HCI_EVT_ACL_PACKET_RECEIVED, acl_packet);
 }
@@ -396,104 +240,37 @@ static void hci_acl_packet_handle(hci_acl_packet_t *acl_packet)
 static void hci_packet_received_cb(hci_transport_packet_type_t packet_type, void *param)
 {
     if(packet_type == HCI_TRANSPORT_PACKET_EVENT) {
-        hci_event_packet_handle(param);
+        hci_event_packet_handler(param);
     }
     else if(packet_type == HCI_TRANSPORT_PACKET_ACL) {
-        hci_acl_packet_handle(param);
+        hci_acl_packet_handler(param);
     }
-    hci_receive_packet_release();
+    hci_context.transport->packet_receive(hci_context.reveive_buffer, hci_packet_received_cb, &hci_context.reveive_buffer[HCI_TRANSPORT_HEADER_LEN]);
 }
 
-static void hci_packet_sent_cb(void *param)
+void hci_cmd_send_req(hci_cmd_send_node_t *node)
 {
-    hci_context.hci_send_busy = false;
-    hci_try_to_call_next_can_sand_notification();
+    add_node_to_tail(&hci_context.cmd_list, (node_t *)node);
 }
 
-hci_cmd_packet_t *hci_cmd_send_buffer_get(void)
+void hci_acl_send_req(hci_cmd_send_node_t *node)
 {
-    return (hci_cmd_packet_t *)&hci_context.send_buffer[HCI_TRANSPORT_HEADER_LEN];
+    add_node_to_tail(&hci_context.acl_list, (node_t *)node);
 }
 
-hci_acl_packet_t *hci_acl_send_buffer_get(void)
+void hci_events_handler_register(hci_events_handler_node_t *handler_node)
 {
-    return (hci_acl_packet_t *)&hci_context.send_buffer[HCI_TRANSPORT_HEADER_LEN];
+    add_node_to_tail(&hci_context.handler_list, (node_t *)handler_node);
 }
 
-uint16_t hci_acl_max_len_get(void)
+void hci_events_handler_unregister(hci_events_handler_node_t *handler_node)
 {
-    return hci_context.ACL_Data_Packet_Length;
+    remove_node_form_list(&hci_context.handler_list, (node_t *)handler_node);
 }
 
-void hci_cmd_packet_send(hci_cmd_packet_t *cmd_packet)
+void hci_connection_resource_add(hci_connection_resource_t *source)
 {
-    if(!hci_context.hci_send_busy && ((uint8_t *)cmd_packet == &hci_context.send_buffer[HCI_TRANSPORT_HEADER_LEN])) {
-        hci_context.hci_send_busy = true;
-        hci_context.transport->packet_send(HCI_TRANSPORT_PACKET_CMD, hci_context.send_buffer, hci_packet_sent_cb, NULL);
-        hci_context.Num_HCI_Command_Packets--;
-    }
-    else {
-        DBG_EPRINTF("hci_send_busy=0x%x hci_can_send_cb_busy=0x%x cmd_packet=0x%x send_buffer=0x%x\n"
-            , hci_context.hci_send_busy, hci_context.hci_can_send_cb_busy, cmd_packet, &hci_context.send_buffer[HCI_TRANSPORT_HEADER_LEN]);
-    }
-}
-
-void hci_acl_packet_send(hci_acl_packet_t *acl_packet)
-{
-    hci_peer_info_t *info = NULL;
-
-    if(!hci_context.hci_send_busy && ((uint8_t *)acl_packet == &hci_context.send_buffer[HCI_TRANSPORT_HEADER_LEN])) {
-        hci_context.hci_send_busy = true;
-        hci_context.transport->packet_send(HCI_TRANSPORT_PACKET_ACL, hci_context.send_buffer, hci_packet_sent_cb, NULL);
-        info = hci_peer_info_get_by_handle(acl_packet->header.Handle);
-        info->Num_Data_Packets_Can_Send--;
-    }
-    else {
-        DBG_EPRINTF("hci_acl_packet_send: Can't send now!!!\n");
-    }
-}
-
-void hci_cmd_can_send_notification_add(hci_can_send_notification_node_t *notification_node)
-{
-    notification_node->type = HCI_SEND_DATA_CMD;
-    if(!add_node_to_tail(&hci_context.can_send_notification_list, (node_t *)notification_node)) {
-        DBG_WPRINTF("hci_cmd_can_send_notification_add: add_node_to_tail failed!!! cb=0x%x\n", notification_node->cb);
-    }
-    hci_try_to_call_next_can_sand_notification();
-}
-
-void hci_acl_can_send_notification_add(hci_can_send_notification_node_t *notification_node, uint8_t add_to_tail)
-{
-    notification_node->type = HCI_SEND_DATA_ACL;
-    if(add_to_tail) {
-        if(!add_node_to_tail(&hci_context.can_send_notification_list, (node_t *)notification_node)) {
-            DBG_WPRINTF("hci_acl_can_send_notification_add: add_node_to_tail failed!!! cb=0x%x\n", notification_node->cb);
-        }
-    }
-    else {
-        if(!add_node_to_head(&hci_context.can_send_notification_list, (node_t *)notification_node)) {
-            DBG_WPRINTF("hci_acl_can_send_notification_add: add_node_to_head failed!!! cb=0x%x\n", notification_node->cb);
-        }
-    }
-    hci_try_to_call_next_can_sand_notification();
-}
-
-uint8_t hci_events_handler_register(hci_events_handler_node_t *handler_node)
-{
-    if(!add_node_to_tail(&hci_context.handler_list, (node_t *)handler_node)) {
-        DBG_WPRINTF("add_node_to_tail fialed!!!\n");
-        return false;
-    }
-    return true;
-}
-
-uint8_t hci_events_handler_unregister(hci_events_handler_node_t *handler_node)
-{
-    if(!remove_node_form_list(&hci_context.handler_list, (node_t *)handler_node)) {
-        DBG_WPRINTF("remove_node_form_list fialed!!!\n");
-        return false;
-    }
-    return true;
+    add_node_to_tail(&hci_context.connection_resource_list, (node_t *)source);
 }
 
 void hci_init(transport_type_t transport_type)
@@ -505,13 +282,10 @@ void hci_init(transport_type_t transport_type)
         hci_context.transport->init();
         // reset controller
         hci_context.init_state = HCI_INITIALIZING;
-        hci_context.hci_send_busy = true;
-        hci_context.hci_can_send_cb_busy = true;
         cmd_packet->header.OpCode = HCI_RESET_OPCODE;
         cmd_packet->header.Parameter_Total_Length = sizeof(HCI_Reset_t);
         hci_context.transport->packet_send(HCI_TRANSPORT_PACKET_CMD, hci_context.send_buffer, NULL, NULL);
         // receice packet form controller
-        hci_context.receive_buffer_retain_count++;
         hci_context.transport->packet_receive(hci_context.reveive_buffer, hci_packet_received_cb, &hci_context.reveive_buffer[HCI_TRANSPORT_HEADER_LEN]);
     }
     else {

@@ -81,6 +81,15 @@ typedef struct HCI_LE_Set_Extended_Advertising_Data_s {
     uint8_t Advertising_Data[1];
 } __attribute__((packed)) HCI_LE_Set_Extended_Advertising_Data_t;
 
+// HCI_LE_SET_EXTENDED_ADVERTISING_DATA_OPCODE = (0x0037 | (0x08 << 10)),
+typedef struct HCI_LE_Set_Extended_Advertising_Data_0_s {
+    uint8_t Advertising_Handle;
+    uint8_t Operation;
+    uint8_t Fragment_Preference;
+    uint8_t Advertising_Data_Length;
+    uint8_t *Advertising_Data;
+} __attribute__((packed)) HCI_LE_Set_Extended_Advertising_Data_0_t;
+
 // HCI_LE_SET_EXTENDED_ADVERTISING_ENABLE  (0x0039 | (0x08 << 10))
 typedef struct HCI_LE_Set_Extended_Advertising_Enable_Set_s {
     uint8_t Advertising_Handle;
@@ -93,6 +102,12 @@ typedef struct HCI_LE_Set_Extended_Advertising_Enable_s {
     uint8_t Num_Sets;
     HCI_LE_Set_Extended_Advertising_Enable_Set_t Sets[1];
 }__attribute__((packed)) HCI_LE_Set_Extended_Advertising_Enable_t;
+
+typedef struct HCI_LE_Set_Extended_Advertising_Enable_0_s {
+    uint8_t Enable;
+    uint8_t Num_Sets;
+    HCI_LE_Set_Extended_Advertising_Enable_Set_t *Sets;
+}__attribute__((packed)) HCI_LE_Set_Extended_Advertising_Enable_0_t;
 
 // HCI_LE_READ_BUFFER_SIZE_V2_OPCODE = (0x0060 | (0x08 << 10)),
 typedef struct HCI_LE_Read_Buffer_Size_v2_s {
@@ -136,7 +151,9 @@ typedef union hci_cmd_param_u {
     HCI_LE_Long_Term_Key_Request_Reply_t HCI_LE_Long_Term_Key_Request_Reply;
     HCI_LE_Set_Extended_Advertising_Parameters_v1_t HCI_LE_Set_Extended_Advertising_Parameters_v1;
     HCI_LE_Set_Extended_Advertising_Data_t HCI_LE_Set_Extended_Advertising_Data;
+    HCI_LE_Set_Extended_Advertising_Data_0_t HCI_LE_Set_Extended_Advertising_Data_0;
     HCI_LE_Set_Extended_Advertising_Enable_t HCI_LE_Set_Extended_Advertising_Enable;
+    HCI_LE_Set_Extended_Advertising_Enable_0_t HCI_LE_Set_Extended_Advertising_Enable_0;
     HCI_LE_Read_Buffer_Size_v2_t HCI_LE_Read_Buffer_Size_v2;
     HCI_LE_Set_Host_Feature_t HCI_LE_Set_Host_Feature;
     HCI_LE_Set_Extended_Advertising_Parameters_v2_t HCI_LE_Set_Extended_Advertising_Parameters_v2;
