@@ -6,7 +6,7 @@
 #include "port_ui.h"
 
 #if 1  // 两个hci_cmd_send_req同时使用
-static hci_events_handler_node_t hci_handler_node = {0};
+static hci_evt_handler_node_t hci_handler_node = {0};
 static hci_cmd_send_node_t hci_cmd_send_node0 = {0}; 
 static hci_cmd_send_node_t hci_cmd_send_node1 = {0}; 
 
@@ -39,12 +39,12 @@ static void hci_cmd_sent_cb(hci_event_packet_t *packet, void *original_param)
     }
 }
 
-static void hci_events_handler(hci_event_id_t event_id, void *event_param, void *original_param)
+static void hci_evt_handler(hci_evt_id_t evt_id, hci_evt_param_t *event_param, void *original_param)
 {
-    if(event_id == HCI_EVT_OPENED) {
+    if(evt_id == HCI_EVT_OPENED) {
         DBG_IPRINTF("HCI_EVT_OPENED\n");
     }
-    else if(event_id == HCI_EVT_EVENT_PACKET_RECEIVED) {
+    else if(evt_id == HCI_EVT_EVENT_PACKET_RECEIVED) {
         DBG_IPRINTF("HCI_EVT_EVENT_PACKET_RECEIVED\n");
     }
 }
@@ -53,8 +53,8 @@ void hci_test(void)
 {
     hci_init(TRANSPORT_H4);
     hci_handler_node.original_param = NULL;
-    hci_handler_node.handle = hci_events_handler;
-    hci_events_handler_register(&hci_handler_node);
+    hci_handler_node.handle = hci_evt_handler;
+    hci_evt_handler_register(&hci_handler_node);
     // read addr
     hci_cmd_send_node0.cb = hci_cmd_sent_cb;
     hci_cmd_send_node0.original_param = NULL;
@@ -90,8 +90,8 @@ void hci_test(void)
     hci_init(TRANSPORT_H4);
     hci_handler_node.original_param = NULL;
     hci_handler_node.handle = hci_test_handle;
-    if(!hci_events_handler_register(&hci_handler_node)) {
-        DBG_IPRINTF("hci_events_handler_register failed!!!\n");
+    if(!hci_evt_handler_register(&hci_handler_node)) {
+        DBG_IPRINTF("hci_evt_handler_register failed!!!\n");
     }
     DBG_IPRINTF("hci_test finished!!!\n");
 }

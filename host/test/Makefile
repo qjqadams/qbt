@@ -10,9 +10,9 @@ INCLUDE_PATH := -I$(PROJ_PATH)/host/include \
 SUBDIR := 
 
 SRC :=  hci_test.c \
+		gap_test.c
 		# att_test.c \
 		# l2cap_test.c \
-		# gap_test.c \
 		# debug_log_test.c \
 		# hci_out_test.c \
 		# hci_test.c \

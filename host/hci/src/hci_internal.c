@@ -55,10 +55,10 @@ hci_connection_resource_t *hci_connection_resource_alloc(void)
 void hci_call_events_handler(uint8_t event_id, void *param)
 {
     node_t *node_tmp = hci_context.handler_list;
-    hci_events_handler_node_t *handler_node = NULL;
+    hci_evt_handler_node_t *handler_node = NULL;
 
     while(node_tmp) {
-        handler_node = (hci_events_handler_node_t *)node_tmp;
+        handler_node = (hci_evt_handler_node_t *)node_tmp;
         // DBG_IPRINTF("hci_call_events_handler\n");
         handler_node->handle(event_id, param, handler_node->original_param);
         node_tmp = node_tmp->next;

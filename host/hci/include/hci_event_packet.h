@@ -117,6 +117,11 @@ typedef struct HCI_LE_Set_Extended_Advertising_Parameters_v2_Return_s {
     uint8_t Selected_TX_Power;
 } __attribute__((packed)) HCI_LE_Set_Extended_Advertising_Parameters_Return_v2_t;
 
+// HCI_LE_SET_EXTENDED_ADVERTISING_PARAMETERS_V2_OPCODE = (0x007F | (0x08 << 10))
+typedef struct HCI_LE_Return_s {
+    uint8_t Status;
+} __attribute__((packed)) HCI_LE_Return_t;
+
 typedef union Return_Parameters_u {
     HCI_Set_Event_Mask_Return_t HCI_Set_Event_Mask_Return;
     HCI_Reset_Return_t HCI_Reset_Return;
@@ -130,6 +135,7 @@ typedef union Return_Parameters_u {
     HCI_LE_Read_Buffer_Size_v2_Return_t HCI_LE_Read_Buffer_Size_v2_Return;
     HCI_LE_Set_Host_Feature_Return_t HCI_LE_Set_Host_Feature_Return;
     HCI_LE_Set_Extended_Advertising_Parameters_Return_v2_t HCI_LE_Set_Extended_Advertising_Parameters_Return;
+    HCI_LE_Return_t HCI_LE_Return;
 } __attribute__((packed)) Return_Parameters_t;
 
 typedef struct HCI_Command_Complete_s {

@@ -8,6 +8,6 @@ INCLUDE_PATH := -I$(PROJ_PATH)/host/include \
 SUBDIR :=   
 
 SRC :=  gap.c \
-		gap_peripheral.c
+		gap_internal.c
 
 

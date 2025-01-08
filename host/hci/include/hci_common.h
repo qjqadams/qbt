@@ -45,16 +45,4 @@ typedef struct hci_connection_resource_s {
     uint8_t Num_Data_Packets_Can_Send;  // 用于acl或iso流控，acl和iso连接都有Connection_Handle
 } hci_connection_resource_t;
 
-
-// =====================================================
-// 事件
-// =====================================================
-typedef void (*hci_events_handle_t)(hci_event_id_t event_id, void *event_param, void *original_param);
-
-typedef struct hci_events_handler_node_s {
-    struct node_s *next;
-    void *original_param;
-    hci_events_handle_t handle;
-} hci_events_handler_node_t;
-
 #endif  // _HCI_COMMON_H

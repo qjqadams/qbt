@@ -10,13 +10,13 @@
 #define HCI_RECEIVE_BUFFER_SIZE  (3+255) // 取EVENT、ACL、SCO、ISO中的最大值
 #define HCI_SEND_BUFFER_SIZE  (3+255)  // 取CMD、ACL、SCO、ISO中的最大值
 
-typedef enum hci_init_state_e {
-    HCI_INITIALIZING,
-    HCI_INIT_COMPLETE,
-} hci_init_state_t;
+typedef enum hci_state_e {
+    HCI_STATE_INITIALIZING,
+    HCI_STATE_OPENED,
+} hci_state_t;
 
 typedef struct hci_context_s {
-    uint8_t init_state;  // hci_init_state_t
+    hci_state_t state;
     uint8_t BD_ADDR[6];
     uint8_t Num_HCI_Command_Packets;  // cmd flow control
     uint16_t ACL_Data_Packet_Length;

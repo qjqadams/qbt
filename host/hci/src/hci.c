@@ -8,8 +8,8 @@ static void hci_event_packet_handler(hci_event_packet_t *event_packet)
     // for(uint16_t tmp=0; tmp < event_packet->header.Parameter_Total_Length; tmp++) {
 	// 	DBG_IPRINTF("%x-", *((uint8_t *)&event_packet->Event_Parameter + tmp));
 	// }
-    DBG_IPRINTF("hci_event_packet_handler: init_state=%x event_code=%x event_packet=%x\n", hci_context.init_state, event_packet->header.Event_Code, event_packet);
-    if(hci_context.init_state != HCI_INIT_COMPLETE) {
+    DBG_IPRINTF("hci_event_packet_handler: state=%x event_code=%x event_packet=%x\n", hci_context.state, event_packet->header.Event_Code, event_packet);
+    if(hci_context.state == HCI_STATE_INITIALIZING) {
         if(event_packet->header.Event_Code == HCI_COMMAND_COMPLETE_EVENT_CODE) {
             hci_cmd_packet_t *cmd_packet = (hci_cmd_packet_t *)&hci_context.send_buffer[HCI_TRANSPORT_HEADER_LEN];
             
@@ -119,13 +119,13 @@ static void hci_event_packet_handler(hci_event_packet_t *event_packet)
             }
             case HCI_LE_SET_HOST_FEATURE_OPCODE: {
                 uint8_t Status = event_packet->Event_Parameter.HCI_Command_Complete.Return_Parameters.HCI_LE_Set_Host_Feature_Return.Status;
-                hci_evt_opened_param_t event_param = {0};
+                hci_evt_opened_param_t evt_param = {0};
                 DBG_IPRINTF("HCI_LE_SET_HOST_FEATURE_OPCODE Status=0x%x\n", Status);
                 // init complete
-                hci_context.init_state = HCI_INIT_COMPLETE;
+                hci_context.state = HCI_STATE_OPENED;
                 hci_context.send_ready = true;
-                event_param.acl_max_len = hci_context.ACL_Data_Packet_Length;
-                hci_call_events_handler(HCI_EVT_OPENED, &event_param);
+                evt_param.acl_max_len = hci_context.ACL_Data_Packet_Length;
+                hci_call_events_handler(HCI_EVT_OPENED, &evt_param);
                 // 尝试发送第一个cmd
                 hci_try_to_send_next_cmd();
                 break;
@@ -135,7 +135,7 @@ static void hci_event_packet_handler(hci_event_packet_t *event_packet)
             }
         }
     }
-    else {
+    else if(hci_context.state == HCI_STATE_OPENED) {
         if(event_packet->header.Event_Code == HCI_COMMAND_COMPLETE_EVENT_CODE) {
             DBG_IPRINTF("HCI_COMMAND_COMPLETE_EVENT Received: Num_HCI_Command_Packets=%x Command_Opcode=%x\n", event_packet->Event_Parameter.HCI_Command_Complete.Num_HCI_Command_Packets
                 , event_packet->Event_Parameter.HCI_Command_Complete.Command_Opcode);
@@ -251,19 +251,21 @@ static void hci_packet_received_cb(hci_transport_packet_type_t packet_type, void
 void hci_cmd_send_req(hci_cmd_send_node_t *node)
 {
     add_node_to_tail(&hci_context.cmd_list, (node_t *)node);
+    hci_try_to_send_next_cmd();
 }
 
-void hci_acl_send_req(hci_cmd_send_node_t *node)
+void hci_acl_send_req(hci_acl_send_node_t *node)
 {
     add_node_to_tail(&hci_context.acl_list, (node_t *)node);
+    hci_try_to_send_next_acl();
 }
 
-void hci_events_handler_register(hci_events_handler_node_t *handler_node)
+void hci_evt_handler_register(hci_evt_handler_node_t *handler_node)
 {
     add_node_to_tail(&hci_context.handler_list, (node_t *)handler_node);
 }
 
-void hci_events_handler_unregister(hci_events_handler_node_t *handler_node)
+void hci_evt_handler_unregister(hci_evt_handler_node_t *handler_node)
 {
     remove_node_form_list(&hci_context.handler_list, (node_t *)handler_node);
 }
@@ -281,7 +283,7 @@ void hci_init(transport_type_t transport_type)
         hci_context.transport = &hci_transport_h4;
         hci_context.transport->init();
         // reset controller
-        hci_context.init_state = HCI_INITIALIZING;
+        hci_context.state = HCI_STATE_INITIALIZING;
         cmd_packet->header.OpCode = HCI_RESET_OPCODE;
         cmd_packet->header.Parameter_Total_Length = sizeof(HCI_Reset_t);
         hci_context.transport->packet_send(HCI_TRANSPORT_PACKET_CMD, hci_context.send_buffer, NULL, NULL);
