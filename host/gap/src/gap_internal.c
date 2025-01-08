@@ -113,15 +113,17 @@ void gap_hci_cmd_sent_cb(hci_event_packet_t *packet, void *original_param)
                 }
                 else if(HCI_Command_Complete->Command_Opcode == HCI_LE_SET_EXTENDED_ADVERTISING_ENABLE_OPCODE) {
                     peripheral_context->state = GAP_PERIPHERAL_STATE_MODES_ENTER_COMPLETED;
-                    gap_context.req_result.peripheral_modes_enter.peripheral_handle = (gap_handle_t)peripheral_context;
-                    gap_context.req_result.peripheral_modes_enter.status = GAP_REQ_STATUS_SUCCEEDED;
+                    gap_context.req_result.id = GAP_REQ_PERIPHERAL_MODES_ENTER;
+                    gap_context.req_result.status = GAP_REQ_STATUS_SUCCEEDED;
+                    gap_context.req_result.param.peripheral_modes_enter.peripheral_handle = (gap_handle_t)peripheral_context;
                     gap_req_completed(&gap_context.req_result);
                 }
             }
             else {
                 DBG_WPRINTF("Command_Opcode=0x%x Failed!!!\n", HCI_Command_Complete->Command_Opcode);
-                gap_context.req_result.peripheral_modes_enter.peripheral_handle = (gap_handle_t)peripheral_context;
-                gap_context.req_result.peripheral_modes_enter.status = GAP_REQ_STATUS_HCI_COMMAND_FAILED;
+                gap_context.req_result.id = GAP_REQ_PERIPHERAL_MODES_ENTER;
+                gap_context.req_result.status = GAP_REQ_STATUS_HCI_COMMAND_FAILED;
+                gap_context.req_result.param.peripheral_modes_enter.peripheral_handle = (gap_handle_t)peripheral_context;
                 gap_req_completed(&gap_context.req_result);
             }
         }
@@ -187,8 +189,9 @@ void gap_try_to_process_next_req(void)
                     hci_cmd_send_req(&gap_context.hci_cmd_send_node);
                 }
                 else {
-                    gap_context.req_result.peripheral_modes_enter.peripheral_handle = (gap_handle_t)peripheral_context;
-                    gap_context.req_result.peripheral_modes_enter.status = GAP_REQ_STATUS_BUSY;
+                    gap_context.req_result.id = GAP_REQ_PERIPHERAL_MODES_ENTER;
+                    gap_context.req_result.status = GAP_REQ_STATUS_BUSY;
+                    gap_context.req_result.param.peripheral_modes_enter.peripheral_handle = (gap_handle_t)peripheral_context;
                     gap_req_completed(&gap_context.req_result);
                 }
             }

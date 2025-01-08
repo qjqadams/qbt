@@ -18,9 +18,10 @@ typedef struct gap_context_s {
     hci_evt_handler_node_t hci_evt_handler_node;
     node_t *req_list;
     gap_req_node_t *req_in_process;
-    node_t *evt_handler_list;
-    node_t *peripheral_list;
     gap_req_result_t req_result;
+    node_t *evt_handler_list;
+    gap_evt_param_t evt_param;
+    node_t *peripheral_list;
     uint8_t Advertising_Data[251];
 } gap_context_t;
 

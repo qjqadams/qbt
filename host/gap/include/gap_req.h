@@ -39,7 +39,6 @@ typedef struct gap_req_peripheral_modes_enter_param_s {
 
 typedef struct gap_req_peripheral_modes_enter_result_s {
     gap_handle_t peripheral_handle;
-    gap_req_status_t status;  //0:成功 other:失败 
 } gap_req_peripheral_modes_enter_result_t;
 
 // GAP_REQ_PERIPHERAL_MODES_EXIT
@@ -48,7 +47,7 @@ typedef struct gap_req_peripheral_modes_exit_param_s {
 } gap_req_peripheral_modes_exit_param_t;
 
 typedef struct gap_req_peripheral_modes_exit_result_s {
-    gap_req_status_t status;  //0:成功 other:失败 
+    gap_handle_t peripheral_handle;
 } gap_req_peripheral_modes_exit_result_t;
 
 typedef union gap_req_param_u {
@@ -59,6 +58,12 @@ typedef union gap_req_param_u {
 typedef union gap_req_result_u {
     gap_req_peripheral_modes_enter_result_t peripheral_modes_enter;
     gap_req_peripheral_modes_exit_result_t peripheral_modes_exit;
+} gap_req_result_param_t;
+
+typedef struct gap_req_result_s {
+    gap_req_id_t id;
+    gap_req_status_t status;
+    gap_req_result_param_t param;
 } gap_req_result_t;
 
 typedef void (*gap_req_cb_t)(void *original_param, gap_req_result_t *result);
@@ -70,5 +75,7 @@ typedef struct gap_req_node_s {
     gap_req_cb_t cb;
     void *original_param;
 } gap_req_node_t;
+
+
 
 #endif  // _GAP_REQ_H

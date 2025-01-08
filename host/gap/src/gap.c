@@ -10,7 +10,7 @@ static void gap_hci_evt_handle(hci_evt_id_t event_id, hci_evt_param_t *events_pa
 {
     if(event_id == HCI_EVT_OPENED) {
         gap_context.state = GAP_STATE_OPENED;
-        // TODO: call event handler
+        gap_call_events_handler(GAP_EVT_OPENED, NULL);
         gap_try_to_process_next_req();
     }
     else if(event_id == HCI_EVT_EVENT_PACKET_RECEIVED) {
