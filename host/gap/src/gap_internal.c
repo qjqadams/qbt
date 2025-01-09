@@ -112,7 +112,7 @@ void gap_hci_cmd_sent_cb(hci_event_packet_t *packet, void *original_param)
                     hci_cmd_send_req(&gap_context.hci_cmd_send_node);
                 }
                 else if(HCI_Command_Complete->Command_Opcode == HCI_LE_SET_EXTENDED_ADVERTISING_ENABLE_OPCODE) {
-                    peripheral_context->state = GAP_PERIPHERAL_STATE_MODES_ENTER_COMPLETED;
+                    peripheral_context->state = GAP_PERIPHERAL_STATE_MODES_ENTERED;
                     gap_context.req_result.id = GAP_REQ_PERIPHERAL_MODES_ENTER;
                     gap_context.req_result.status = GAP_REQ_STATUS_SUCCEEDED;
                     gap_context.req_result.param.peripheral_modes_enter.peripheral_handle = (gap_handle_t)peripheral_context;
@@ -127,7 +127,29 @@ void gap_hci_cmd_sent_cb(hci_event_packet_t *packet, void *original_param)
                 gap_req_completed(&gap_context.req_result);
             }
         }
-
+    }
+    else if(gap_context.req_in_process->id == GAP_REQ_PERIPHERAL_MODES_EXIT) {
+        gap_req_peripheral_modes_exit_param_t *modes_exit_param = &gap_context.req_in_process->param.peripheral_modes_exit;
+        gap_peripheral_context_t *peripheral_context = gap_peripheral_context_get(modes_exit_param->peripheral_handle);
+        if(packet->header.Event_Code == HCI_COMMAND_COMPLETE_EVENT_CODE) {
+            HCI_Command_Complete_t *HCI_Command_Complete = &packet->Event_Parameter.HCI_Command_Complete;
+            if(!HCI_Command_Complete->Return_Parameters.HCI_LE_Return.Status) {
+                if(HCI_Command_Complete->Command_Opcode == HCI_LE_SET_EXTENDED_ADVERTISING_ENABLE_OPCODE) {
+                    peripheral_context->state = GAP_PERIPHERAL_STATE_IDLE;
+                    gap_context.req_result.id = GAP_REQ_PERIPHERAL_MODES_EXIT;
+                    gap_context.req_result.status = GAP_REQ_STATUS_SUCCEEDED;
+                    gap_context.req_result.param.peripheral_modes_enter.peripheral_handle = (gap_handle_t)peripheral_context;
+                    gap_req_completed(&gap_context.req_result);
+                }
+            }
+            else {
+                DBG_WPRINTF("Command_Opcode=0x%x Failed!!!\n", HCI_Command_Complete->Command_Opcode);
+                gap_context.req_result.id = GAP_REQ_PERIPHERAL_MODES_EXIT;
+                gap_context.req_result.status = GAP_REQ_STATUS_HCI_COMMAND_FAILED;
+                gap_context.req_result.param.peripheral_modes_enter.peripheral_handle = (gap_handle_t)peripheral_context;
+                gap_req_completed(&gap_context.req_result);
+            }
+        }
     }
 }
 
@@ -195,7 +217,30 @@ void gap_try_to_process_next_req(void)
                     gap_req_completed(&gap_context.req_result);
                 }
             }
-
+            else if(node->id == GAP_REQ_PERIPHERAL_MODES_EXIT) {
+                gap_peripheral_context_t *peripheral_context = gap_peripheral_context_get(node->param.peripheral_modes_enter.peripheral_handle);
+                if(peripheral_context->state == GAP_PERIPHERAL_STATE_MODES_ENTERED) {
+                    HCI_LE_Set_Extended_Advertising_Enable_t *cmd_param = NULL;
+                    peripheral_context->state = GAP_PERIPHERAL_STATE_MODES_EXITING;
+                    gap_context.hci_cmd_send_node.original_param = NULL;
+                    gap_context.hci_cmd_send_node.cb = gap_hci_cmd_sent_cb;
+                    gap_context.hci_cmd_send_node.packet.header.OpCode = HCI_LE_SET_EXTENDED_ADVERTISING_ENABLE_OPCODE;
+                    gap_context.hci_cmd_send_node.packet.header.Parameter_Total_Length = sizeof(HCI_LE_Set_Extended_Advertising_Enable_t);
+                    cmd_param = &gap_context.hci_cmd_send_node.packet.Parameter.HCI_LE_Set_Extended_Advertising_Enable;
+                    cmd_param->Enable = 0;  // enable
+                    cmd_param->Num_Sets = 1;
+                    cmd_param->Sets[0].Advertising_Handle = peripheral_context->Advertising_Handle;
+                    cmd_param->Sets[0].Duration = 0;
+                    cmd_param->Sets[0].Max_Extended_Advertising_Events = 0;
+                    hci_cmd_send_req(&gap_context.hci_cmd_send_node);
+                }
+                else {
+                    gap_context.req_result.id = GAP_REQ_PERIPHERAL_MODES_EXIT;
+                    gap_context.req_result.status = GAP_REQ_STATUS_BUSY;
+                    gap_context.req_result.param.peripheral_modes_exit.peripheral_handle = (gap_handle_t)peripheral_context;
+                    gap_req_completed(&gap_context.req_result);
+                }
+            }
         }
     }
 }

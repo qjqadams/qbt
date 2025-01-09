@@ -49,6 +49,12 @@ void gap_req(gap_req_node_t *node)
             param_valid = false;
         }
     }
+    else if(node->id == GAP_REQ_PERIPHERAL_MODES_EXIT) {
+        gap_peripheral_context_t *context = gap_peripheral_context_get(node->param.peripheral_modes_enter.peripheral_handle);
+        if(!context) {
+            param_valid = false;
+        }
+    }
     if(param_valid) {
         add_node_to_tail(&gap_context.req_list, (node_t *)node);
         gap_try_to_process_next_req();
