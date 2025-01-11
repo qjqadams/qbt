@@ -22,7 +22,9 @@ typedef struct hci_evt_handler_node_s {
 
 // HCI_EVT_OPENED
 typedef struct hci_evt_opened_param_s {
+    uint8_t public_device_address[6];
     uint16_t acl_max_len;
+    uint16_t iso_max_len;
 } hci_evt_opened_param_t;
 
 // HCI_EVT_EVENT_PACKET_RECEIVED

@@ -32,6 +32,7 @@ typedef struct hci_context_s {
     node_t *acl_list;
     hci_acl_send_node_t *acl_in_process;
     node_t *handler_list;
+    hci_evt_param_t evt_param;
     hci_transport_t *transport;
 } hci_context_t;
 

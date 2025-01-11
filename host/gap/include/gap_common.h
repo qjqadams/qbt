@@ -20,6 +20,7 @@ typedef enum gap_peripheral_state_s {
 
 typedef struct gap_peripheral_context_s {
     struct node_s *next;
+    hci_connection_resource_t hci_connection_resource;
     gap_peripheral_state_t state;
     uint8_t Device_Name[GAP_DEVICE_NAME_MAX_SIZE];
     gap_address_generation_mode_t address_generation_mode;

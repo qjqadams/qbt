@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 #include "hci_cmd_opcode.h"
+#include "bt_error_code.h"  // for Status
 
 // event code
 typedef enum hci_event_code_s {

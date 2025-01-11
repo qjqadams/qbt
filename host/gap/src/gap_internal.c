@@ -23,6 +23,35 @@ gap_peripheral_context_t *gap_peripheral_context_get(gap_handle_t peripheral_han
     return NULL;
 }
 
+gap_peripheral_context_t *gap_peripheral_context_get_by_connection_handle(uint16_t Connection_Handle)
+{
+    gap_peripheral_context_t *context = (gap_peripheral_context_t *)gap_context.peripheral_list;
+
+    while(context) {
+        if(context->Connection_Handle == Connection_Handle) {
+            return context;
+        }
+        context = (gap_peripheral_context_t *)context->next;
+    }
+    DBG_WPRINTF("gap_peripheral_context_get_by_connection_handle(0x%x) failed!!!\n", Connection_Handle);
+    return NULL;
+}
+
+gap_peripheral_context_t *gap_peripheral_context_get_by_advertising_handle(uint8_t Advertising_Handle)
+{
+    gap_peripheral_context_t *context = (gap_peripheral_context_t *)gap_context.peripheral_list;
+
+    while(context) {
+        if(context->Advertising_Handle == Advertising_Handle) {
+            return context;
+        }
+        context = (gap_peripheral_context_t *)context->next;
+    }
+    DBG_WPRINTF("gap_peripheral_context_get_by_advertising_handle(0x%x) failed!!!\n", Advertising_Handle);
+    return NULL;
+}
+
+
 // =====================================================
 // req相关函数
 // =====================================================
@@ -45,7 +74,7 @@ void gap_hci_cmd_sent_cb(hci_event_packet_t *packet, void *original_param)
         gap_peripheral_context_t *peripheral_context = gap_peripheral_context_get(modes_enter_param->peripheral_handle);
         if(packet->header.Event_Code == HCI_COMMAND_COMPLETE_EVENT_CODE) {
             HCI_Command_Complete_t *HCI_Command_Complete = &packet->Event_Parameter.HCI_Command_Complete;
-            if(!HCI_Command_Complete->Return_Parameters.HCI_LE_Return.Status) {
+            if(HCI_Command_Complete->Return_Parameters.HCI_LE_Return.Status == BT_ERROR_CODE_SUCCESS) {
                 if(HCI_Command_Complete->Command_Opcode == HCI_LE_SET_EXTENDED_ADVERTISING_PARAMETERS_V1_OPCODE) {
                     HCI_LE_Set_Extended_Advertising_Data_0_t *cmd_param = NULL;
                     uint8_t device_name_len = 0;
@@ -67,6 +96,7 @@ void gap_hci_cmd_sent_cb(hci_event_packet_t *packet, void *original_param)
                     // 3    Simultaneous LE and BR/EDR to Same Device Capable (Controller). Bit 49 of LMP Feature Mask Definitions (Page 0)
                     // 4    Previously Used
                     // 5..7 Reserved for future use
+                    Flags = FLAGS_BR_EDR_NOT_SUPPORTED;
                     if(modes_enter_param->peripheral_modes.discovery_mode == GAP_NON_DISCOVERABLE_MODE) {
                         Flags &= FLAGS_SIMULTANEOUS_LE_AND_BR_EDR | FLAGS_BR_EDR_NOT_SUPPORTED;
                     }
@@ -79,21 +109,21 @@ void gap_hci_cmd_sent_cb(hci_event_packet_t *packet, void *original_param)
                         Flags &= FLAGS_SIMULTANEOUS_LE_AND_BR_EDR | FLAGS_BR_EDR_NOT_SUPPORTED;
                         Flags |= FLAGS_LE_GENERAL_DISCOVERABLE_MODE;
                     }
-                    Advertising_Data_Length += ltv_flags_build(gap_context.Advertising_Data + Advertising_Data_Length, Flags);
+                    Advertising_Data_Length += ltv_flags_build(gap_context.tmp_data.Advertising_Data + Advertising_Data_Length, Flags);
 
                     // Complete local name
                     device_name_len = strlen((const char *)modes_enter_param->Device_Name);
-                    Advertising_Data_Length += ltv_complete_local_name_build(gap_context.Advertising_Data + Advertising_Data_Length, modes_enter_param->Device_Name, device_name_len);
+                    Advertising_Data_Length += ltv_complete_local_name_build(gap_context.tmp_data.Advertising_Data + Advertising_Data_Length, modes_enter_param->Device_Name, device_name_len);
                     // 上层传入的AD
                     if(modes_enter_param->Additional_Advertising_Data_Len && ((Advertising_Data_Length + modes_enter_param->Additional_Advertising_Data_Len) < 251)) {
-                        memcpy(&gap_context.Advertising_Data[Advertising_Data_Length], modes_enter_param->Additional_Advertising_Data, modes_enter_param->Additional_Advertising_Data_Len);
+                        memcpy(&gap_context.tmp_data.Advertising_Data[Advertising_Data_Length], modes_enter_param->Additional_Advertising_Data, modes_enter_param->Additional_Advertising_Data_Len);
                         Advertising_Data_Length += modes_enter_param->Additional_Advertising_Data_Len;
                     }
                     else {
                         DBG_WPRINTF("Advertising_Data_Length=0x%x ad_data_len=0x%x\n", cmd_param->Advertising_Data_Length, modes_enter_param->Additional_Advertising_Data_Len);
                     }
                     cmd_param->Advertising_Data_Length = Advertising_Data_Length;
-                    cmd_param->Advertising_Data = gap_context.Advertising_Data;
+                    cmd_param->Advertising_Data = gap_context.tmp_data.Advertising_Data;
                     gap_context.hci_cmd_send_node.packet.header.Parameter_Total_Length = sizeof(HCI_LE_Set_Extended_Advertising_Data_0_t) - sizeof(cmd_param->Advertising_Data) + cmd_param->Advertising_Data_Length;
                     hci_cmd_send_req(&gap_context.hci_cmd_send_node);
                 }
@@ -166,6 +196,7 @@ void gap_try_to_process_next_req(void)
                 if(peripheral_context->state == GAP_PERIPHERAL_STATE_IDLE) {
                     HCI_LE_Set_Extended_Advertising_Parameters_v1_t *cmd_param = NULL;
                     peripheral_context->state = GAP_PERIPHERAL_STATE_MODES_ENTERING;
+                    peripheral_context->address_generation_mode = node->param.peripheral_modes_enter.generation_mode;
                     memcpy(peripheral_context->Device_Name, node->param.peripheral_modes_enter.Device_Name, sizeof(peripheral_context->Device_Name));  
                     memcpy(&peripheral_context->modes, &node->param.peripheral_modes_enter.peripheral_modes, sizeof(peripheral_context->modes));
                     gap_context.hci_cmd_send_node.original_param = NULL;
@@ -248,14 +279,14 @@ void gap_try_to_process_next_req(void)
 // =====================================================
 // 通用的函数
 // =====================================================
-void gap_call_events_handler(gap_evt_id_t evt_id, void *param)
+void gap_call_evt_handler(gap_evt_id_t evt_id, void *param)
 {
     node_t *node_tmp = gap_context.evt_handler_list;
     gap_evt_handler_node_t *handler_node = NULL;
 
     while(node_tmp) {
         handler_node = (gap_evt_handler_node_t *)node_tmp;
-        DBG_IPRINTF("gap_call_events_handler\n");
+        DBG_IPRINTF("gap_call_evt_handler\n");
         handler_node->handle(evt_id, param, handler_node->original_param);
         node_tmp = node_tmp->next;
     }

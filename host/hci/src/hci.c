@@ -124,8 +124,10 @@ static void hci_event_packet_handler(hci_event_packet_t *event_packet)
                 // init complete
                 hci_context.state = HCI_STATE_OPENED;
                 hci_context.send_ready = true;
+                memcpy(evt_param.public_device_address, hci_context.BD_ADDR, sizeof(hci_context.BD_ADDR));
                 evt_param.acl_max_len = hci_context.ACL_Data_Packet_Length;
-                hci_call_events_handler(HCI_EVT_OPENED, &evt_param);
+                evt_param.iso_max_len = hci_context.ISO_Data_Packet_Length;
+                hci_call_events_handler(HCI_EVT_OPENED, &hci_context.evt_param);
                 // 尝试发送第一个cmd
                 hci_try_to_send_next_cmd();
                 break;
@@ -177,7 +179,7 @@ static void hci_event_packet_handler(hci_event_packet_t *event_packet)
                 if(event_packet->Event_Parameter.HCI_LE_Meta_event.Subevent_Code == HCI_LE_CONNECTION_COMPLETE_SUBEVENT_CODE) {
                     HCI_LE_Connection_Complete_t *HCI_LE_Connection_Complete = &event_packet->Event_Parameter.HCI_LE_Connection_Complete;
                     hci_connection_resource_t *resource = NULL;
-                    DBG_IPRINTF("HCI_LE_CONNECTION_COMPLETE_EVENT Received: Status=%x Connection_Handle=%x Role=%d Peer_Address_Type=%x Peer_Address=%x:%x:%x:%x:%x:%x\n"
+                    DBG_IPRINTF("HCI_LE_CONNECTION_COMPLETE_EVENT Received: Status=%x Connection_Handle=%x Role=0x%x Peer_Address_Type=%x Peer_Address=%x:%x:%x:%x:%x:%x\n"
                         , HCI_LE_Connection_Complete->Status, HCI_LE_Connection_Complete->Connection_Handle, HCI_LE_Connection_Complete->Role, HCI_LE_Connection_Complete->Peer_Address_Type
                         , HCI_LE_Connection_Complete->Peer_Address[5], HCI_LE_Connection_Complete->Peer_Address[4], HCI_LE_Connection_Complete->Peer_Address[3]
                         , HCI_LE_Connection_Complete->Peer_Address[2], HCI_LE_Connection_Complete->Peer_Address[1], HCI_LE_Connection_Complete->Peer_Address[0]);
@@ -194,7 +196,7 @@ static void hci_event_packet_handler(hci_event_packet_t *event_packet)
                 else if(event_packet->Event_Parameter.HCI_LE_Meta_event.Subevent_Code == HCI_LE_ENHANCED_CONNECTION_COMPLETE_V1_SUBEVENT_CODE) {
                     HCI_LE_Enhanced_Connection_Complete_v1_t *HCI_LE_Enhanced_Connection_Complete_v1 = &event_packet->Event_Parameter.HCI_LE_Enhanced_Connection_Complete_v1;
                     hci_connection_resource_t *resource = NULL;
-                    DBG_IPRINTF("HCI_LE_ENHANCED_CONNECTION_COMPLETE_V1_EVENT Received: Status=%x Connection_Handle=%x Role=%d Peer_Address_Type=%x Peer_Address=%x:%x:%x:%x:%x:%x\n"
+                    DBG_IPRINTF("HCI_LE_ENHANCED_CONNECTION_COMPLETE_V1_EVENT Received: Status=%x Connection_Handle=%x Role=0x%x Peer_Address_Type=%x Peer_Address=%x:%x:%x:%x:%x:%x\n"
                         , HCI_LE_Enhanced_Connection_Complete_v1->Status, HCI_LE_Enhanced_Connection_Complete_v1->Connection_Handle, HCI_LE_Enhanced_Connection_Complete_v1->Role
                         , HCI_LE_Enhanced_Connection_Complete_v1->Peer_Address_Type, HCI_LE_Enhanced_Connection_Complete_v1->Peer_Address[5], HCI_LE_Enhanced_Connection_Complete_v1->Peer_Address[4]
                         , HCI_LE_Enhanced_Connection_Complete_v1->Peer_Address[3], HCI_LE_Enhanced_Connection_Complete_v1->Peer_Address[2], HCI_LE_Enhanced_Connection_Complete_v1->Peer_Address[1]
@@ -204,14 +206,16 @@ static void hci_event_packet_handler(hci_event_packet_t *event_packet)
                         if(resource) {
                             resource->Connection_Handle = HCI_LE_Enhanced_Connection_Complete_v1->Connection_Handle;
                             resource->Num_Data_Packets_Can_Send = hci_context.Total_Num_LE_ACL_Data_Packets;  // acl
-                            
+                            // TODO: if(is iso) hci_try_to_send_next_acl();
+                            DBG_IPRINTF("Connection_Handle=0x%x Num_Data_Packets_Can_Send=0x%x\n", resource->Connection_Handle, resource->Num_Data_Packets_Can_Send);
+                            hci_try_to_send_next_acl();
                         }
                     }
                 }
                 else if(event_packet->Event_Parameter.HCI_LE_Meta_event.Subevent_Code == HCI_LE_ENHANCED_CONNECTION_COMPLETE_V2_SUBEVENT_CODE) {
                     HCI_LE_Enhanced_Connection_Complete_v2_t *HCI_LE_Enhanced_Connection_Complete_v2 = &event_packet->Event_Parameter.HCI_LE_Enhanced_Connection_Complete_v2;
                     hci_connection_resource_t *resource = NULL;
-                    DBG_IPRINTF("HCI_LE_ENHANCED_CONNECTION_COMPLETE_V2_EVENT Received: Status=%x Connection_Handle=%x Role=%d Peer_Address_Type=%x Peer_Address=%x:%x:%x:%x:%x:%x Advertising_Handle=%x Sync_Handle=%x\n"
+                    DBG_IPRINTF("HCI_LE_ENHANCED_CONNECTION_COMPLETE_V2_EVENT Received: Status=%x Connection_Handle=%x Role=0x%x Peer_Address_Type=%x Peer_Address=%x:%x:%x:%x:%x:%x Advertising_Handle=%x Sync_Handle=%x\n"
                         , HCI_LE_Enhanced_Connection_Complete_v2->Status, HCI_LE_Enhanced_Connection_Complete_v2->Connection_Handle, HCI_LE_Enhanced_Connection_Complete_v2->Role
                         , HCI_LE_Enhanced_Connection_Complete_v2->Peer_Address_Type, HCI_LE_Enhanced_Connection_Complete_v2->Peer_Address[5], HCI_LE_Enhanced_Connection_Complete_v2->Peer_Address[4]
                         , HCI_LE_Enhanced_Connection_Complete_v2->Peer_Address[3], HCI_LE_Enhanced_Connection_Complete_v2->Peer_Address[2], HCI_LE_Enhanced_Connection_Complete_v2->Peer_Address[1]
@@ -270,9 +274,9 @@ void hci_evt_handler_unregister(hci_evt_handler_node_t *handler_node)
     remove_node_form_list(&hci_context.handler_list, (node_t *)handler_node);
 }
 
-void hci_connection_resource_add(hci_connection_resource_t *source)
+void hci_connection_resource_add(hci_connection_resource_t *resource)
 {
-    add_node_to_tail(&hci_context.connection_resource_list, (node_t *)source);
+    add_node_to_tail(&hci_context.connection_resource_list, (node_t *)resource);
 }
 
 void hci_init(transport_type_t transport_type)

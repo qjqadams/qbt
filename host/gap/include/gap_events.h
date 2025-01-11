@@ -43,9 +43,9 @@ typedef struct gap_evt_peripheral_connected_param_s {
 } gap_evt_peripheral_connected_param_t;
 
 typedef struct gap_evt_param_u {
-    gap_evt_peripheral_modes_exited_param_t modes_exited;
-    gap_evt_peripheral_disconnected_param_t disconnected;
-    gap_evt_peripheral_connected_param_t connected;
+    gap_evt_peripheral_modes_exited_param_t peripheral_modes_exited;
+    gap_evt_peripheral_disconnected_param_t peripheral_disconnected;
+    gap_evt_peripheral_connected_param_t peripheral_connected;
 } gap_evt_param_t;
 
 #endif  // _GAP_EVT_H

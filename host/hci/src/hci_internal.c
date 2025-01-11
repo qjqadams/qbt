@@ -1,4 +1,4 @@
-#define DBG_LEVEL  (DBG_LEVEL_WNFO)
+#define DBG_LEVEL  (DBG_LEVEL_WARNING)
 #include "debug_log.h"
 #include "hci_internal.h"
 
@@ -135,7 +135,7 @@ void hci_try_to_send_next_acl(void)
     hci_connection_resource_t *resource = NULL;
 
 	if(!hci_context.acl_in_process && hci_context.send_ready) {
-        node = (hci_acl_send_node_t *)hci_context.cmd_list;
+        node = (hci_acl_send_node_t *)hci_context.acl_list;
         while(node) {
             resource = hci_connection_resource_get(node->packet.header.Handle);
             if(resource && resource->Num_Data_Packets_Can_Send) {
