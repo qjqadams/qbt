@@ -99,14 +99,15 @@ void hci_try_to_send_next_cmd(void)
             uint8_t length = 0;
             hci_context.cmd_in_process = node;
             hci_context.send_ready = false;
-            if(node->packet.header.OpCode == HCI_LE_SET_EXTENDED_ADVERTISING_DATA_OPCODE) {
-                length = (uint16_t)(uintptr_t)&(((hci_cmd_packet_t *)0)->Parameter.HCI_LE_Set_Extended_Advertising_Data_0.Advertising_Data);
-                memcpy(hci_context.send_buffer + HCI_TRANSPORT_HEADER_LEN, &node->packet, length);
-                memcpy(hci_context.send_buffer + HCI_TRANSPORT_HEADER_LEN + length
-                    , node->packet.Parameter.HCI_LE_Set_Extended_Advertising_Data_0.Advertising_Data, node->packet.Parameter.HCI_LE_Set_Extended_Advertising_Data_0.Advertising_Data_Length);
-            }
-            else {
-                memcpy(hci_context.send_buffer + HCI_TRANSPORT_HEADER_LEN, &node->packet, sizeof(node->packet.header) + node->packet.header.Parameter_Total_Length);
+            memcpy(hci_context.send_buffer + HCI_TRANSPORT_HEADER_LEN + length, &node->header, sizeof(node->header));
+            length += sizeof(node->header);
+            if(node->Data0 && node->Data0_Len) {
+                memcpy(hci_context.send_buffer + HCI_TRANSPORT_HEADER_LEN + length, node->Data0, node->Data0_Len);
+                length += node->Data0_Len;
+                if(node->Data1 && node->Data1_Len) {
+                    memcpy(hci_context.send_buffer + HCI_TRANSPORT_HEADER_LEN + length, node->Data1, node->Data1_Len);
+                    // length += node->Data1_Len;
+                }
             }
             hci_context.transport->packet_send(HCI_TRANSPORT_PACKET_CMD, hci_context.send_buffer, hci_cmd_sent_cb, node->original_param);
         }
@@ -137,10 +138,21 @@ void hci_try_to_send_next_acl(void)
 	if(!hci_context.acl_in_process && hci_context.send_ready) {
         node = (hci_acl_send_node_t *)hci_context.acl_list;
         while(node) {
-            resource = hci_connection_resource_get(node->packet.header.Handle);
+            resource = hci_connection_resource_get(node->header.Handle);
             if(resource && resource->Num_Data_Packets_Can_Send) {
-                memcpy(hci_context.send_buffer + HCI_TRANSPORT_HEADER_LEN, &node->packet, sizeof(node->packet.header));
-                memcpy(hci_context.send_buffer + HCI_TRANSPORT_HEADER_LEN + sizeof(node->packet.header), node->packet.Data, node->packet.header.Data_Total_Length);
+                uint8_t length = 0;
+                hci_context.acl_in_process = node;
+                hci_context.send_ready = false;
+                memcpy(hci_context.send_buffer + HCI_TRANSPORT_HEADER_LEN + length, &node->header, sizeof(node->header));
+                length += sizeof(node->header);
+                if(node->Data0 && node->Data0_Len) {
+                    memcpy(hci_context.send_buffer + HCI_TRANSPORT_HEADER_LEN + length, node->Data0, node->Data0_Len);
+                    length += node->Data0_Len;
+                    if(node->Data1 && node->Data1_Len) {
+                        memcpy(hci_context.send_buffer + HCI_TRANSPORT_HEADER_LEN + length, node->Data1, node->Data1_Len);
+                        // length += node->Data1_Len;
+                    }
+                }
                 hci_context.transport->packet_send(HCI_TRANSPORT_PACKET_ACL, hci_context.send_buffer, hci_acl_sent_cb, node->original_param);
                 break;
             }

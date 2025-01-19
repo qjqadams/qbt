@@ -2,10 +2,13 @@
 #define _L2CAP_COMMON_H
 
 #include "list_ui.h"
+#include "assigned_numbers.h"
 #include "l2cap_packet.h"
 #include "hci_ui.h"
+#include "gap_ui.h"
+#include "l2cap_req.h"
 
-#define L2CAP_SIGNALING_CHANNEL_TRANSPORT_BUFFER_SIZE (48)
+#define L2CAP_RECEIVE_BUFFER_SIZE  (672)
 
 // l2cap cid
 #define L2CAP_CID_NULL_IDENTIFIER  (0x0000)
@@ -25,6 +28,13 @@
 #define L2CAP_CID_LE_DYNAMICALLY_ALLOCATED_START (0x0040)
 #define L2CAP_CID_LE_DYNAMICALLY_ALLOCATED_END (0x007F)
 
+typedef enum l2cap_channel_state_s {
+    L2CAP_CHANNEL_STATE_DISCONNECTED,
+    L2CAP_CHANNEL_STATE_CONNECTED,
+    L2CAP_CHANNEL_STATE_CONFIGURING,
+    L2CAP_CHANNEL_STATE_OPENED,
+} l2cap_channel_state_t;
+
 typedef enum l2cap_modes_s {
     L2CAP_MODE_BASIC_L2CAP,
     L2CAP_MODE_FLOW_CONTROL,
@@ -33,39 +43,38 @@ typedef enum l2cap_modes_s {
     L2CAP_MODE_STREAMING,
     L2CAP_MODE_LE_CREDIT_BASED_FLOW_CONTROL,
     L2CAP_MODE_ENHANCED_CREDIT_BASED_FLOW_CONTROL,
-} l2cap_modes_t;
+} l2cap_channel_modes_t;
 
-typedef void (*l2cap_received_cb_t)(void *param, uint8_t *channel_data, uint16_t data_len);
-typedef void (*l2cap_sent_cb_t)(void *param);
+typedef void (*l2cap_received_cb_t)(void *original_param, uint8_t *data, uint16_t data_len);
+typedef void (*l2cap_connected_cb_t)(void *original_param, uint16_t send_mtu, uint16_t receive_mtu);
 
 typedef struct l2cap_channel_node_s {
     struct node_s *next;
-    uint16_t Connection_Handle;
+    gap_handle_t gap_handle;
+    uint16_t PSM;
     uint16_t Local_Channel_ID;
+    uint16_t Send_MTU;
+    uint16_t Send_MPS;  // LE Credit Based Flow Control Mode (LE only) or Enhanced Credit Based Flow Control Mode (BR/EDR and LE)
+    l2cap_channel_modes_t mode;
+    l2cap_channel_state_t state;
+    uint16_t Connection_Handle;
     uint16_t Peer_Channel_ID;
-    l2cap_modes_t mode;
-    uint16_t MTU;
-    uint16_t MPS;  // LE Credit Based Flow Control Mode (LE only) or Enhanced Credit Based Flow Control Mode (BR/EDR and LE)
+    uint16_t Receive_MTU;
+    uint16_t Receive_MPS;
+    // send
     uint16_t receive_Credits;
     uint16_t receive_len;
     uint16_t wait_receive_len;
-    uint8_t *receive_data;
-    uint8_t num_pdu_sent;  // Indicates the number of PDUs that are sent in an SDU.
+    uint8_t *received_data;
+    // receive
     uint8_t send_Credits;
     uint16_t send_len;
     uint16_t wait_send_len;
     uint8_t *send_data;
-    void *sent_param;
-    l2cap_sent_cb_t sent_cb;
+    void *connected_param;
+    l2cap_connected_cb_t connected_cb;
     void *received_param;
     l2cap_received_cb_t received_cb;
 } l2cap_channel_node_t;
-
-typedef void (*l2cap_events_handle_t)(uint16_t event_id, void *param);
-
-typedef struct l2cap_events_handler_node_s {
-    struct node_s *next;
-    l2cap_events_handle_t handle;
-} l2cap_events_handler_node_t;
 
 #endif  // _L2CAP_COMMON_H

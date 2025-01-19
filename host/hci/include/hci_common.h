@@ -20,17 +20,25 @@ typedef void (*hci_cmd_sent_cb_t)(hci_event_packet_t *packet, void *original_par
 typedef struct hci_cmd_send_req_s {
     struct node_s *next;
     void *original_param;
-    hci_cmd_packet_t packet;
+    hci_cmd_packet_header_t header;
+    uint8_t *Data0;
+    uint8_t Data0_Len;
+    uint8_t *Data1;
+    uint8_t Data1_Len;
     hci_cmd_sent_cb_t cb;
 } hci_cmd_send_node_t;
 
-typedef void (*hci_acl_cb_t)(void *original_param);
+typedef void (*hci_acl_sent_cb_t)(void *original_param);
 
 typedef struct hci_acl_send_req_s {
     struct node_s *next;
     void *original_param;
-    hci_acl_packet_0_t packet;
-    hci_acl_cb_t cb;
+    hci_acl_packet_header_t header;
+    uint8_t *Data0;
+    uint16_t Data0_Len;
+    uint8_t *Data1;
+    uint16_t Data1_Len;
+    hci_acl_sent_cb_t cb;
 } hci_acl_send_node_t;
 
 

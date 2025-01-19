@@ -20,7 +20,7 @@ static void gap_hci_evt_handle(hci_evt_id_t event_id, hci_evt_param_t *events_pa
                 || (events_param->event_packet_received.Event_Parameter.HCI_LE_Meta_event.Subevent_Code == HCI_LE_ENHANCED_CONNECTION_COMPLETE_V1_SUBEVENT_CODE)
                 || (events_param->event_packet_received.Event_Parameter.HCI_LE_Meta_event.Subevent_Code == HCI_LE_ENHANCED_CONNECTION_COMPLETE_V2_SUBEVENT_CODE)) {
                 // 保存CONNECTION_COMPLETE信息
-                memcpy(&gap_context.tmp_data, &events_param->event_packet_received, sizeof(hci_event_packet_header_t) + events_param->event_packet_received.header.Parameter_Total_Length);
+                memcpy(&gap_context.tmp_data, &events_param->event_packet_received.Event_Parameter, sizeof(hci_event_packet_header_t) + events_param->event_packet_received.header.Parameter_Total_Length);
             }
             else if(events_param->event_packet_received.Event_Parameter.HCI_LE_Meta_event.Subevent_Code == HCI_LE_ADVERTISING_SET_TERMINATED_SUBEVENT_CODE) {
                 HCI_LE_Advertising_Set_Terminated_t *HCI_LE_Advertising_Set_Terminated = &events_param->event_packet_received.Event_Parameter.HCI_LE_Advertising_Set_Terminated;

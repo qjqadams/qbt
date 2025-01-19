@@ -9,7 +9,7 @@ typedef enum gap_evt_id_u {
     GAP_EVT_PERIPHERAL_CONNECTED,
 } gap_evt_id_t;
 
-typedef struct gap_evt_param_u gap_evt_param_t;
+typedef union gap_evt_param_u gap_evt_param_t;
 
 typedef void (*gap_evt_handle_t)(gap_evt_id_t evt_id, gap_evt_param_t *evt_param, void *original_param);
 
@@ -42,7 +42,7 @@ typedef struct gap_evt_peripheral_connected_param_s {
     uint8_t local_device_address[6];
 } gap_evt_peripheral_connected_param_t;
 
-typedef struct gap_evt_param_u {
+typedef union gap_evt_param_u {
     gap_evt_peripheral_modes_exited_param_t peripheral_modes_exited;
     gap_evt_peripheral_disconnected_param_t peripheral_disconnected;
     gap_evt_peripheral_connected_param_t peripheral_connected;

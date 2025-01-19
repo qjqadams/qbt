@@ -53,6 +53,27 @@
 #define COMON_DATA_TYPE_3D_INFORMATION_DATA  (0x3D)  // 3D Synchronization Profile
 #define COMON_DATA_TYPE_MANUFACTURER_SPECIFIC_DATA  (0xFF)  // Core Specification Supplement, Part A, Section 1.4
 
+// 2.5 PSMs and SPSMs
+#define PSM_SDP  (0x0001)  // Bluetooth Core Specification [4] PSM
+#define PSM_RFCOMM  (0x0003)  // RFCOMM [21] PSM
+#define PSM_TCS_BIN  (0x0005)  // Telephony Control Protocol [23] PSM
+#define PSM_TCS_BIN_CORDLESS  (0x0007)  // Telephony Control Protocol [23] PSM
+#define PSM_BNEP  (0x000F)  // Bluetooth Network Encapsulation Protocol [5] PSM
+#define PSM_HID_Control  (0x0011)  // Human Interface Device Profile [11] PSM
+#define PSM_HID_Interrupt  (0x0013)  // Human Interface Device Profile [11] PSM
+#define PSM_UPnP  (0x0015)  // Extended Service Discovery Profile for UPnP [8] PSM
+#define PSM_AVCTP  (0x0017)  // Audio/Video Control Transport Protocol [2] PSM
+#define PSM_AVDTP  (0x0019)  // Audio/Video Distribution Transport Protocol [3] PSM
+#define PSM_AVCTP_Browsing  (0x001B)  // Audio/Video Control Transport Protocol [2] PSM
+#define PSM_UDI_C_Plane  (0x001D)  // Unrestricted Digital Information Profile [24] PSM
+#define PSM_ATT  (0x001F)  // Bluetooth Core Specification [4] PSM
+#define PSM_3DSP  (0x0021)  // 3D Synchronization Profile [1] PSM
+#define PSM_LE_PSM_IPSP  (0x0023)  // Internet Protocol Support Profile [12] PSM
+#define PSM_OTS  (0x0025)  // Object Transfer Service [19] PSM or SPSM
+#define SPSM_OTS  (0x0025)  // Object Transfer Service [19] PSM or SPSM
+#define PSM_EATT  (0x0027)  // Bluetooth Core Specification [4] PSM or SPSM
+#define SPSM_EATT  (0x0027)  // Bluetooth Core Specification [4] PSM or SPSM
+
 // 3.4: GATT_Services
 #define UUID16_GENERIC_ACCESS_SERVICE  (0x1800)
 #define UUID16_GENERIC_ATTRIBUTE_SERVICE  (0x1801)

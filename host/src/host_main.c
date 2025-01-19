@@ -3,11 +3,11 @@
 #include "port_ui.h"
 #include "debug_log.h"
 
-extern void gap_test(void);
+extern void l2cap_test(void);
 
 void host_main(void)
 {
-    gap_test();
+    l2cap_test();
     // host stack init
     DBG_IPRINTF("host_main finished!!!\n");
 }

@@ -76,15 +76,15 @@ void gap_hci_cmd_sent_cb(hci_event_packet_t *packet, void *original_param)
             HCI_Command_Complete_t *HCI_Command_Complete = &packet->Event_Parameter.HCI_Command_Complete;
             if(HCI_Command_Complete->Return_Parameters.HCI_LE_Return.Status == BT_ERROR_CODE_SUCCESS) {
                 if(HCI_Command_Complete->Command_Opcode == HCI_LE_SET_EXTENDED_ADVERTISING_PARAMETERS_V1_OPCODE) {
-                    HCI_LE_Set_Extended_Advertising_Data_0_t *cmd_param = NULL;
+                    HCI_LE_Set_Extended_Advertising_Data_t *cmd_param = NULL;
                     uint8_t device_name_len = 0;
-                    uint8_t Advertising_Data_Length = 0;
+                    uint8_t gap_ad_len = 0;
                     uint8_t Flags = 0;
                     // send adv data
                     gap_context.hci_cmd_send_node.original_param = NULL;
                     gap_context.hci_cmd_send_node.cb = gap_hci_cmd_sent_cb;
-                    gap_context.hci_cmd_send_node.packet.header.OpCode = HCI_LE_SET_EXTENDED_ADVERTISING_DATA_OPCODE;
-                    cmd_param = &gap_context.hci_cmd_send_node.packet.Parameter.HCI_LE_Set_Extended_Advertising_Data_0;
+                    gap_context.hci_cmd_send_node.header.OpCode = HCI_LE_SET_EXTENDED_ADVERTISING_DATA_OPCODE;
+                    cmd_param = &gap_context.req_context.HCI_LE_Set_Extended_Advertising_Data;
                     cmd_param->Advertising_Handle = peripheral_context->Advertising_Handle;
                     cmd_param->Operation = 0x3;
                     cmd_param->Fragment_Preference = 0;
@@ -109,36 +109,44 @@ void gap_hci_cmd_sent_cb(hci_event_packet_t *packet, void *original_param)
                         Flags &= FLAGS_SIMULTANEOUS_LE_AND_BR_EDR | FLAGS_BR_EDR_NOT_SUPPORTED;
                         Flags |= FLAGS_LE_GENERAL_DISCOVERABLE_MODE;
                     }
-                    Advertising_Data_Length += ltv_flags_build(gap_context.tmp_data.Advertising_Data + Advertising_Data_Length, Flags);
-
+                    gap_ad_len += ltv_flags_build(cmd_param->Advertising_Data + gap_ad_len, Flags);
                     // Complete local name
                     device_name_len = strlen((const char *)modes_enter_param->Device_Name);
-                    Advertising_Data_Length += ltv_complete_local_name_build(gap_context.tmp_data.Advertising_Data + Advertising_Data_Length, modes_enter_param->Device_Name, device_name_len);
-                    // 上层传入的AD
-                    if(modes_enter_param->Additional_Advertising_Data_Len && ((Advertising_Data_Length + modes_enter_param->Additional_Advertising_Data_Len) < 251)) {
-                        memcpy(&gap_context.tmp_data.Advertising_Data[Advertising_Data_Length], modes_enter_param->Additional_Advertising_Data, modes_enter_param->Additional_Advertising_Data_Len);
-                        Advertising_Data_Length += modes_enter_param->Additional_Advertising_Data_Len;
+                    gap_ad_len += ltv_complete_local_name_build(cmd_param->Advertising_Data + gap_ad_len, modes_enter_param->Device_Name, device_name_len);
+                    if(gap_ad_len > GAP_ADVERTISING_DATA_MAX_LEN) {
+                        DBG_EPRINTF("gap_ad_len=0x%x GAP_ADVERTISING_DATA_MAX_LEN=0x%x\n", gap_ad_len, GAP_ADVERTISING_DATA_MAX_LEN);
+                    }
+                    // Data0
+                    gap_context.hci_cmd_send_node.Data0 = (uint8_t *)cmd_param;
+                    gap_context.hci_cmd_send_node.Data0_Len = sizeof(HCI_LE_Set_Extended_Advertising_Data_t) + gap_ad_len;
+                    // Data1，上层传入的AD
+                    if(modes_enter_param->Additional_Advertising_Data && ((gap_ad_len + modes_enter_param->Additional_Advertising_Data_Len) < 251)) {
+                        gap_context.hci_cmd_send_node.Data1 = modes_enter_param->Additional_Advertising_Data;
+                        gap_context.hci_cmd_send_node.Data1_Len = modes_enter_param->Additional_Advertising_Data_Len;
                     }
                     else {
-                        DBG_WPRINTF("Advertising_Data_Length=0x%x ad_data_len=0x%x\n", cmd_param->Advertising_Data_Length, modes_enter_param->Additional_Advertising_Data_Len);
+                        DBG_EPRINTF("gap_ad_len=0x%x ad_data_len=0x%x\n", cmd_param->gap_ad_len, modes_enter_param->Additional_Advertising_Data_Len);
                     }
-                    cmd_param->Advertising_Data_Length = Advertising_Data_Length;
-                    cmd_param->Advertising_Data = gap_context.tmp_data.Advertising_Data;
-                    gap_context.hci_cmd_send_node.packet.header.Parameter_Total_Length = sizeof(HCI_LE_Set_Extended_Advertising_Data_0_t) - sizeof(cmd_param->Advertising_Data) + cmd_param->Advertising_Data_Length;
+                    cmd_param->Advertising_Data_Length = gap_ad_len + modes_enter_param->Additional_Advertising_Data_Len;
+                    gap_context.hci_cmd_send_node.header.Parameter_Total_Length = sizeof(HCI_LE_Set_Extended_Advertising_Data_t) + cmd_param->Advertising_Data_Length;
                     hci_cmd_send_req(&gap_context.hci_cmd_send_node);
                 }
                 else if(HCI_Command_Complete->Command_Opcode == HCI_LE_SET_EXTENDED_ADVERTISING_DATA_OPCODE) {
                     HCI_LE_Set_Extended_Advertising_Enable_t *cmd_param = NULL;
                     gap_context.hci_cmd_send_node.original_param = NULL;
                     gap_context.hci_cmd_send_node.cb = gap_hci_cmd_sent_cb;
-                    gap_context.hci_cmd_send_node.packet.header.OpCode = HCI_LE_SET_EXTENDED_ADVERTISING_ENABLE_OPCODE;
-                    gap_context.hci_cmd_send_node.packet.header.Parameter_Total_Length = sizeof(HCI_LE_Set_Extended_Advertising_Enable_t);
-                    cmd_param = &gap_context.hci_cmd_send_node.packet.Parameter.HCI_LE_Set_Extended_Advertising_Enable;
+                    gap_context.hci_cmd_send_node.header.OpCode = HCI_LE_SET_EXTENDED_ADVERTISING_ENABLE_OPCODE;
+                    gap_context.hci_cmd_send_node.header.Parameter_Total_Length = sizeof(HCI_LE_Set_Extended_Advertising_Enable_t) + sizeof(HCI_LE_Set_Extended_Advertising_Enable_Set_t);
+                    cmd_param = &gap_context.req_context.HCI_LE_Set_Extended_Advertising_Enable;
                     cmd_param->Enable = 1;  // enable
                     cmd_param->Num_Sets = 1;
                     cmd_param->Sets[0].Advertising_Handle = peripheral_context->Advertising_Handle;
                     cmd_param->Sets[0].Duration = 0;
                     cmd_param->Sets[0].Max_Extended_Advertising_Events = 0;
+                    gap_context.hci_cmd_send_node.Data0 = (uint8_t *)cmd_param;
+                    gap_context.hci_cmd_send_node.Data0_Len = sizeof(HCI_LE_Set_Extended_Advertising_Enable_t) + sizeof(HCI_LE_Set_Extended_Advertising_Enable_Set_t);
+                    gap_context.hci_cmd_send_node.Data1 = NULL;
+                    gap_context.hci_cmd_send_node.Data1_Len = 0;
                     hci_cmd_send_req(&gap_context.hci_cmd_send_node);
                 }
                 else if(HCI_Command_Complete->Command_Opcode == HCI_LE_SET_EXTENDED_ADVERTISING_ENABLE_OPCODE) {
@@ -186,24 +194,26 @@ void gap_hci_cmd_sent_cb(hci_event_packet_t *packet, void *original_param)
 void gap_try_to_process_next_req(void)
 {
     gap_req_node_t *node = NULL;
+    uint8_t req_valid = false;
 
     if(!gap_context.req_in_process && (gap_context.state == GAP_STATE_OPENED)) {
         node = (gap_req_node_t *)gap_context.req_list;
-        if(node) {
+        while(node && !req_valid) {
             gap_context.req_in_process = node;
             if(node->id == GAP_REQ_PERIPHERAL_MODES_ENTER) {
                 gap_peripheral_context_t *peripheral_context = gap_peripheral_context_get(node->param.peripheral_modes_enter.peripheral_handle);
                 if(peripheral_context->state == GAP_PERIPHERAL_STATE_IDLE) {
                     HCI_LE_Set_Extended_Advertising_Parameters_v1_t *cmd_param = NULL;
+                    req_valid = true;  // 请求有效退出while
                     peripheral_context->state = GAP_PERIPHERAL_STATE_MODES_ENTERING;
                     peripheral_context->address_generation_mode = node->param.peripheral_modes_enter.generation_mode;
                     memcpy(peripheral_context->Device_Name, node->param.peripheral_modes_enter.Device_Name, sizeof(peripheral_context->Device_Name));  
                     memcpy(&peripheral_context->modes, &node->param.peripheral_modes_enter.peripheral_modes, sizeof(peripheral_context->modes));
                     gap_context.hci_cmd_send_node.original_param = NULL;
                     gap_context.hci_cmd_send_node.cb = gap_hci_cmd_sent_cb;
-                    gap_context.hci_cmd_send_node.packet.header.OpCode  = HCI_LE_SET_EXTENDED_ADVERTISING_PARAMETERS_V1_OPCODE;
-                    gap_context.hci_cmd_send_node.packet.header.Parameter_Total_Length = sizeof(HCI_LE_Set_Extended_Advertising_Parameters_v2_t);
-                    cmd_param = &gap_context.hci_cmd_send_node.packet.Parameter.HCI_LE_Set_Extended_Advertising_Parameters_v1;
+                    gap_context.hci_cmd_send_node.header.OpCode  = HCI_LE_SET_EXTENDED_ADVERTISING_PARAMETERS_V1_OPCODE;
+                    gap_context.hci_cmd_send_node.header.Parameter_Total_Length = sizeof(HCI_LE_Set_Extended_Advertising_Parameters_v2_t);
+                    cmd_param = &gap_context.req_context.HCI_LE_Set_Extended_Advertising_Parameters_v1;
                     cmd_param->Advertising_Handle = peripheral_context->Advertising_Handle;
                     // only Extended Advertising
                     if(node->param.peripheral_modes_enter.peripheral_modes.connection_mode == GAP_NON_CONNECTABLE_MODE) {
@@ -239,39 +249,57 @@ void gap_try_to_process_next_req(void)
                     cmd_param->Secondary_Advertising_PHY = 2;  // PHY_LE_2M
                     cmd_param->Advertising_SID = 1;
                     cmd_param->Scan_Request_Notification_Enable = false;
+                    gap_context.hci_cmd_send_node.Data0 = (uint8_t *)cmd_param;
+                    gap_context.hci_cmd_send_node.Data0_Len = sizeof(HCI_LE_Set_Extended_Advertising_Parameters_v1_t);
+                    gap_context.hci_cmd_send_node.Data1 = NULL;
+                    gap_context.hci_cmd_send_node.Data1_Len = 0;
                     hci_cmd_send_req(&gap_context.hci_cmd_send_node);
                 }
                 else {
                     gap_context.req_result.id = GAP_REQ_PERIPHERAL_MODES_ENTER;
-                    gap_context.req_result.status = GAP_REQ_STATUS_BUSY;
+                    gap_context.req_result.status = GAP_REQ_STATUS_REQ_INVALID;
                     gap_context.req_result.param.peripheral_modes_enter.peripheral_handle = (gap_handle_t)peripheral_context;
-                    gap_req_completed(&gap_context.req_result);
+                    remove_node_form_list(&gap_context.req_list, (node_t *)node);
+                    gap_context.req_in_process = NULL;
+                    if(node->cb) {
+                        node->cb(node->original_param, &gap_context.req_result);
+                    }
                 }
             }
             else if(node->id == GAP_REQ_PERIPHERAL_MODES_EXIT) {
                 gap_peripheral_context_t *peripheral_context = gap_peripheral_context_get(node->param.peripheral_modes_enter.peripheral_handle);
                 if(peripheral_context->state == GAP_PERIPHERAL_STATE_MODES_ENTERED) {
                     HCI_LE_Set_Extended_Advertising_Enable_t *cmd_param = NULL;
+                    req_valid = true;  // 请求有效退出while
                     peripheral_context->state = GAP_PERIPHERAL_STATE_MODES_EXITING;
                     gap_context.hci_cmd_send_node.original_param = NULL;
                     gap_context.hci_cmd_send_node.cb = gap_hci_cmd_sent_cb;
-                    gap_context.hci_cmd_send_node.packet.header.OpCode = HCI_LE_SET_EXTENDED_ADVERTISING_ENABLE_OPCODE;
-                    gap_context.hci_cmd_send_node.packet.header.Parameter_Total_Length = sizeof(HCI_LE_Set_Extended_Advertising_Enable_t);
-                    cmd_param = &gap_context.hci_cmd_send_node.packet.Parameter.HCI_LE_Set_Extended_Advertising_Enable;
+                    gap_context.hci_cmd_send_node.header.OpCode = HCI_LE_SET_EXTENDED_ADVERTISING_ENABLE_OPCODE;
+                    gap_context.hci_cmd_send_node.header.Parameter_Total_Length = sizeof(HCI_LE_Set_Extended_Advertising_Enable_t) + sizeof(HCI_LE_Set_Extended_Advertising_Enable_Set_t);
+                    cmd_param = &gap_context.req_context.HCI_LE_Set_Extended_Advertising_Enable;
                     cmd_param->Enable = 0;  // enable
                     cmd_param->Num_Sets = 1;
                     cmd_param->Sets[0].Advertising_Handle = peripheral_context->Advertising_Handle;
                     cmd_param->Sets[0].Duration = 0;
                     cmd_param->Sets[0].Max_Extended_Advertising_Events = 0;
+                    gap_context.hci_cmd_send_node.Data0 = (uint8_t *)cmd_param;
+                    gap_context.hci_cmd_send_node.Data0_Len = sizeof(HCI_LE_Set_Extended_Advertising_Enable_t) + sizeof(HCI_LE_Set_Extended_Advertising_Enable_Set_t);
+                    gap_context.hci_cmd_send_node.Data1 = NULL;
+                    gap_context.hci_cmd_send_node.Data1_Len = 0;
                     hci_cmd_send_req(&gap_context.hci_cmd_send_node);
                 }
                 else {
                     gap_context.req_result.id = GAP_REQ_PERIPHERAL_MODES_EXIT;
-                    gap_context.req_result.status = GAP_REQ_STATUS_BUSY;
+                    gap_context.req_result.status = GAP_REQ_STATUS_REQ_INVALID;
                     gap_context.req_result.param.peripheral_modes_exit.peripheral_handle = (gap_handle_t)peripheral_context;
-                    gap_req_completed(&gap_context.req_result);
+                    remove_node_form_list(&gap_context.req_list, (node_t *)node);
+                    gap_context.req_in_process = NULL;
+                    if(node->cb) {
+                        node->cb(node->original_param, &gap_context.req_result);
+                    }
                 }
             }
+            node = (gap_req_node_t *)node->next;
         }
     }
 }

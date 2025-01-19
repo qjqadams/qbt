@@ -9,7 +9,7 @@ typedef struct l2cap_b_frame_header_s {
 
 typedef struct l2cap_b_frame_packet_s {
     l2cap_b_frame_header_t header;
-    uint8_t Information_Payload[1];
+    uint8_t Information_Payload[];
 } __attribute__((packed)) l2cap_b_frame_packet_t;
 
 // CONNECTIONLESS DATA CHANNEL IN BASIC L2CAP MODE
@@ -27,7 +27,12 @@ typedef struct l2cap_k_frame_header_s {
 
 typedef struct l2cap_k_frame_packet_s {
     l2cap_k_frame_header_t header;
-    uint8_t Information_Payload[1];
+    uint8_t Information_Payload[];
 } __attribute__((packed)) l2cap_k_frame_packet_t;
+
+typedef union l2cap_frame_packet_u {
+    l2cap_b_frame_packet_t b;
+    l2cap_k_frame_packet_t k;
+} __attribute__((packed)) l2cap_frame_packet_t;
 
 #endif  // _L2CAP_PACKET_H

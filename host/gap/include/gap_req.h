@@ -6,6 +6,7 @@
 #include "gap_modes.h"
 
 #define GAP_DEVICE_NAME_MAX_SIZE  (32)
+#define GAP_ADVERTISING_DATA_MAX_LEN  (32)
 
 typedef void *gap_handle_t;
 
@@ -16,7 +17,7 @@ typedef enum gap_req_id_u {
 
 typedef enum gap_req_status_u {
     GAP_REQ_STATUS_SUCCEEDED,
-    GAP_REQ_STATUS_BUSY,
+    GAP_REQ_STATUS_REQ_INVALID,
     GAP_REQ_STATUS_HCI_COMMAND_FAILED,
 } gap_req_status_t;
 
@@ -39,7 +40,7 @@ typedef struct gap_req_peripheral_modes_enter_param_s {
 
 typedef struct gap_req_peripheral_modes_enter_result_s {
     gap_handle_t peripheral_handle;
-} gap_req_peripheral_modes_enter_result_t;
+} gap_req_peripheral_modes_enter_result_param_t;
 
 // GAP_REQ_PERIPHERAL_MODES_EXIT
 typedef struct gap_req_peripheral_modes_exit_param_s {
@@ -48,7 +49,7 @@ typedef struct gap_req_peripheral_modes_exit_param_s {
 
 typedef struct gap_req_peripheral_modes_exit_result_s {
     gap_handle_t peripheral_handle;
-} gap_req_peripheral_modes_exit_result_t;
+} gap_req_peripheral_modes_exit_result_param_t;
 
 typedef union gap_req_param_u {
     gap_req_peripheral_modes_enter_param_t peripheral_modes_enter;
@@ -56,8 +57,8 @@ typedef union gap_req_param_u {
 } gap_req_param_t;
 
 typedef union gap_req_result_u {
-    gap_req_peripheral_modes_enter_result_t peripheral_modes_enter;
-    gap_req_peripheral_modes_exit_result_t peripheral_modes_exit;
+    gap_req_peripheral_modes_enter_result_param_t peripheral_modes_enter;
+    gap_req_peripheral_modes_exit_result_param_t peripheral_modes_exit;
 } gap_req_result_param_t;
 
 typedef struct gap_req_result_s {
@@ -76,6 +77,12 @@ typedef struct gap_req_node_s {
     void *original_param;
 } gap_req_node_t;
 
-
+typedef union gap_req_context_u {
+    uint8_t data0[sizeof(HCI_LE_Set_Extended_Advertising_Data_t) + GAP_ADVERTISING_DATA_MAX_LEN];
+    uint8_t data1[sizeof(HCI_LE_Set_Extended_Advertising_Enable_t) + sizeof(HCI_LE_Set_Extended_Advertising_Enable_Set_t)];
+    HCI_LE_Set_Extended_Advertising_Parameters_v1_t HCI_LE_Set_Extended_Advertising_Parameters_v1; 
+    HCI_LE_Set_Extended_Advertising_Data_t HCI_LE_Set_Extended_Advertising_Data;
+    HCI_LE_Set_Extended_Advertising_Enable_t HCI_LE_Set_Extended_Advertising_Enable;
+} gap_req_context_t;
 
 #endif  // _GAP_REQ_H

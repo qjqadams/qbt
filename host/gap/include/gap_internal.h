@@ -10,8 +10,7 @@ typedef enum gap_state_e {
     GAP_STATE_OPENED,
 } gap_state_t;
 
-typedef union gap_tmp_data_s {
-    uint8_t Advertising_Data[251];
+typedef union gap_tmp_data_u {
     HCI_LE_Connection_Complete_t HCI_LE_Connection_Complete;
     HCI_LE_Enhanced_Connection_Complete_v1_t HCI_LE_Enhanced_Connection_Complete_v1;
     HCI_LE_Enhanced_Connection_Complete_v2_t HCI_LE_Enhanced_Connection_Complete_v2;
@@ -30,6 +29,7 @@ typedef struct gap_context_s {
     node_t *evt_handler_list;
     gap_evt_param_t evt_param;
     node_t *peripheral_list;
+    gap_req_context_t req_context;
     gap_tmp_data_t tmp_data;
 } gap_context_t;
 

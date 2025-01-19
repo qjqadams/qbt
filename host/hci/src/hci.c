@@ -127,7 +127,7 @@ static void hci_event_packet_handler(hci_event_packet_t *event_packet)
                 memcpy(evt_param.public_device_address, hci_context.BD_ADDR, sizeof(hci_context.BD_ADDR));
                 evt_param.acl_max_len = hci_context.ACL_Data_Packet_Length;
                 evt_param.iso_max_len = hci_context.ISO_Data_Packet_Length;
-                hci_call_events_handler(HCI_EVT_OPENED, &hci_context.evt_param);
+                hci_call_events_handler(HCI_EVT_OPENED, &evt_param);
                 // 尝试发送第一个cmd
                 hci_try_to_send_next_cmd();
                 break;
