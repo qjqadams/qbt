@@ -82,27 +82,57 @@ static void l2cap_gap_evt_handle(gap_evt_id_t evt_id, gap_evt_param_t *evt_param
     }
 }
 
-l2cap_channel_handle_t l2cap_channel_add(l2cap_channel_node_t *node, gap_handle_t gap_handle)
+l2cap_channel_handle_t l2cap_channel_add(l2cap_channel_node_t *node, gap_handle_t gap_handle, uint16_t PSM, uint16_t Send_MTU, void *connected_param, l2cap_connected_cb_t connected_cb, void *received_param, l2cap_received_cb_t received_cb)
 {
-    if(!l2cap_channel_get_by_gap_handle_cid(gap_handle, node->Local_Channel_ID)) {
-        if(node->Local_Channel_ID == L2CAP_CID_LE_ATTRIBUTE_PROTOCOL) {
-            node->Peer_Channel_ID = L2CAP_CID_LE_ATTRIBUTE_PROTOCOL;
-            node->Receive_MTU = L2CAP_RECEIVE_BUFFER_SIZE;
-        }
-        else if(node->Local_Channel_ID == L2CAP_CID_LE_SECURITY_MANAGER_PROTOCOL) {
-            node->Peer_Channel_ID = L2CAP_CID_LE_SECURITY_MANAGER_PROTOCOL;
-            node->Receive_MTU = L2CAP_RECEIVE_BUFFER_SIZE;
-        }
+    // TODO：检查参数
+    memset(node, 0, sizeof(l2cap_channel_node_t));
+    node->gap_handle = gap_handle;
+    node->PSM = PSM;
+    node->Send_MTU = Send_MTU;
+    node->Send_MPS = Send_MTU;
+    node->mode = L2CAP_MODE_BASIC_L2CAP;  // TODO: 如果是EATT需使用L2CAP_MODE_ENHANCED_CREDIT_BASED_FLOW_CONTROL
+    node->state = L2CAP_CHANNEL_STATE_DISCONNECTED;
+    node->Local_Channel_ID = l2cap_dynamic_cid_alloc(gap_handle);
+    // node->Peer_Channel_ID在连接成功后确定
+    node->Receive_MTU = L2CAP_RECEIVE_BUFFER_SIZE;
+    node->Receive_MPS = L2CAP_RECEIVE_BUFFER_SIZE;
+    node->connected_param = connected_param;
+    node->connected_cb = connected_cb;
+    node->received_param = received_param;
+    node->received_cb = received_cb;
+    add_node_to_tail(&l2cap_context.channel_list, (node_t *)node);
+    return (l2cap_channel_handle_t)node;
+}
+
+l2cap_channel_handle_t l2cap_fixed_channel_add(l2cap_channel_node_t *node, gap_handle_t gap_handle, uint16_t CID, uint16_t Send_MTU, void *connected_param, l2cap_connected_cb_t connected_cb, void *received_param, l2cap_received_cb_t received_cb)
+{
+    // TODO：检查参数
+    if(((CID == L2CAP_CID_LE_ATTRIBUTE_PROTOCOL) || (CID == L2CAP_CID_LE_SECURITY_MANAGER_PROTOCOL))
+        && !l2cap_channel_get_by_gap_handle_cid(gap_handle, node->Local_Channel_ID)) {
+        memset(node, 0, sizeof(l2cap_channel_node_t));
+        node->gap_handle = gap_handle;
+        node->PSM = PSM_NULL;
+        node->Send_MTU = Send_MTU;
+        node->Send_MPS = Send_MTU;
+        node->mode = L2CAP_MODE_BASIC_L2CAP;
         node->state = L2CAP_CHANNEL_STATE_DISCONNECTED;
+        node->Local_Channel_ID = CID;
+        node->Peer_Channel_ID = CID;
+        node->Receive_MTU = L2CAP_RECEIVE_BUFFER_SIZE;
+        node->Receive_MPS = L2CAP_RECEIVE_BUFFER_SIZE;
+        node->connected_param = connected_param;
+        node->connected_cb = connected_cb;
+        node->received_param = received_param;
+        node->received_cb = received_cb;
         add_node_to_tail(&l2cap_context.channel_list, (node_t *)node);
         return (l2cap_channel_handle_t)node;
     }
     else {
-        DBG_WPRINTF("channel existed!!! gap_handle=0x%x cid=0x%x\n", gap_handle, L2CAP_CID_LE_ATTRIBUTE_PROTOCOL);
+        DBG_WPRINTF("Invalid parameter!!! gap_handle=0x%x cid=0x%x\n", gap_handle, CID);
+        return NULL;
     }
-
-    return NULL;
 }
+
 
 void l2cap_req(l2cap_req_node_t *node)
 {

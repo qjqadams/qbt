@@ -7,45 +7,51 @@
 #include "l2cap_ui.h"
 #include "att_ui.h"
 
-// gap
-static gap_events_handler_node_t gap_events_handler_node = {0};
-static gap_peripheral_context_t peripheral_context = {0};
-static uint8_t peripheral_handle = 0;
-static gap_peripheral_modes_t peripheral_modes = {0};
-// att
-static att_context_t att_context = {0};
-static uint8_t att_context_handle = 0;
+static gap_peripheral_context_t gap_peripheral_context = {0};
+static gap_handle_t peripheral_handle = NULL;
+static gap_req_node_t gap_req_node = {0};
+static att_bearer_node_t att_bearer_node = {0};
 
-static void gap_events_handle(gap_event_id_t event_id, void *param, void *original_param)
+static void gap_req_cb(void *original_param, gap_req_result_t *result)
 {
-    if(event_id == GAP_EVT_OPENED) {
-        DBG_IPRINTF("GAP_EVT_OPENED\n");
-        gap_peripheral_create(&peripheral_handle, &peripheral_context);
-        att_alloc(&att_context_handle, &att_context);
-        att_init(att_context_handle, peripheral_handle, GAP_ROLE_PERIPHERAL);
-        peripheral_modes.bonding_mode = GAP_BONDABLE_MODE;
-        peripheral_modes.discovery_mode = GAP_GENERAL_DISCOVERABLE_MODE;
-        peripheral_modes.connection_mode = GAP_UNDIRECTED_CONNECTABLE_MODE;
-        gap_peripheral_modes_enter(peripheral_handle, &peripheral_modes, GAP_ADDRESS_GENERATION_MODE_PUBLIC, NULL, (uint8_t *)"qjq_bt");
+    if(result->id == GAP_REQ_PERIPHERAL_MODES_ENTER) {
+        DBG_IPRINTF("GAP_REQ_PERIPHERAL_MODES_ENTER status=0x%x\n", result->status);
     }
-    else if(event_id == GAP_EVT_PERIPHERAL_MODES_ENTER_FINISHED) {
-        DBG_IPRINTF("GAP_EVT_PERIPHERAL_MODES_ENTER_FINISHED\n");
-    }
-    else if(event_id == GAP_EVT_PERIPHERAL_CONNECTED) {
-        DBG_IPRINTF("GAP_EVT_PERIPHERAL_CONNECTED\n");
-    }
-    else if(event_id == GAP_EVT_PERIPHERAL_MODES_EXIT_FINISHED) {
-        DBG_IPRINTF("GAP_EVT_PERIPHERAL_MODES_EXIT_FINISHED\n");
+    else if(result->id == GAP_REQ_PERIPHERAL_MODES_EXIT) {
+        DBG_IPRINTF("GAP_REQ_PERIPHERAL_MODES_EXIT status=0x%x\n", result->status);
     }
 }
+
+// static void att_db_init(void)
+// {
+//     att_db_attribute_group_type_add(context->att_context_handle, UUID16_PRIMARY_SERVICE);
+//     att_db_attribute_group_type_add(context->att_context_handle, UUID16_SECONDARY_SERVICE);
+//     att_db_attribute_group_type_add(context->att_context_handle, UUID16_CHARACTERISTIC);
+
+//     att_db_attribute_add(UUID16_PRIMARY_SERVICE, ATT_PERMISSIONS_READABLE, sizeof(test_sevice_uuid), (uint8_t *)test_sevice_uuid, false, NULL, NULL);
+//     att_db_attribute_add(UUID16_CHARACTERISTIC, ATT_PERMISSIONS_READABLE, , (uint8_t *)declaration_value, false, NULL, NULL);
+
+// }
 
 void att_test(void)
 {
     hci_init(TRANSPORT_H4);
     gap_init();
-    gap_events_handler_node.original_param = NULL;
-    gap_events_handler_node.handle = gap_events_handle;
-    gap_events_handler_register(&gap_events_handler_node);
+    peripheral_handle = gap_peripheral_add(&gap_peripheral_context);
+    gap_peripheral_init(peripheral_handle);
+    gap_req_node.id = GAP_REQ_PERIPHERAL_MODES_ENTER;
+    gap_req_node.param.peripheral_modes_enter.peripheral_handle = peripheral_handle;
+    gap_req_node.param.peripheral_modes_enter.peripheral_modes.bonding_mode = GAP_BONDABLE_MODE;
+    gap_req_node.param.peripheral_modes_enter.peripheral_modes.discovery_mode = GAP_GENERAL_DISCOVERABLE_MODE;
+    gap_req_node.param.peripheral_modes_enter.peripheral_modes.connection_mode = GAP_UNDIRECTED_CONNECTABLE_MODE;
+    gap_req_node.param.peripheral_modes_enter.generation_mode = GAP_ADDRESS_GENERATION_MODE_PUBLIC;
+    memcpy(gap_req_node.param.peripheral_modes_enter.Device_Name, "qjq", sizeof("qjq"));
+    gap_req_node.param.peripheral_modes_enter.Additional_Advertising_Data = NULL;
+    gap_req_node.param.peripheral_modes_enter.Additional_Advertising_Data_Len = 0;
+    gap_req_node.cb = gap_req_cb;
+    gap_req_node.original_param = NULL; 
+    gap_req(&gap_req_node);
     l2cap_init();
-    DBG_IPRINTF("att_test finished!!!\n");
+    att_init();
+    att_bearer_add(&att_bearer_node, peripheral_handle);
 }

@@ -52,6 +52,17 @@ l2cap_channel_node_t *l2cap_channel_get_by_connection_handle_cid(uint16_t Connec
     return NULL;
 }
 
+uint16_t l2cap_dynamic_cid_alloc(gap_handle_t gap_handle)
+{
+    uint16_t cid = 0;;
+    for(cid = L2CAP_CID_LE_DYNAMICALLY_ALLOCATED_START; cid <= L2CAP_CID_LE_DYNAMICALLY_ALLOCATED_END; cid++) {
+        if(!l2cap_channel_get_by_gap_handle_cid(gap_handle, cid)) {
+            return cid;
+        }
+    }
+    DBG_EPRINTF("alloc failed!!! gap_handle=0x%x\n", gap_handle);
+    return 0;
+}
 
 // =====================================================
 // req相关函数
@@ -102,11 +113,11 @@ void l2cap_try_to_process_next_req(void)
     if(!l2cap_context.req_in_process) {
         node = (l2cap_req_node_t *)l2cap_context.req_list;
         while(node && !req_valid) {
-            l2cap_context.req_in_process = node;
             if(node->id == L2CAP_REQ_SEND) {
                 l2cap_channel_node_t *channel = l2cap_channel_get(node->param.send.channel_handle);
                 if(channel->state == L2CAP_CHANNEL_STATE_OPENED) {
                     req_valid = true;  // 请求有效退出while
+                    l2cap_context.req_in_process = node;
                     uint16_t dst_data_len = 0;
                     if(channel->mode == L2CAP_MODE_BASIC_L2CAP) {
                         channel->send_data = node->param.send.data;
@@ -130,21 +141,11 @@ void l2cap_try_to_process_next_req(void)
                         l2cap_context.hci_acl_send_node.Data1 = channel->send_data + channel->send_len - channel->wait_send_len;
                         l2cap_context.hci_acl_send_node.Data1_Len = dst_data_len;
                         channel->wait_send_len -= dst_data_len;
-                        l2cap_context.hci_acl_send_node.header.Data_Total_Length = dst_data_len;
+                        l2cap_context.hci_acl_send_node.header.Data_Total_Length += dst_data_len;
                         hci_acl_send_req(&l2cap_context.hci_acl_send_node);
                     }
                     else {
                         DBG_EPRINTF("mode=0x%x is not implement.\n", channel->mode);
-                    }
-                }
-                else {
-                    l2cap_context.req_result.id = L2CAP_REQ_SEND;
-                    l2cap_context.req_result.status = L2CAP_REQ_STATUS_REQ_INVALID;
-                    l2cap_context.req_result.param.channel_handle = (l2cap_channel_handle_t)channel;
-                    remove_node_form_list(&l2cap_context.req_list, (node_t *)node);
-                    l2cap_context.req_in_process = NULL;
-                    if(node->cb) {
-                        node->cb(node->original_param, &l2cap_context.req_result);
                     }
                 }
             }

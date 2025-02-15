@@ -5,8 +5,8 @@
 #include "uuid_ui.h"
 #include "gap_ui.h"
 #include "l2cap_ui.h"
+#include "att_bearer_req.h"
 #include "att_events.h"
-#include "att_messages.h"
 
 // The default key size is 16 bytes.
 // By default, no authorization is required for attributes.
@@ -25,105 +25,47 @@
 #define ATT_PERMISSIONS_AUTHORIZATION_MASK  (0X10)
 
 #define ATT_MTU_DEFAULT  (23)
-#define ATT_CHANNEL_MTU  (256)
+#define ATT_CHANNEL_MTU  (255)
 #define EATT_BEARER_NUM  (4)
 
 #define ATT_ATTRIBUTE_MAX_HANDLE  (256)
 #define ATT_GROUP_TYPE_MAX_NUM  (8)
 
-typedef void (*att_attribute_written_cb_t)(uint16_t att_handle, void *param);
-
-typedef struct att_attribute_s {
-    uuid16_t type;
-    uint8_t permissions;
-    uint16_t value_len;
-    uint8_t *value;
-    uint16_t max_variable_len;  // 0：固定长度  other：最大可变长度
-    att_attribute_written_cb_t written_cb;
-    void *cb_param;
-} __attribute__((packed)) att_attribute_t;
-
-typedef struct att_db_info_u {
-    att_attribute_t data_base[ATT_ATTRIBUTE_MAX_HANDLE + 1];
-    uint16_t cur_max_handle;
-    uuid16_t group_type[ATT_GROUP_TYPE_MAX_NUM];
-    uint16_t group_type_num;
-} att_db_info_t;
+typedef void (*att_attribute_update_cb_t)(uint16_t Attribute_Handle, void *param);
 
 typedef enum att_bearer_type_e {
-    ATT_BEARER_NULL,
     ATT_BEARER_ENHANCED,
     ATT_BEARER_UNENHANCED,
 } att_bearer_type_t;
 
 typedef enum att_server_state_e {
-    ATT_SERVER_STATE_IDLE,
-    ATT_SERVER_STATE_TRANSACTION_ONGOING,
+    ATT_SERVER_CLOSED,
+    ATT_SERVER_OPENED,
+    // ATT_SERVER_STATE_TRANSACTION_ONGOING,
 } att_server_state_t;
 
-typedef enum att_server_ind_e {
-    ATT_SERVER_IND_PDU_RECEIVED,
-    ATT_SERVER_IND_CAN_SEND_NOW,
-} att_server_indication_t;
+typedef enum att_client_state_e {
+    ATT_CLIENT_CLOSED,
+    ATT_CLIENT_OPENED,
+    ATT_CLIENT_STATE_TRANSACTION_ONGOING,
+} att_client_state_t;
 
-typedef struct att_server_ind_pdu_received_s {
-    att_pdu_t *att_pdu;
-    uint16_t att_pdu_len;
-} att_server_ind_pdu_received_t;
-
-typedef struct att_server_ind_can_send_now_param_s {
-    att_pdu_t *receive_pdu;
-    uint16_t receive_pdu_len;
-} att_server_ind_can_send_now_param_t;
-
-typedef union att_server_ind_param_s {
-    att_server_ind_pdu_received_t pdu_received;
-    att_server_ind_can_send_now_param_t l2cap_can_send_now;
-} att_server_ind_param_t;
-
-typedef void (*att_notification_cb_t)(void *param);
-
-typedef struct att_can_send_notification_node_s {
+typedef struct att_bearer_node_s {
     struct node_s *next;
-    att_notification_cb_t cb;
-    void *param;
-} att_can_send_notification_node_t;
-
-typedef struct att_bearer_s {
     att_bearer_type_t bearer_type;
-    uint8_t receive_buffer[ATT_CHANNEL_MTU];
-    uint8_t send_buffer[ATT_CHANNEL_MTU];
-    uint8_t send_ready;  // busy: Data is being sent
-    att_can_send_notification_node_t *notification_in_process;  // NULL: idle  Other: 处理notification中
     l2cap_channel_node_t channel;
-    node_t *can_send_notification_list;
-    uint16_t mtu;
-
-    fsm_t server_fsm;
-    // att_server_state_context_t state_context;
-    att_server_ind_param_t server_ind_param;
-    att_can_send_notification_node_t server_notification_node;
-} att_bearer_t;
-
-typedef struct att_context_s {
-    uint8_t gap_handle;
-    gap_role_type_t gap_role;
-    att_db_info_t att_db_info;
-    att_bearer_t eatt_bearers[EATT_BEARER_NUM];
-    att_bearer_t att_bearer;
-    node_t *msg_list;
-    att_msg_node_t *msg_in_process;
-    att_msg_result_t msg_result;
-    att_can_send_notification_node_t notification_node;
-    hci_events_handler_node_t hci_events_handler_node;
-    gap_events_handler_node_t gap_events_handler_node;
-} att_context_t;
-
-typedef void (*att_events_handle_t)(uint16_t event_id, void *param);
-
-typedef struct att_events_handler_node_s {
-    struct node_s *next;
-    att_events_handle_t handle;
-} att_events_handler_node_t;
+    l2cap_channel_handle_t channel_handle;
+    uint8_t send_mtu;
+    uint8_t receive_mtu;
+    uint8_t mtu;
+    att_server_state_t server_state;
+    att_client_state_t client_state;
+    uint8_t server_send_buffer[ATT_CHANNEL_MTU];
+    uint8_t client_send_buffer[ATT_CHANNEL_MTU];
+    l2cap_req_node_t server_l2cap_req_node;
+    l2cap_req_node_t client_l2cap_req_node;
+    node_t *req_list;
+    att_bearer_req_node_t *req_in_process;
+} att_bearer_node_t;
 
 #endif  // _ATT_COMMON_H

@@ -54,6 +54,7 @@
 #define COMON_DATA_TYPE_MANUFACTURER_SPECIFIC_DATA  (0xFF)  // Core Specification Supplement, Part A, Section 1.4
 
 // 2.5 PSMs and SPSMs
+#define PSM_NULL  (0x0000)
 #define PSM_SDP  (0x0001)  // Bluetooth Core Specification [4] PSM
 #define PSM_RFCOMM  (0x0003)  // RFCOMM [21] PSM
 #define PSM_TCS_BIN  (0x0005)  // Telephony Control Protocol [23] PSM

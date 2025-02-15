@@ -67,12 +67,12 @@ typedef struct att_error_rsp_parameter_s {
 
 // ATT_EXCHANGE_MTU_REQ_OPCODE  (0x02)
 typedef struct att_exchange_mtu_req_parameter_s {
-    uint8_t Client_Rx_MTU;
+    uint16_t Client_Rx_MTU;
 } __attribute__((packed)) att_exchange_mtu_req_parameter_t;
 
 // ATT_EXCHANGE_MTU_RSP_OPCODE  (0x03)
 typedef struct att_exchange_mtu_rsp_parameter_s {
-    uint8_t Server_Rx_MTU;
+    uint16_t Server_Rx_MTU;
 } __attribute__((packed)) att_exchange_mtu_rsp_parameter_t;
 
 // ATT_FIND_INFORMATION_REQ_OPCODE  (0x04)
@@ -198,6 +198,10 @@ typedef struct att_handle_value_ind_parameter_s {
     uint16_t Attribute_Handle;
     uint8_t Attribute_Value[1];
 } __attribute__((packed)) att_handle_value_ind_parameter_t;
+
+typedef struct att_handle_value_cfm_parameter_s {
+    // nothing
+} __attribute__((packed)) att_handle_value_cfm_parameter_t;
 
 typedef union att_pdu_parameters_u {
     att_error_rsp_parameter_t error_rsp;

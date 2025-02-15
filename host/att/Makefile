@@ -8,4 +8,5 @@ INCLUDE_PATH := -I$(PROJ_PATH)/host/include \
 SUBDIR :=   
 
 SRC :=  att.c \
-		att_db.c
+		att_db.c \
+		att_internal.c

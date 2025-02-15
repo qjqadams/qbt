@@ -15,10 +15,10 @@ typedef enum l2cap_req_status_u {
 } l2cap_req_status_t;
 
 // L2CAP_SEND
-typedef struct l2cap_req_send_s {
+typedef struct l2cap_req_send_param_s {
     l2cap_channel_handle_t channel_handle;
-    uint8_t *data; 
-    uint16_t len; 
+    uint8_t *data;
+    uint16_t len;
 } l2cap_req_send_param_t;
 
 typedef union l2cap_req_param_u {

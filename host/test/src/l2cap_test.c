@@ -97,15 +97,6 @@ void l2cap_test(void)
     gap_req_node.original_param = NULL; 
     gap_req(&gap_req_node);
     l2cap_init();
-    l2cap_channel_node.gap_handle = peripheral_handle;
-    l2cap_channel_node.PSM = PSM_ATT;
-    l2cap_channel_node.Local_Channel_ID = L2CAP_CID_LE_ATTRIBUTE_PROTOCOL;
-    l2cap_channel_node.Send_MTU = L2CAP_RECEIVE_BUFFER_SIZE;
-    l2cap_channel_node.mode = L2CAP_MODE_BASIC_L2CAP;
-    l2cap_channel_node.connected_param = NULL;
-    l2cap_channel_node.connected_cb = l2cap_channel_connected_cb;
-    l2cap_channel_node.received_param = NULL;
-    l2cap_channel_node.received_cb = l2cap_channel_received_cb;
-    channel_handle = l2cap_channel_add(&l2cap_channel_node);
+    channel_handle = l2cap_fixed_channel_add(&l2cap_channel_node, peripheral_handle, L2CAP_CID_LE_ATTRIBUTE_PROTOCOL, L2CAP_RECEIVE_BUFFER_SIZE, NULL, l2cap_channel_connected_cb, NULL, l2cap_channel_received_cb);
     DBG_IPRINTF("l2cap_test finished!!!\n");
 }

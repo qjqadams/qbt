@@ -52,12 +52,12 @@ typedef struct l2cap_channel_node_s {
     struct node_s *next;
     gap_handle_t gap_handle;
     uint16_t PSM;
-    uint16_t Local_Channel_ID;
     uint16_t Send_MTU;
     uint16_t Send_MPS;  // LE Credit Based Flow Control Mode (LE only) or Enhanced Credit Based Flow Control Mode (BR/EDR and LE)
     l2cap_channel_modes_t mode;
     l2cap_channel_state_t state;
     uint16_t Connection_Handle;
+    uint16_t Local_Channel_ID;
     uint16_t Peer_Channel_ID;
     uint16_t Receive_MTU;
     uint16_t Receive_MPS;
