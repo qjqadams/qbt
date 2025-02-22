@@ -7,42 +7,39 @@
 #include "port_ui.h"
 #include "att_internal.h"
 
-att_bearer_handle_t att_bearer_add(att_bearer_node_t *bearer, gap_handle_t gap_handle)
+void att_connection_resource_add(att_connection_resource_t *resource, gap_handle_t gap_handle)
 {
-    bearer->bearer_type = ATT_BEARER_UNENHANCED;
-    bearer->channel_handle = l2cap_fixed_channel_add(&bearer->channel, gap_handle, L2CAP_CID_LE_ATTRIBUTE_PROTOCOL, ATT_CHANNEL_MTU, bearer, att_l2cap_channel_connected_cb, bearer, att_l2cap_channel_received_cb);
-    bearer->server_state = ATT_SERVER_CLOSED;
-    bearer->client_state = ATT_CLIENT_CLOSED;
-    add_node_to_tail(&att_context.req_list, (node_t *)bearer);
-    return (att_bearer_handle_t)bearer;
+    resource->gap_handle = gap_handle;
+    resource->bearer.bearer_type = ATT_BEARER_UNENHANCED;
+    resource->bearer.channel_handle = l2cap_fixed_channel_add(&resource->bearer.channel, gap_handle, L2CAP_CID_LE_ATTRIBUTE_PROTOCOL
+        , ATT_CHANNEL_MTU, &resource->bearer, att_l2cap_channel_connected_cb, &resource->bearer, att_l2cap_channel_received_cb);
+    resource->bearer.server_state = ATT_SERVER_CLOSED;
+    resource->bearer.client_state = ATT_CLIENT_CLOSED;
+    add_node_to_tail(&att_context.resource_list, (node_t *)resource);
 }
 
-att_bearer_handle_t att_enhanced_bearer_add(att_bearer_node_t *bearer, gap_handle_t gap_handle)
-{
-    bearer->bearer_type = ATT_BEARER_ENHANCED;
-    bearer->channel_handle = l2cap_channel_add(&bearer->channel, gap_handle, PSM_EATT, ATT_CHANNEL_MTU, bearer, att_l2cap_channel_connected_cb, bearer, att_l2cap_channel_received_cb);
-    bearer->server_state = ATT_SERVER_CLOSED;
-    bearer->client_state = ATT_CLIENT_CLOSED;
-    add_node_to_tail(&att_context.req_list, (node_t *)bearer);
-    return (att_bearer_handle_t)bearer;
-}
-
-void att_bearer_req(att_bearer_req_node_t *node)
+void att_req(att_req_t *req)
 {
     uint8_t param_valid = true;
+    att_connection_resource_t *resource = NULL;
+    att_bearer_t *bearer = NULL;
 
     // TODO: 检查参数
-    att_bearer_node_t *bearer = att_bearer_get(node->param.bearer_handle);
-    if(!bearer) {
+    resource = att_connection_resource_get(req->param.gap_handle);
+    if(!resource) {
         param_valid = false;
     }
-    if(((node->id == ATT_BEARER_REQ_HANDLE_VALUE_NTF) || (node->id == ATT_BEARER_REQ_HANDLE_VALUE_IND))
-        && (bearer->server_state == ATT_SERVER_CLOSED)) {
-        param_valid = false;
+    else {
+        // TODO: 若Enhanced Bearer已开启，则优先选择该方式。
+        bearer = &resource->bearer;
+        if(((req->id == ATT_REQ_HANDLE_VALUE_NTF) || (req->id == ATT_REQ_HANDLE_VALUE_IND))
+            && (bearer->server_state == ATT_SERVER_CLOSED)) {
+            param_valid = false;
+        }
     }
     if(param_valid) {
-        add_node_to_tail(&bearer->req_list, (node_t *)node);
-        att_bearer_try_to_process_next_req(bearer);
+        add_node_to_tail(&bearer->req_list, (node_t *)req);
+        att_try_to_process_next_req(bearer);
     }
     else {
         DBG_WPRINTF("Invalid parameter!!!\n");
@@ -51,5 +48,6 @@ void att_bearer_req(att_bearer_req_node_t *node)
 
 void att_init(void)
 {
+    memset(&att_context, 0, sizeof(att_context));
     DBG_IPRINTF("att_init\n");
 }

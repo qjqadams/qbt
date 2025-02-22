@@ -9,8 +9,8 @@ uint16_t att_attribute_add(uuid16_t type, uint8_t permissions, uint16_t value_le
 void att_attribute_value_update(uint16_t Attribute_Handle, uint8_t *value, uint16_t value_len);
 // void att_attribute_value_written(uint16_t Attribute_Handle)
 
-att_bearer_handle_t att_bearer_add(att_bearer_node_t *bearer, gap_handle_t gap_handle);
-void att_bearer_req(att_bearer_req_node_t *node);
+void att_connection_resource_add(att_connection_resource_t *resource, gap_handle_t gap_handle);
+void att_req(att_req_t *req);
 void att_init(void);
 
 #endif  // _ATT_UI_H

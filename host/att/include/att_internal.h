@@ -22,20 +22,19 @@ typedef struct att_db_info_u {
 
 typedef struct att_context_s {
     att_db_info_t att_db_info;
-    node_t *bearer_list;
+    node_t *resource_list;
     node_t *req_list;
     node_t *evt_handler_list;
     // hci_evt_handler_node_t hci_evt_handler_node;
     // gap_evt_handler_node_t gap_evt_handler_node;
     att_evt_param_t evt_param;
-    l2cap_req_node_t l2cap_req_node;
 } att_context_t;
 
 extern att_context_t att_context;
 
-att_bearer_node_t *att_bearer_get(att_bearer_handle_t bearer_handle);
-void att_bearer_req_completed(att_bearer_node_t *bearer, att_pdu_t *pdu);
-void att_bearer_try_to_process_next_req(att_bearer_node_t *bearer);
+att_connection_resource_t *att_connection_resource_get(gap_handle_t gap_handle);
+void att_req_completed(att_bearer_t *bearer, att_pdu_t *pdu);
+void att_try_to_process_next_req(att_bearer_t *bearer);
 void att_l2cap_channel_connected_cb(void *original_param, uint16_t send_mtu, uint16_t receive_mtu);
 void att_l2cap_channel_received_cb(void *original_param, uint8_t *data, uint16_t data_len);
 void att_call_evt_handler(att_evt_id_t evt_id, void *param);

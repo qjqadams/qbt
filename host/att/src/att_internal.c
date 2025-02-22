@@ -8,44 +8,43 @@
 
 att_context_t att_context = {0};
 
-// =====================================================
-// bearer相关函数
-// =====================================================
-att_bearer_node_t *att_bearer_get(att_bearer_handle_t bearer_handle)
+att_connection_resource_t *att_connection_resource_get(gap_handle_t gap_handle)
 {
-    att_bearer_node_t *bearer = (att_bearer_node_t *)att_context.bearer_list;
+    att_connection_resource_t *resource = (att_connection_resource_t *)att_context.resource_list;
 
-    while(bearer) {
-        if((att_bearer_handle_t)bearer == bearer_handle) {
-            return bearer;
+    while(resource) {
+        if(resource->gap_handle == gap_handle) {
+            return resource;
         }
-        bearer = (att_bearer_node_t *)bearer->next;
+        resource = (att_connection_resource_t *)resource->next;
     }
-    DBG_WPRINTF("att_bearer_get(0x%x) failed!!!\n", bearer_handle);
     return NULL;
 }
 
-void att_bearer_req_completed(att_bearer_node_t *bearer, att_pdu_t *pdu)
+// =====================================================
+// req相关函数
+// =====================================================
+void att_req_completed(att_bearer_t *bearer, att_pdu_t *pdu)
 {
-    att_bearer_req_node_t *req_in_process = bearer->req_in_process;
+    att_req_t *req_in_process = bearer->req_in_process;
 
     remove_node_form_list(&bearer->req_list, (node_t *)bearer->req_in_process);
     bearer->req_in_process = NULL;
     if(req_in_process->cb) {
         req_in_process->cb(pdu, req_in_process->cb_param);
     }
-    att_bearer_try_to_process_next_req(bearer);
+    att_try_to_process_next_req(bearer);
 }
 
 void att_l2cap_req_cb(void *original_param, l2cap_req_result_t *result)
 {
     if(result->id == L2CAP_REQ_SEND) {
         if(result->status == L2CAP_REQ_STATUS_SUCCEEDED) {
-            att_bearer_node_t *bearer = original_param;
-            att_bearer_req_node_t *req_in_process = bearer->req_in_process;
+            att_bearer_t *bearer = original_param;
+            att_req_t *req_in_process = bearer->req_in_process;
             if(req_in_process) {
-                if(req_in_process->id == ATT_BEARER_REQ_HANDLE_VALUE_NTF) {
-                    att_bearer_req_completed(bearer, NULL);
+                if(req_in_process->id == ATT_REQ_HANDLE_VALUE_NTF) {
+                    att_req_completed(bearer, NULL);
                 }
             }
         }
@@ -56,17 +55,17 @@ void att_l2cap_req_cb(void *original_param, l2cap_req_result_t *result)
 
 }
 
-void att_bearer_try_to_process_next_req(att_bearer_node_t *bearer)
+void att_try_to_process_next_req(att_bearer_t *bearer)
 {
-    att_bearer_req_node_t *node = NULL;
+    att_req_t *node = NULL;
     uint8_t req_valid = false;
 
     if(!bearer->req_in_process) {
-        node = (att_bearer_req_node_t *)bearer->req_list;
+        node = (att_req_t *)bearer->req_list;
         att_pdu_t *send_pdu = NULL;
         uint16_t send_pdu_len = 0;
         while(node && !req_valid) {
-            if(node->id == ATT_BEARER_REQ_HANDLE_VALUE_NTF) {
+            if(node->id == ATT_REQ_HANDLE_VALUE_NTF) {
                 if(bearer->server_state == ATT_SERVER_OPENED) {
                     att_attribute_t *attribute = NULL;
                     req_valid = true;  // 请求有效退出while
@@ -93,7 +92,7 @@ void att_bearer_try_to_process_next_req(att_bearer_node_t *bearer)
                     l2cap_req(&bearer->client_l2cap_req_node);
                 }
             }
-            else if(node->id == ATT_BEARER_REQ_HANDLE_VALUE_IND) {
+            else if(node->id == ATT_REQ_HANDLE_VALUE_IND) {
                 if(bearer->server_state == ATT_SERVER_OPENED) {
                     att_attribute_t *attribute = NULL;
                     req_valid = true;  // 请求有效退出while
@@ -120,14 +119,14 @@ void att_bearer_try_to_process_next_req(att_bearer_node_t *bearer)
                     l2cap_req(&bearer->client_l2cap_req_node);
                 }
             }
-            node = (att_bearer_req_node_t *)node->next;
+            node = (att_req_t *)node->next;
         }
     }
 }
 
 void att_l2cap_channel_connected_cb(void *original_param, uint16_t send_mtu, uint16_t receive_mtu)
 {
-    att_bearer_node_t *bearer = original_param;
+    att_bearer_t *bearer = original_param;
 
     if(bearer->bearer_type == ATT_BEARER_UNENHANCED) {
         // UNENHANCED BEARER需要MTU Exchange
@@ -153,14 +152,13 @@ void att_l2cap_channel_connected_cb(void *original_param, uint16_t send_mtu, uin
         bearer->mtu = send_mtu > receive_mtu ? receive_mtu : send_mtu;
         bearer->server_state = ATT_SERVER_OPENED;
         bearer->client_state = ATT_SERVER_OPENED;
-        att_context.evt_param.bearer_connected.bearer_handle = (att_bearer_handle_t)bearer;
-        att_call_evt_handler(ATT_EVT_BEARER_CONNECTED, &att_context.evt_param.bearer_connected);
+        att_try_to_process_next_req(bearer);
     }
 }
 
 void att_l2cap_channel_received_cb(void *original_param, uint8_t *data, uint16_t data_len)
 {
-    att_bearer_node_t *bearer = original_param;
+    att_bearer_t *bearer = original_param;
     att_pdu_t *received_pdu = (att_pdu_t *)data;
     uint16_t received_pdu_len = data_len;
     att_pdu_t *send_pdu = NULL;
@@ -172,7 +170,7 @@ void att_l2cap_channel_received_cb(void *original_param, uint8_t *data, uint16_t
         bearer->mtu = bearer->mtu > received_pdu->parameters.exchange_mtu_rsp.Server_Rx_MTU
             ? received_pdu->parameters.exchange_mtu_rsp.Server_Rx_MTU : bearer->mtu;
         bearer->client_state = ATT_CLIENT_OPENED;
-        att_bearer_try_to_process_next_req(bearer);
+        att_try_to_process_next_req(bearer);
     }
     else if(received_pdu->Attribute_Opcode == ATT_READ_BY_GROUP_TYPE_REQ_OPCODE) {
         send_pdu = (att_pdu_t *)bearer->server_send_buffer;
@@ -621,7 +619,7 @@ void att_l2cap_channel_received_cb(void *original_param, uint8_t *data, uint16_t
         l2cap_req(&bearer->client_l2cap_req_node);
     }
     else if(received_pdu->Attribute_Opcode == ATT_HANDLE_VALUE_CFM_OPCODE) {
-        att_bearer_req_completed(bearer, received_pdu);
+        att_req_completed(bearer, received_pdu);
     }
 }
 

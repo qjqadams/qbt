@@ -5,7 +5,7 @@
 #include "uuid_ui.h"
 #include "gap_ui.h"
 #include "l2cap_ui.h"
-#include "att_bearer_req.h"
+#include "att_req.h"
 #include "att_events.h"
 
 // The default key size is 16 bytes.
@@ -50,7 +50,7 @@ typedef enum att_client_state_e {
     ATT_CLIENT_STATE_TRANSACTION_ONGOING,
 } att_client_state_t;
 
-typedef struct att_bearer_node_s {
+typedef struct att_bearer_s {
     struct node_s *next;
     att_bearer_type_t bearer_type;
     l2cap_channel_node_t channel;
@@ -65,7 +65,14 @@ typedef struct att_bearer_node_s {
     l2cap_req_node_t server_l2cap_req_node;
     l2cap_req_node_t client_l2cap_req_node;
     node_t *req_list;
-    att_bearer_req_node_t *req_in_process;
-} att_bearer_node_t;
+    att_req_t *req_in_process;
+} att_bearer_t;
+
+typedef struct att_connection_resource_s {
+    node_t *next;
+    gap_handle_t gap_handle;
+    att_bearer_t bearer;
+    // TODO: att_bearer_t enhanced_bearer;
+} att_connection_resource_t;
 
 #endif  // _ATT_COMMON_H

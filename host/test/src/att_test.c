@@ -10,7 +10,7 @@
 static gap_peripheral_context_t gap_peripheral_context = {0};
 static gap_handle_t peripheral_handle = NULL;
 static gap_req_node_t gap_req_node = {0};
-static att_bearer_node_t att_bearer_node = {0};
+static att_connection_resource_t att_connection_resource = {0};
 
 static void gap_req_cb(void *original_param, gap_req_result_t *result)
 {
@@ -53,5 +53,5 @@ void att_test(void)
     gap_req(&gap_req_node);
     l2cap_init();
     att_init();
-    att_bearer_add(&att_bearer_node, peripheral_handle);
+    att_connection_resource_add(&att_connection_resource, peripheral_handle);
 }
