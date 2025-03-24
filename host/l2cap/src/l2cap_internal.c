@@ -100,7 +100,7 @@ static void l2cap_hci_acl_sent_cb(void *original_param)
     else {
         l2cap_context.req_result.id = L2CAP_REQ_SEND;
         l2cap_context.req_result.status = L2CAP_REQ_STATUS_SUCCEEDED;
-        l2cap_context.req_result.param.channel_handle = (l2cap_channel_handle_t)channel;
+        l2cap_context.req_result.param.send.channel_handle = (l2cap_channel_handle_t)channel;
         l2cap_req_completed(&l2cap_context.req_result);
     }
 }

@@ -21,7 +21,7 @@ void att_attribute_group_type_add(uuid16_t group_type)
         info->group_type_num++;
     }
     else {
-        DBG_EPRINTF("info->group_type_num=0x%x ATT_GROUP_TYPE_MAX_NUM=0x%x\r\n", info->group_type_num, ATT_GROUP_TYPE_MAX_NUM);
+        DBG_EPRINTF("info->group_type_num=0x%x ATT_GROUP_TYPE_MAX_NUM=0x%x\n", info->group_type_num, ATT_GROUP_TYPE_MAX_NUM);
         DBG_ASSERT(false);
     }
 }
@@ -40,7 +40,7 @@ uint8_t att_attribute_is_group_handle(uuid16_t group_handle)
     return false;
 }
 
-uint16_t att_attribute_add(uuid16_t type, uint8_t permissions, uint16_t value_len, uint8_t *value, uint16_t max_variable_len, att_attribute_update_cb_t update_cb, void *cb_param)
+uint16_t att_attribute_add(uuid16_t type, uint8_t permissions, uint16_t value_len, uint8_t *value, uint16_t max_variable_len, att_attribute_updated_cb_t updated_cb, void *original_param)
 {
     att_db_info_t *info = NULL;
 
@@ -52,11 +52,11 @@ uint16_t att_attribute_add(uuid16_t type, uint8_t permissions, uint16_t value_le
         info->data_base[info->cur_max_handle].value_len = value_len;
         info->data_base[info->cur_max_handle].value = value;
         info->data_base[info->cur_max_handle].max_variable_len = max_variable_len;
-        info->data_base[info->cur_max_handle].update_cb = update_cb;
-        info->data_base[info->cur_max_handle].cb_param = cb_param;
+        info->data_base[info->cur_max_handle].updated_cb = updated_cb;
+        info->data_base[info->cur_max_handle].original_param = original_param;
         return info->cur_max_handle;
     }
-    DBG_EPRINTF("attribute_num=0x%x MAX_NUM_ATT_ATTRIBUTE=0x%x\r\n", info->cur_max_handle, ATT_ATTRIBUTE_MAX_HANDLE);
+    DBG_EPRINTF("attribute_num=0x%x MAX_NUM_ATT_ATTRIBUTE=0x%x\n", info->cur_max_handle, ATT_ATTRIBUTE_MAX_HANDLE);
     DBG_ASSERT(false);
     return 0;
 }
@@ -83,7 +83,7 @@ uint8_t att_attribute_value_info_get(uint16_t Attribute_Handle, uint16_t *value_
 }
 #endif
 
-void att_attribute_value_update(uint16_t Attribute_Handle, uint8_t *value, uint16_t value_len)
+void att_attribute_value_updated_by_local(uint16_t Attribute_Handle, uint8_t *value, uint16_t value_len)
 {
     att_db_info_t *info = NULL;
 
@@ -91,8 +91,8 @@ void att_attribute_value_update(uint16_t Attribute_Handle, uint8_t *value, uint1
     if(Attribute_Handle && (Attribute_Handle <= info->cur_max_handle) && value) {
         info->data_base[Attribute_Handle].value_len = value_len;
         info->data_base[Attribute_Handle].value = value;
-        if(info->data_base[Attribute_Handle].update_cb) {
-            info->data_base[Attribute_Handle].update_cb(Attribute_Handle, info->data_base[Attribute_Handle].cb_param);
+        if(info->data_base[Attribute_Handle].updated_cb) {
+            info->data_base[Attribute_Handle].updated_cb(0, Attribute_Handle, value, value_len, info->data_base[Attribute_Handle].original_param, true);
         }
     }
     else {
@@ -150,7 +150,7 @@ uint8_t att_attribute_group_end_get(uint16_t group_handle, uint16_t *group_end)
     Ending_Handle = info->cur_max_handle;
     if(group_handle && (group_handle < Ending_Handle) && group_end) {
         group_type = info->data_base[group_handle].type;
-        DBG_IPRINTF("group_handle=0x%x group_type=0x%x\r\n", group_handle, group_type);
+        DBG_IPRINTF("group_handle=0x%x group_type=0x%x\n", group_handle, group_type);
         for(; i < info->group_type_num; i++) {
             if(info->group_type[i] == group_type) {
                 uint16_t handle_tmp = group_handle + 1;
@@ -161,7 +161,7 @@ uint8_t att_attribute_group_end_get(uint16_t group_handle, uint16_t *group_end)
                         break;
                     }
                 }
-                DBG_IPRINTF("group_end=0x%x handle_tmp=0x%x Ending_Handle=0x%x\r\n", group_end[0], handle_tmp, Ending_Handle);
+                DBG_IPRINTF("group_end=0x%x handle_tmp=0x%x Ending_Handle=0x%x\n", group_end[0], handle_tmp, Ending_Handle);
                 if(handle_tmp > Ending_Handle) {
                     group_end[0] = Ending_Handle;
                 }

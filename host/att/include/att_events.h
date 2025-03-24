@@ -4,7 +4,7 @@
 #include "att_pdu.h"
 
 typedef enum att_evt_id_u {
-    ATT_EVT_XXX,
+    ATT_EVT_OPENED,
 } att_evt_id_t;
 
 typedef union att_evt_param_u att_evt_param_t;
@@ -17,13 +17,13 @@ typedef struct att_evt_handler_node_s {
     att_evt_handle_t handle;
 } att_evt_handler_node_t;
 
-// ATT_EVT_XXX
-typedef struct att_evt_xxx_param_s {
+// ATT_EVT_OPENED
+typedef struct att_evt_opened_param_s {
     gap_handle_t gap_handle;
-} att_evt_xxx_param_t;
+} att_evt_opened_param_t;
 
 typedef union att_evt_param_u {
-    att_evt_xxx_param_t xxx;
+    att_evt_opened_param_t opened;
 } att_evt_param_t;
 
 

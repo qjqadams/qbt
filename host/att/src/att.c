@@ -46,6 +46,16 @@ void att_req(att_req_t *req)
     }
 }
 
+void att_evt_handler_register(att_evt_handler_node_t *handler_node)
+{
+    add_node_to_tail(&att_context.evt_handler_list, (node_t *)handler_node);
+}
+
+void att_evt_handler_unregister(att_evt_handler_node_t *handler_node)
+{
+    remove_node_form_list(&att_context.evt_handler_list, (node_t *)handler_node);
+}
+
 void att_init(void)
 {
     memset(&att_context, 0, sizeof(att_context));

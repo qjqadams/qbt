@@ -12,9 +12,9 @@ SUBDIR :=
 SRC :=  hci_test.c \
 		l2cap_test.c \
 		att_test.c \
-		gap_test.c
+		gap_test.c \
+		gatt_test.c
 		# debug_log_test.c \
 		# hci_out_test.c \
 		# hci_test.c \
-		# gatt_test.c
 

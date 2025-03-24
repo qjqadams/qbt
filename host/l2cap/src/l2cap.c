@@ -50,6 +50,7 @@ static void l2cap_hci_evt_handle(hci_evt_id_t evt_id, hci_evt_param_t *evt_param
                 src_data_len = evt_param->acl_packet_received.header.Data_Total_Length;
                 if(channel->wait_receive_len >= src_data_len) {
                     memcpy(l2cap_context.receive_buffer + (channel->receive_len - channel->wait_receive_len), src_data, src_data_len);
+                    channel->wait_receive_len -= src_data_len;
                     if(!channel->wait_receive_len) {
                         channel->received_cb(channel->received_param, l2cap_context.receive_buffer, channel->receive_len);
                     }
@@ -74,6 +75,7 @@ static void l2cap_gap_evt_handle(gap_evt_id_t evt_id, gap_evt_param_t *evt_param
                 channel->Connection_Handle = evt_param->peripheral_connected.Connection_Handle;
                 if((channel->Local_Channel_ID == L2CAP_CID_LE_ATTRIBUTE_PROTOCOL) || (channel->Local_Channel_ID == L2CAP_CID_LE_SECURITY_MANAGER_PROTOCOL)) {
                     channel->state = L2CAP_CHANNEL_STATE_OPENED;
+                    DBG_IPRINTF("l2cap_gap_evt_handle: connected_cb=0x%x PSM=0x%x\n", channel->connected_cb, channel->PSM);
                     channel->connected_cb(channel->received_param, channel->Send_MTU, channel->Receive_MTU);
                 }
             }
@@ -108,7 +110,7 @@ l2cap_channel_handle_t l2cap_fixed_channel_add(l2cap_channel_node_t *node, gap_h
 {
     // TODO：检查参数
     if(((CID == L2CAP_CID_LE_ATTRIBUTE_PROTOCOL) || (CID == L2CAP_CID_LE_SECURITY_MANAGER_PROTOCOL))
-        && !l2cap_channel_get_by_gap_handle_cid(gap_handle, node->Local_Channel_ID)) {
+        && !l2cap_channel_get_by_gap_handle_cid(gap_handle, CID)) {
         memset(node, 0, sizeof(l2cap_channel_node_t));
         node->gap_handle = gap_handle;
         node->PSM = PSM_NULL;

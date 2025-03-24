@@ -488,7 +488,7 @@ void gap_peripheral_init(uint8_t peripheral_handle)
         fsm_init(&context->fsm, gap_peripheral_fsm_table, sizeof(gap_peripheral_fsm_table)/sizeof(gap_peripheral_fsm_table[0]), GAP_PERIPHERAL_STATE_IDLE, NULL, context);
     }
     else {
-        DBG_EPRINTF("peripheral_handle=0x%x invalid!!!\r\n", peripheral_handle);
+        DBG_EPRINTF("peripheral_handle=0x%x invalid!!!\n", peripheral_handle);
     }
 }
 

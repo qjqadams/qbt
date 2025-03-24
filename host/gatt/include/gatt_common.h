@@ -3,6 +3,8 @@
 
 #include "att_ui.h"
 #include "gap_ui.h"
+#include "gatt_req.h"
+// #include "gatt_events.h"
 
 // descriptor type
 #define GATT_DESCRIPTOR_TYPE_NULL  (0x00)
@@ -39,17 +41,16 @@
 #define GATT_CHARACTERISTIC_PROPERTIES_AUTHENTICATED_SIGNED_WRITES_MASK  (0x40)
 #define GATT_CHARACTERISTIC_PROPERTIES_EXTENDED_PROPERTIES_MASK  (0x80)
 
-#define GATT_SERVER_KEY_CHARACTERISTIC_MAX_NUM  (16)
+// Client Characteristic Configuration
+#define GATT_CCCD_NOTIFICATION  (0x1)
+#define GATT_CCCD_NOTIFICATION_MASK  (0x1)
+#define GATT_CCCD_INDICATION  (0x2)
+#define GATT_CCCD_INDICATION_MASK  (0x2)
 
-typedef void (*gatt_server_characteristic_value_written_cb_t)(uint8_t *value, uint8_t value_len, void *param);
+#define GATT_ATTRIBUTE_INFORMATION_SIZE  (32)
+#define GATT_CCCD_INFORMATION_MAX_NUM  (32)
 
-typedef struct gatt_server_key_characteristic_s {
-    uint8_t written;  // true: characteristic被写啦  false: characteristic未被写
-    uint16_t characteristic_value_handle;
-    uint16_t cccd_handle;
-    gatt_server_characteristic_value_written_cb_t cb;
-    void *param;
-} __attribute__((packed)) gatt_server_key_characteristic_t;
+typedef void (*gatt_characteristic_value_updated_cb_t)(gap_handle_t gap_handle, uint16_t Attribute_Handle, uint8_t *value, uint16_t value_len, void *original_param, uint8_t by_local);
 
 typedef struct gatt_service_definition_value_s {
     uuid16_t Service_UUID;
@@ -108,33 +109,6 @@ typedef struct gatt_characteristic_presentation_format_value_s {
 
 typedef uint16_t gatt_characteristic_aggregate_format_vuale_tuple_t;
 
-typedef struct gatt_server_context_s {
-    uint8_t att_context_handle;
-    uint8_t gap_role_handle;
-    gap_events_handler_node_t gap_events_handler_node;
-    att_msg_node_t att_msg;
-    gatt_server_key_characteristic_t *characteristic_in_handle;
-    att_can_send_notification_node_t *notification_node;
-    uint8_t characteristics_num;
-    gatt_server_key_characteristic_t characteristics[GATT_SERVER_KEY_CHARACTERISTIC_MAX_NUM];
-    // DEFINED GENERIC ATTRIBUTE PROFILE SERVICE
-    gatt_service_definition_value_t server_definition;
-    // Service Changed declaration
-    gatt_characteristic_declaration_value_t service_changed_declaration;
-    uint16_t service_changed_handle;
-    service_change_value_t service_changed;
-    gatt_client_characteristic_configuration_value_t sevice_change_ccc;
-    // Client Supported Features declaration
-    gatt_characteristic_declaration_value_t client_supported_features_declaration;
-    client_supported_features_value_t client_supported_features;
-    // Database Hash declaration
-    gatt_characteristic_declaration_value_t database_hash_declaration;
-    database_hash_value_t database_hash;
-    // Server Supported Features declaration
-    gatt_characteristic_declaration_value_t server_supported_features_declaration;
-    server_supported_features_value_t server_supported_features;
-} gatt_server_context_t;
-
 typedef struct gatt_include_definition_value_s {
     uuid16_t Included_Service_Attribute_Handle;
     uint16_t End_Group_Handle;
@@ -146,5 +120,37 @@ typedef struct gatt_characteristic_descriptor_param_s {
     uint8_t len;
     uint8_t *value_addr;
 } gatt_characteristic_descriptor_param_t;
+
+typedef struct gatt_attribute_information_item_s {
+    uuid_type_t uuid_type;
+    uuid_t uuid;
+    uint16_t attribute_handle;
+} gatt_attribute_information_item_t;
+
+typedef enum gatt_connection_state_s {
+    GATT_CONNECTION_STATE_CLOSED,
+    GATT_CONNECTION_STATE_OPENED,
+} gatt_connection_state_t;
+
+typedef struct gatt_connection_resource_s {
+    node_t *next;
+    gatt_connection_state_t state;
+    gap_handle_t gap_handle;
+    att_connection_resource_t att_connection_resource;
+    // The Attribute information that shall be cached by a client is the Attribute
+    // Handles of all server attributes and the GATT service characteristics values.
+    gatt_attribute_information_item_t attribute_information[GATT_ATTRIBUTE_INFORMATION_SIZE];  // Attribute caching
+    uint16_t attribute_information_num;
+    //  Each client has its own instantiation of the Client Characteristic Configuration. 
+    //  Reads of the Client Characteristic Configuration only shows the configuration for 
+    //  that client and writes only affect the configuration of that client.
+    uint8_t cccd_value[GATT_CCCD_INFORMATION_MAX_NUM];
+    uint8_t cccd_value_index_in_process;
+    uint8_t *cccd_value_in_process;
+    att_req_t client_att_req;  // 用于客户端读写远端
+    att_req_t server_att_req;  // 用于服务器Notification和Indication远端
+    node_t *req_list;
+    gatt_req_t *req_in_process;
+} gatt_connection_resource_t;
 
 #endif  // _GATT_COMMON_H

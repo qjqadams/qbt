@@ -7,7 +7,7 @@
 
 typedef struct l2cap_context_s {
     uint16_t acl_max_len;
-    uint8_t receive_buffer[L2CAP_LE_SIGNALING_MTU];
+    uint8_t receive_buffer[L2CAP_RECEIVE_BUFFER_SIZE];
     uint16_t last_dynamic_cid;
     hci_evt_handler_node_t hci_evt_handler_node;
     gap_evt_handler_node_t gap_evt_handler_node;

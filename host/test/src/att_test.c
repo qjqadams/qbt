@@ -28,8 +28,8 @@ static void gap_req_cb(void *original_param, gap_req_result_t *result)
 //     att_db_attribute_group_type_add(context->att_context_handle, UUID16_SECONDARY_SERVICE);
 //     att_db_attribute_group_type_add(context->att_context_handle, UUID16_CHARACTERISTIC);
 
-//     att_db_attribute_add(UUID16_PRIMARY_SERVICE, ATT_PERMISSIONS_READABLE, sizeof(test_sevice_uuid), (uint8_t *)test_sevice_uuid, false, NULL, NULL);
-//     att_db_attribute_add(UUID16_CHARACTERISTIC, ATT_PERMISSIONS_READABLE, , (uint8_t *)declaration_value, false, NULL, NULL);
+//     att_attribute_add(UUID16_PRIMARY_SERVICE, ATT_PERMISSIONS_READABLE, sizeof(test_sevice_uuid), (uint8_t *)test_sevice_uuid, false, NULL, NULL);
+//     att_attribute_add(UUID16_CHARACTERISTIC, ATT_PERMISSIONS_READABLE, , (uint8_t *)declaration_value, false, NULL, NULL);
 
 // }
 

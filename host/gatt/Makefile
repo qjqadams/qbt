@@ -9,4 +9,4 @@ INCLUDE_PATH := -I$(PROJ_PATH)/host/include \
 SUBDIR :=   
 
 SRC :=  gatt.c \
-		gatt_server.c
+		gatt_internal.c

@@ -21,18 +21,22 @@ typedef struct l2cap_req_send_param_s {
     uint16_t len;
 } l2cap_req_send_param_t;
 
-typedef union l2cap_req_param_u {
-    l2cap_req_send_param_t send;
-} l2cap_req_param_t;
-
 typedef struct l2cap_req_send_result_param_s {
     l2cap_channel_handle_t channel_handle;
 } l2cap_req_send_result_param_t;
 
+typedef union l2cap_req_param_u {
+    l2cap_req_send_param_t send;
+} l2cap_req_param_t;
+
+typedef struct l2cap_req_result_param_u {
+    l2cap_req_send_result_param_t send;
+} l2cap_req_result_param_t;
+
 typedef struct l2cap_req_result_s {
     l2cap_req_id_t id;
     l2cap_req_status_t status;
-    l2cap_req_send_result_param_t param;
+    l2cap_req_result_param_t param;
 } l2cap_req_result_t;
 
 typedef void (*l2cap_req_cb_t)(void *original_param, l2cap_req_result_t *result);

@@ -9,8 +9,8 @@ typedef struct att_attribute_s {
     uint16_t value_len;
     uint8_t *value;
     uint16_t max_variable_len;  // 0：固定长度  other：最大可变长度
-    att_attribute_update_cb_t update_cb;
-    void *cb_param;
+    att_attribute_updated_cb_t updated_cb;
+    void *original_param;
 } __attribute__((packed)) att_attribute_t;
 
 typedef struct att_db_info_u {
@@ -23,17 +23,18 @@ typedef struct att_db_info_u {
 typedef struct att_context_s {
     att_db_info_t att_db_info;
     node_t *resource_list;
-    node_t *req_list;
     node_t *evt_handler_list;
     // hci_evt_handler_node_t hci_evt_handler_node;
     // gap_evt_handler_node_t gap_evt_handler_node;
+    att_req_result_t req_result;
     att_evt_param_t evt_param;
 } att_context_t;
 
 extern att_context_t att_context;
 
 att_connection_resource_t *att_connection_resource_get(gap_handle_t gap_handle);
-void att_req_completed(att_bearer_t *bearer, att_pdu_t *pdu);
+att_connection_resource_t *att_connection_resource_get_by_bearer(att_bearer_t *bearer);
+void att_req_completed(att_bearer_t *bearer, att_req_result_t *result);
 void att_try_to_process_next_req(att_bearer_t *bearer);
 void att_l2cap_channel_connected_cb(void *original_param, uint16_t send_mtu, uint16_t receive_mtu);
 void att_l2cap_channel_received_cb(void *original_param, uint8_t *data, uint16_t data_len);

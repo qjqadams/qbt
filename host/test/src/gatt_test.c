@@ -7,62 +7,54 @@
 #include "l2cap_ui.h"
 #include "att_ui.h"
 #include "gatt_ui.h"
+#include "gatt_ui.h"
 
-// gap
-static gap_events_handler_node_t gap_events_handler_node = {0};
-static gap_peripheral_context_t peripheral_context = {0};
-static uint8_t peripheral_handle = 0;
-static gap_msg_node_t gap_msg_node = {0};
-// att
-static att_context_t att_context = {0};
-static uint8_t att_context_handle = 0;
-// gatt
-static gatt_server_context_t gatt_server_context = {0};
-uint8_t gatt_server_handle = 0;
+static gap_peripheral_context_t gap_peripheral_context = {0};
+static gap_handle_t peripheral_handle = NULL;
+static gap_req_node_t gap_req_node = {0};
+static gatt_connection_resource_t gatt_connection_resource = {0};
 
-static void gap_msg_cb(void *cb_param, gap_msg_result_t *result)
+static void gap_req_cb(void *original_param, gap_req_result_t *result)
 {
-    gap_msg_id_t msg_id = (gap_msg_id_t)(uintptr_t)cb_param;
-
-    if(msg_id == GAP_MSG_PERIPHERAL_MODES_ENTER) {
-        DBG_IPRINTF("GAP_MSG_PERIPHERAL_MODES_ENTER finished! status=0x%x\n", result->peripheral_modes_enter.status);
+    if(result->id == GAP_REQ_PERIPHERAL_MODES_ENTER) {
+        DBG_IPRINTF("GAP_REQ_PERIPHERAL_MODES_ENTER status=0x%x\n", result->status);
+    }
+    else if(result->id == GAP_REQ_PERIPHERAL_MODES_EXIT) {
+        DBG_IPRINTF("GAP_REQ_PERIPHERAL_MODES_EXIT status=0x%x\n", result->status);
     }
 }
 
-static void gap_events_handle(gap_event_id_t event_id, void *param, void *original_param)
-{
-    if(event_id == GAP_EVT_OPENED) {
-        DBG_IPRINTF("GAP_EVT_OPENED\n");
-        gap_msg_node.id = GAP_MSG_PERIPHERAL_MODES_ENTER;
-        gap_msg_node.param.peripheral_modes_enter.Device_Name = (uint8_t *)"qjq_bt";
-        gap_msg_node.param.peripheral_modes_enter.peripheral_modes.bonding_mode = GAP_BONDABLE_MODE;
-        gap_msg_node.param.peripheral_modes_enter.peripheral_modes.discovery_mode = GAP_GENERAL_DISCOVERABLE_MODE;
-        gap_msg_node.param.peripheral_modes_enter.peripheral_modes.connection_mode = GAP_UNDIRECTED_CONNECTABLE_MODE;
-        gap_msg_node.param.peripheral_modes_enter.generation_mode = GAP_ADDRESS_GENERATION_MODE_PUBLIC;
-        gap_msg_node.cb = gap_msg_cb;
-        gap_msg_node.cb_param = (void *)(uintptr_t)GAP_MSG_PERIPHERAL_MODES_ENTER;
-        gap_msg_push(&gap_msg_node);
-    }
-    else if(event_id == GAP_EVT_PERIPHERAL_CONNECTED) {
-        DBG_IPRINTF("GAP_EVT_PERIPHERAL_CONNECTED\n");
-    }
-}
+// static void att_db_init(void)
+// {
+//     att_db_attribute_group_type_add(context->att_context_handle, UUID16_PRIMARY_SERVICE);
+//     att_db_attribute_group_type_add(context->att_context_handle, UUID16_SECONDARY_SERVICE);
+//     att_db_attribute_group_type_add(context->att_context_handle, UUID16_CHARACTERISTIC);
+
+//     att_attribute_add(UUID16_PRIMARY_SERVICE, ATT_PERMISSIONS_READABLE, sizeof(test_sevice_uuid), (uint8_t *)test_sevice_uuid, false, NULL, NULL);
+//     att_attribute_add(UUID16_CHARACTERISTIC, ATT_PERMISSIONS_READABLE, , (uint8_t *)declaration_value, false, NULL, NULL);
+
+// }
 
 void gatt_test(void)
 {
     hci_init(TRANSPORT_H4);
     gap_init();
-    gap_events_handler_node.original_param = NULL;
-    gap_events_handler_node.handle = gap_events_handle;
-    gap_events_handler_register(&gap_events_handler_node);
-    l2cap_init();
-    gatt_init();
-    // 角色关联
-    gap_peripheral_alloc(&peripheral_handle, &peripheral_context);
-    att_alloc(&att_context_handle, &att_context);
-    gatt_server_alloc(&gatt_server_handle, &gatt_server_context);
+    peripheral_handle = gap_peripheral_add(&gap_peripheral_context);
     gap_peripheral_init(peripheral_handle);
-    att_init(att_context_handle, peripheral_handle, GAP_ROLE_PERIPHERAL);
-    gatt_server_init(gatt_server_handle, att_context_handle);
-    DBG_IPRINTF("att_test finished!!!\n");
+    gap_req_node.id = GAP_REQ_PERIPHERAL_MODES_ENTER;
+    gap_req_node.param.peripheral_modes_enter.peripheral_handle = peripheral_handle;
+    gap_req_node.param.peripheral_modes_enter.peripheral_modes.bonding_mode = GAP_BONDABLE_MODE;
+    gap_req_node.param.peripheral_modes_enter.peripheral_modes.discovery_mode = GAP_GENERAL_DISCOVERABLE_MODE;
+    gap_req_node.param.peripheral_modes_enter.peripheral_modes.connection_mode = GAP_UNDIRECTED_CONNECTABLE_MODE;
+    gap_req_node.param.peripheral_modes_enter.generation_mode = GAP_ADDRESS_GENERATION_MODE_PUBLIC;
+    memcpy(gap_req_node.param.peripheral_modes_enter.Device_Name, "qjq", sizeof("qjq"));
+    gap_req_node.param.peripheral_modes_enter.Additional_Advertising_Data = NULL;
+    gap_req_node.param.peripheral_modes_enter.Additional_Advertising_Data_Len = 0;
+    gap_req_node.cb = gap_req_cb;
+    gap_req_node.original_param = NULL; 
+    gap_req(&gap_req_node);
+    l2cap_init();
+    att_init();
+    gatt_init();
+    gatt_connection_resource_add(&gatt_connection_resource, peripheral_handle);
 }

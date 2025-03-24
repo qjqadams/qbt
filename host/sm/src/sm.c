@@ -627,7 +627,7 @@ void sm_init(sm_init_param_t *param)
     uint8_t d_inv[2] = {0};
     uint8_t r_inv[2] = {0};
 
-    DBG_IPRINTF("sm_init start\r\n");
+    DBG_IPRINTF("sm_init start\n");
     byte_order_convert(sm_context.IR_Inv, param->IR, sizeof(sm_context.IR_Inv));
     byte_order_convert(sm_context.ER_Inv, param->IR, sizeof(sm_context.ER_Inv));
     // IRK = d1(IR, 1, 0)

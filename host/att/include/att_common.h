@@ -24,6 +24,9 @@
 #define ATT_PERMISSIONS_AUTHENTICATION_MASK  (0x8)
 #define ATT_PERMISSIONS_AUTHORIZATION_MASK  (0X10)
 
+#define ATT_ATTRIBUTE_HANDLE_MIN  (0x0001)
+#define ATT_ATTRIBUTE_HANDLE_MAX  (0xFFFF)
+
 #define ATT_MTU_DEFAULT  (23)
 #define ATT_CHANNEL_MTU  (255)
 #define EATT_BEARER_NUM  (4)
@@ -31,7 +34,7 @@
 #define ATT_ATTRIBUTE_MAX_HANDLE  (256)
 #define ATT_GROUP_TYPE_MAX_NUM  (8)
 
-typedef void (*att_attribute_update_cb_t)(uint16_t Attribute_Handle, void *param);
+typedef void (*att_attribute_updated_cb_t)(gap_handle_t gap_handle, uint16_t Attribute_Handle, uint8_t *value, uint16_t value_len, void *original_param, uint8_t by_local);
 
 typedef enum att_bearer_type_e {
     ATT_BEARER_ENHANCED,
