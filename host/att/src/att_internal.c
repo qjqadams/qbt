@@ -44,6 +44,7 @@ void att_req_completed(att_bearer_t *bearer, att_req_result_t *result)
     remove_node_form_list(&bearer->req_list, (node_t *)bearer->req_in_process);
     bearer->req_in_process = NULL;
     if(req_in_process->cb) {
+        result->id = req_in_process->id;
         req_in_process->cb(req_in_process->original_param, result);
     }
     att_try_to_process_next_req(bearer);
@@ -167,6 +168,72 @@ void att_try_to_process_next_req(att_bearer_t *bearer)
                     bearer->client_l2cap_req_node.cb = NULL;
                     bearer->client_l2cap_req_node.original_param = NULL;
                     DBG_IPRINTF("att_try_to_process_next_req: ATT_REQ_READ_BY_GROUP_TYPE_REQ\n");
+                    l2cap_req(&bearer->client_l2cap_req_node);
+                }
+            }
+            else if(req->id == ATT_REQ_READ_BY_TYPE_REQ) {
+                if(bearer->server_state == ATT_SERVER_OPENED) {
+                    req_valid = true;  // 请求有效退出while
+                    bearer->req_in_process = req;
+                    // send att pdu
+                    send_pdu = (att_pdu_t *)bearer->server_send_buffer;
+                    send_pdu->Attribute_Opcode = ATT_READ_BY_TYPE_REQ_OPCODE;
+                    send_pdu_len += sizeof(send_pdu->Attribute_Opcode);
+                    send_pdu->parameters.read_by_type_req.Starting_Handle = req->param.read_by_type_req.Starting_Handle;
+                    send_pdu_len += sizeof(send_pdu->parameters.read_by_type_req.Starting_Handle);
+                    send_pdu->parameters.read_by_type_req.Ending_Handle = req->param.read_by_type_req.Ending_Handle;
+                    send_pdu_len += sizeof(send_pdu->parameters.read_by_type_req.Ending_Handle);
+                    *(uuid16_t *)send_pdu->parameters.read_by_type_req.Attribute_Type = req->param.read_by_type_req.Attribute_Type;
+                    send_pdu_len += sizeof(uuid16_t);
+                    bearer->client_l2cap_req_node.id = L2CAP_REQ_SEND;
+                    bearer->client_l2cap_req_node.param.send.channel_handle = bearer->channel_handle;
+                    bearer->client_l2cap_req_node.param.send.data = (uint8_t *)send_pdu;
+                    bearer->client_l2cap_req_node.param.send.len = send_pdu_len;
+                    bearer->client_l2cap_req_node.cb = NULL;
+                    bearer->client_l2cap_req_node.original_param = NULL;
+                    DBG_IPRINTF("att_try_to_process_next_req: ATT_REQ_READ_BY_TYPE_REQ\n");
+                    l2cap_req(&bearer->client_l2cap_req_node);
+                }
+            }
+            else if(req->id == ATT_REQ_READ_REQ) {
+                if(bearer->server_state == ATT_SERVER_OPENED) {
+                    req_valid = true;  // 请求有效退出while
+                    bearer->req_in_process = req;
+                    // send att pdu
+                    send_pdu = (att_pdu_t *)bearer->server_send_buffer;
+                    send_pdu->Attribute_Opcode = ATT_READ_REQ_OPCODE;
+                    send_pdu_len += sizeof(send_pdu->Attribute_Opcode);
+                    send_pdu->parameters.att_read_req.Attribute_Handle = req->param.read_req.Attribute_Handle;
+                    send_pdu_len += sizeof(send_pdu->parameters.att_read_req.Attribute_Handle);
+                    bearer->client_l2cap_req_node.id = L2CAP_REQ_SEND;
+                    bearer->client_l2cap_req_node.param.send.channel_handle = bearer->channel_handle;
+                    bearer->client_l2cap_req_node.param.send.data = (uint8_t *)send_pdu;
+                    bearer->client_l2cap_req_node.param.send.len = send_pdu_len;
+                    bearer->client_l2cap_req_node.cb = NULL;
+                    bearer->client_l2cap_req_node.original_param = NULL;
+                    DBG_IPRINTF("att_try_to_process_next_req: ATT_REQ_READ_REQ\n");
+                    l2cap_req(&bearer->client_l2cap_req_node);
+                }
+            }
+            else if(req->id == ATT_REQ_FIND_INFORMATION_REQ) {
+                if(bearer->server_state == ATT_SERVER_OPENED) {
+                    req_valid = true;  // 请求有效退出while
+                    bearer->req_in_process = req;
+                    // send att pdu
+                    send_pdu = (att_pdu_t *)bearer->server_send_buffer;
+                    send_pdu->Attribute_Opcode = ATT_FIND_INFORMATION_REQ_OPCODE;
+                    send_pdu_len += sizeof(send_pdu->Attribute_Opcode);
+                    send_pdu->parameters.find_information_req.Starting_Handle = req->param.find_information_req.Starting_Handle;
+                    send_pdu_len += sizeof(send_pdu->parameters.find_information_req.Starting_Handle);
+                    send_pdu->parameters.find_information_req.Ending_Handle = req->param.find_information_req.Ending_Handle;
+                    send_pdu_len += sizeof(send_pdu->parameters.find_information_req.Ending_Handle);
+                    bearer->client_l2cap_req_node.id = L2CAP_REQ_SEND;
+                    bearer->client_l2cap_req_node.param.send.channel_handle = bearer->channel_handle;
+                    bearer->client_l2cap_req_node.param.send.data = (uint8_t *)send_pdu;
+                    bearer->client_l2cap_req_node.param.send.len = send_pdu_len;
+                    bearer->client_l2cap_req_node.cb = NULL;
+                    bearer->client_l2cap_req_node.original_param = NULL;
+                    DBG_IPRINTF("att_try_to_process_next_req: ATT_REQ_FIND_INFORMATION_REQ\n");
                     l2cap_req(&bearer->client_l2cap_req_node);
                 }
             }
@@ -683,12 +750,36 @@ void att_l2cap_channel_received_cb(void *original_param, uint8_t *data, uint16_t
         att_context.req_result.status = ATT_REQ_STATUS_SUCCEEDED;
         att_req_completed(bearer, &att_context.req_result);
     }
-    else if(received_pdu->Attribute_Opcode == ATT_READ_BY_GROUP_TYPE_RSP_OPCODE) {
+    else if((received_pdu->Attribute_Opcode == ATT_READ_BY_GROUP_TYPE_RSP_OPCODE) || ((received_pdu->Attribute_Opcode == ATT_ERROR_RSP_OPCODE) && (received_pdu->parameters.error_rsp.Request_Opcode_In_Error == ATT_READ_BY_GROUP_TYPE_REQ_OPCODE))) {
         att_connection_resource_t *resource = att_connection_resource_get_by_bearer(bearer);
-        att_context.req_result.id = ATT_REQ_READ_BY_GROUP_TYPE_REQ;
         att_context.req_result.param.read_by_group_type_req.gap_handle = resource->gap_handle;
         att_context.req_result.param.read_by_group_type_req.att_pdu = received_pdu;
         att_context.req_result.param.read_by_group_type_req.pdu_len = received_pdu_len;
+        att_context.req_result.status = ATT_REQ_STATUS_SUCCEEDED;
+        att_req_completed(bearer, &att_context.req_result);
+    }
+    else if((received_pdu->Attribute_Opcode == ATT_READ_BY_TYPE_RSP_OPCODE) || ((received_pdu->Attribute_Opcode == ATT_ERROR_RSP_OPCODE) && (received_pdu->parameters.error_rsp.Request_Opcode_In_Error == ATT_READ_BY_TYPE_REQ_OPCODE))) {
+        att_connection_resource_t *resource = att_connection_resource_get_by_bearer(bearer);
+        att_context.req_result.param.read_by_type_req.gap_handle = resource->gap_handle;
+        att_context.req_result.param.read_by_type_req.att_pdu = received_pdu;
+        att_context.req_result.param.read_by_type_req.pdu_len = received_pdu_len;
+        att_context.req_result.status = ATT_REQ_STATUS_SUCCEEDED;
+        DBG_IPRINTF("ATT_REQ_READ_BY_TYPE_REQ Attribute_Opcode=0x%x\n", received_pdu->Attribute_Opcode);
+        att_req_completed(bearer, &att_context.req_result);
+    }
+    else if((received_pdu->Attribute_Opcode == ATT_READ_RSP_OPCODE) || ((received_pdu->Attribute_Opcode == ATT_ERROR_RSP_OPCODE) && (received_pdu->parameters.error_rsp.Request_Opcode_In_Error == ATT_READ_REQ_OPCODE))) {
+        att_connection_resource_t *resource = att_connection_resource_get_by_bearer(bearer);
+        att_context.req_result.param.read_req.gap_handle = resource->gap_handle;
+        att_context.req_result.param.read_req.att_pdu = received_pdu;
+        att_context.req_result.param.read_req.pdu_len = received_pdu_len;
+        att_context.req_result.status = ATT_REQ_STATUS_SUCCEEDED;
+        att_req_completed(bearer, &att_context.req_result);
+    }
+    else if((received_pdu->Attribute_Opcode == ATT_FIND_INFORMATION_RSP_OPCODE)|| ((received_pdu->Attribute_Opcode == ATT_ERROR_RSP_OPCODE) && (received_pdu->parameters.error_rsp.Request_Opcode_In_Error == ATT_FIND_INFORMATION_REQ_OPCODE))) {
+        att_connection_resource_t *resource = att_connection_resource_get_by_bearer(bearer);
+        att_context.req_result.param.find_information_req.gap_handle = resource->gap_handle;
+        att_context.req_result.param.find_information_req.att_pdu = received_pdu;
+        att_context.req_result.param.find_information_req.pdu_len = received_pdu_len;
         att_context.req_result.status = ATT_REQ_STATUS_SUCCEEDED;
         att_req_completed(bearer, &att_context.req_result);
     }

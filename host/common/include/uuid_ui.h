@@ -11,7 +11,7 @@ typedef enum uuid_type_e {
 
 typedef union uuid_u {
     uuid16_t uuid16;
-    uuid128_t uuid128_t;
+    uuid128_t uuid128;
 } uuid_t;
 
 #endif  // _UUID_UI_H

@@ -57,6 +57,8 @@ typedef struct gatt_context_s {
     gatt_key_characteristic_t key_characteristic[GATT_KEY_CHARACTERISTIC_MAX_NUM];
     uint8_t key_characteristic_num;
     node_t *resource_list;
+    node_t *evt_handler_list;
+    gatt_evt_param_t evt_param;
     att_evt_handler_node_t att_evt_handler;
 } gatt_context_t;
 
@@ -70,5 +72,6 @@ void gatt_key_characteristic_add(uint16_t characteristic_value_handle, gatt_char
 gatt_connection_resource_t *gatt_connection_resource_get(gap_handle_t gap_handle);
 void gatt_try_to_process_next_req(gatt_connection_resource_t *resource);
 void gatt_gatt_characteristic_value_updated_cb(gap_handle_t gap_handle, uint16_t Attribute_Handle, uint8_t *value, uint16_t value_len, void *original_param, uint8_t by_local);
+void gatt_call_evt_handler(gatt_evt_id_t evt_id, gatt_evt_param_t *evt_param);
 
 #endif  // _GATT_INTERNAL_H_

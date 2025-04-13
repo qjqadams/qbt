@@ -13,6 +13,7 @@ static gap_peripheral_context_t gap_peripheral_context = {0};
 static gap_handle_t peripheral_handle = NULL;
 static gap_req_node_t gap_req_node = {0};
 static gatt_connection_resource_t gatt_connection_resource = {0};
+static gatt_evt_handler_node_t gatt_evt_handler_node = {0};
 
 static void gap_req_cb(void *original_param, gap_req_result_t *result)
 {
@@ -24,16 +25,12 @@ static void gap_req_cb(void *original_param, gap_req_result_t *result)
     }
 }
 
-// static void att_db_init(void)
-// {
-//     att_db_attribute_group_type_add(context->att_context_handle, UUID16_PRIMARY_SERVICE);
-//     att_db_attribute_group_type_add(context->att_context_handle, UUID16_SECONDARY_SERVICE);
-//     att_db_attribute_group_type_add(context->att_context_handle, UUID16_CHARACTERISTIC);
-
-//     att_attribute_add(UUID16_PRIMARY_SERVICE, ATT_PERMISSIONS_READABLE, sizeof(test_sevice_uuid), (uint8_t *)test_sevice_uuid, false, NULL, NULL);
-//     att_attribute_add(UUID16_CHARACTERISTIC, ATT_PERMISSIONS_READABLE, , (uint8_t *)declaration_value, false, NULL, NULL);
-
-// }
+static void gatt_evt_handle(gatt_evt_id_t evt_id, gatt_evt_param_t *evt_param, void *original_param)
+{
+    if(evt_id == GATT_EVT_OPENED) {
+        DBG_IPRINTF("GATT_EVT_OPENED: gap_handle=0x%x\n", evt_param->opened.gap_handle);
+    }
+}
 
 void gatt_test(void)
 {
@@ -57,4 +54,7 @@ void gatt_test(void)
     att_init();
     gatt_init();
     gatt_connection_resource_add(&gatt_connection_resource, peripheral_handle);
+    gatt_evt_handler_node.handle = gatt_evt_handle;
+    gatt_evt_handler_node.original_param = NULL;
+    gatt_evt_handler_register(&gatt_evt_handler_node);
 }

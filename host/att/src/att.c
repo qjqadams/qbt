@@ -9,6 +9,7 @@
 
 void att_connection_resource_add(att_connection_resource_t *resource, gap_handle_t gap_handle)
 {
+    memset(resource, 0, sizeof(att_connection_resource_t));
     resource->gap_handle = gap_handle;
     resource->bearer.bearer_type = ATT_BEARER_UNENHANCED;
     resource->bearer.channel_handle = l2cap_fixed_channel_add(&resource->bearer.channel, gap_handle, L2CAP_CID_LE_ATTRIBUTE_PROTOCOL

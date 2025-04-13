@@ -65,6 +65,7 @@ uint16_t gatt_characteristic_definition(gatt_characteristic_declaration_value_t 
 
 void gatt_connection_resource_add(gatt_connection_resource_t *resource, gap_handle_t gap_handle)
 {
+    memset(resource, 0, sizeof(gatt_connection_resource_t));
     resource->gap_handle = gap_handle;
     att_connection_resource_add(&resource->att_connection_resource, gap_handle);
     add_node_to_tail(&gatt_context.resource_list, (node_t *)resource);
@@ -157,6 +158,16 @@ void gatt_service_add(void)
         NULL, NULL,
         GATT_DESCRIPTOR_TYPE_NULL, NULL
     );
+}
+
+void gatt_evt_handler_register(gatt_evt_handler_node_t *handler_node)
+{
+    add_node_to_tail(&gatt_context.evt_handler_list, (node_t *)handler_node);
+}
+
+void gatt_evt_handler_unregister(gatt_evt_handler_node_t *handler_node)
+{
+    remove_node_form_list(&gatt_context.evt_handler_list, (node_t *)handler_node);
 }
 
 void gatt_init(void)
