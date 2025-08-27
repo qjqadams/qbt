@@ -3,6 +3,8 @@
 
 #include "sm_common.h"
 
-void sm_init(sm_init_param_t *param);
+void sm_init(void);
+void sm_connection_resource_add(sm_connection_resource_t *resource, gap_handle_t gap_handle);
+// void sm_req(sm_req_t *req);
 
 #endif  // _SM_UI_H

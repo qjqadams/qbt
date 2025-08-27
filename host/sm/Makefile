@@ -8,4 +8,5 @@ INCLUDE_PATH := -I$(PROJ_PATH)/host/include \
 
 SUBDIR :=   
 
-SRC :=  sm.c
+SRC :=  sm.c \
+		sm_internal.c

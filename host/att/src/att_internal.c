@@ -248,23 +248,23 @@ void att_l2cap_channel_connected_cb(void *original_param, uint16_t send_mtu, uin
 
     if(bearer->bearer_type == ATT_BEARER_UNENHANCED) {
         // UNENHANCED BEARER需要MTU Exchange
-        att_pdu_t *send_pdu = (att_pdu_t *)bearer->client_send_buffer;
-        bearer->send_mtu = send_mtu;
-        bearer->receive_mtu = receive_mtu;
-        bearer->mtu = ATT_MTU_DEFAULT;
-        bearer->server_state = ATT_SERVER_OPENED;
-        bearer->client_state = ATT_SERVER_OPENED;
-        // 发送MTU Exxhange req
-        send_pdu->Attribute_Opcode = ATT_EXCHANGE_MTU_REQ_OPCODE;
-        send_pdu->parameters.exchange_mtu_req.Client_Rx_MTU = send_mtu > receive_mtu ? receive_mtu : send_mtu;
-        bearer->client_l2cap_req_node.id = L2CAP_REQ_SEND;
-        bearer->client_l2cap_req_node.param.send.channel_handle = bearer->channel_handle;
-        bearer->client_l2cap_req_node.param.send.data = (uint8_t *)send_pdu;
-        bearer->client_l2cap_req_node.param.send.len = sizeof(send_pdu->Attribute_Opcode) + sizeof(send_pdu->parameters.exchange_mtu_req);
-        bearer->client_l2cap_req_node.cb = NULL;
-        bearer->client_l2cap_req_node.original_param = NULL;
-        bearer->client_state = ATT_CLIENT_STATE_TRANSACTION_ONGOING;
-        l2cap_req(&bearer->client_l2cap_req_node);
+        // att_pdu_t *send_pdu = (att_pdu_t *)bearer->client_send_buffer;
+        // bearer->send_mtu = send_mtu;
+        // bearer->receive_mtu = receive_mtu;
+        // bearer->mtu = ATT_MTU_DEFAULT;
+        // bearer->server_state = ATT_SERVER_OPENED;
+        // bearer->client_state = ATT_SERVER_OPENED;
+        // // 发送MTU Exxhange req
+        // send_pdu->Attribute_Opcode = ATT_EXCHANGE_MTU_REQ_OPCODE;
+        // send_pdu->parameters.exchange_mtu_req.Client_Rx_MTU = send_mtu > receive_mtu ? receive_mtu : send_mtu;
+        // bearer->client_l2cap_req_node.id = L2CAP_REQ_SEND;
+        // bearer->client_l2cap_req_node.param.send.channel_handle = bearer->channel_handle;
+        // bearer->client_l2cap_req_node.param.send.data = (uint8_t *)send_pdu;
+        // bearer->client_l2cap_req_node.param.send.len = sizeof(send_pdu->Attribute_Opcode) + sizeof(send_pdu->parameters.exchange_mtu_req);
+        // bearer->client_l2cap_req_node.cb = NULL;
+        // bearer->client_l2cap_req_node.original_param = NULL;
+        // bearer->client_state = ATT_CLIENT_STATE_TRANSACTION_ONGOING;
+        // l2cap_req(&bearer->client_l2cap_req_node);
     }
     else {
         bearer->mtu = send_mtu > receive_mtu ? receive_mtu : send_mtu;

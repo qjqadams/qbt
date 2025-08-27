@@ -3,6 +3,24 @@
 
 #include <stdint.h>
 
+// AuthReq
+#define SM_AUTHREQ_FLAG_BONDING  (0x01 << 0)
+#define SM_AUTHREQ_FLAG_MITM  (0x01 << 2)
+#define SM_AUTHREQ_FLAG_SC  (0x01 << 3)
+#define SM_AUTHREQ_FLAG_KEYPRESS  (0x01 << 4)
+#define SM_AUTHREQ_FLAG_CT2  (0x01 << 5)
+#define SM_AUTHREQ_FLAG_BONDING_MASK  (0x03 << 0)
+#define SM_AUTHREQ_FLAG_MITM_MASK  (0x01 << 2)
+#define SM_AUTHREQ_FLAG_SC_MASK  (0x01 << 3)
+#define SM_AUTHREQ_FLAG_KEYPRESS_MASK  (0x01 << 4)
+#define SM_AUTHREQ_FLAG_CT2_MASK  (0x01 << 5)
+
+// Key_Distribution
+#define SM_KEY_DISTRIBUTION_FLAG_ENCKEY  (0x01 << 0)
+#define SM_KEY_DISTRIBUTION_FLAG_IDKEY  (0x01 << 1)
+#define SM_KEY_DISTRIBUTION_FLAG_SIGNKEY  (0x01 << 2)
+#define SM_KEY_DISTRIBUTION_FLAG_LINKKEY  (0x01 << 3)
+
 // PAIRING METHODS
 typedef enum sm_cmd_code_e {
     SM_PAIRING_REQUEST_CODE = 0x01,
@@ -23,8 +41,16 @@ typedef enum sm_cmd_code_e {
 } sm_cmd_code_t;
 
 // SM_PAIRING_REQUEST_CODE  (0x01)
+typedef enum sm_io_capability_e {
+    SM_IO_CAPABILITY_DISPLAY_ONLY,
+    SM_IO_CAPABILITY_DISPLAY_YES_NO,
+    SM_IO_CAPABILITY_KEYBOARD_ONLY,
+    SM_IO_CAPABILITY_NO_INPUT_NO_OUTPUT,
+    SM_IO_CAPABILITY_KEYBOARD_DISPLAY,
+} sm_io_capability_t;
+
 typedef struct sm_pairing_request_parameter_s {
-    uint8_t IO_Capability;
+    uint8_t IO_Capability;  //sm_io_capability_t
     uint8_t OOB_data_flag;
     uint8_t AuthReq;
     uint8_t Maximum_Encryption_Key_Size;

@@ -8,7 +8,7 @@ NM := $(CROSS_COMPILE)nm
 STRIP := $(CROSS_COMPILE)strip
 OBJCOPY := $(CROSS_COMPILE)objcopy
 OBJDUMP := $(CROSS_COMPILE)objdump
-CFLAGS := -Wall -O0 -g -Werror -std=c99 -fno-common -ffunction-sections -fdata-sections
+CFLAGS := -Wall -O0 -g -Werror -std=c11 -fno-common -ffunction-sections -fdata-sections
 LDFLAGS :=
 # LDFLAGS += --verbose
 # CFLAGS += -m32

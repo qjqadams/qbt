@@ -565,19 +565,19 @@ void gatt_client_att_req_cb(void *original_param, att_req_result_t *result)
 void gatt_att_evt_handle(att_evt_id_t evt_id, att_evt_param_t *evt_param, void *original_param)
 {
     if(evt_id == ATT_EVT_OPENED) {
-        gatt_connection_resource_t *resource = NULL;
-        resource = gatt_connection_resource_get(evt_param->opened.gap_handle);
-        resource->caching_service_num = 0;
-        // 开始搜索所有Service
-        resource->client_att_req.id = ATT_REQ_READ_BY_GROUP_TYPE_REQ;
-        resource->client_att_req.param.read_by_group_type_req.gap_handle = evt_param->opened.gap_handle;
-        resource->client_att_req.param.read_by_group_type_req.Starting_Handle = ATT_ATTRIBUTE_HANDLE_MIN;
-        resource->client_att_req.param.read_by_group_type_req.Ending_Handle = ATT_ATTRIBUTE_HANDLE_MAX;
-        resource->client_att_req.param.read_by_group_type_req.Attribute_Group_Type = UUID16_PRIMARY_SERVICE;
-        resource->client_att_req.cb = gatt_client_att_req_cb;
-        resource->client_att_req.original_param = resource;
-        resource->state = GATT_CONNECTION_STATE_SERVICES_DISCOVER;
-        att_req(&resource->client_att_req);
+        // gatt_connection_resource_t *resource = NULL;
+        // resource = gatt_connection_resource_get(evt_param->opened.gap_handle);
+        // resource->caching_service_num = 0;
+        // // 开始搜索所有Service
+        // resource->client_att_req.id = ATT_REQ_READ_BY_GROUP_TYPE_REQ;
+        // resource->client_att_req.param.read_by_group_type_req.gap_handle = evt_param->opened.gap_handle;
+        // resource->client_att_req.param.read_by_group_type_req.Starting_Handle = ATT_ATTRIBUTE_HANDLE_MIN;
+        // resource->client_att_req.param.read_by_group_type_req.Ending_Handle = ATT_ATTRIBUTE_HANDLE_MAX;
+        // resource->client_att_req.param.read_by_group_type_req.Attribute_Group_Type = UUID16_PRIMARY_SERVICE;
+        // resource->client_att_req.cb = gatt_client_att_req_cb;
+        // resource->client_att_req.original_param = resource;
+        // resource->state = GATT_CONNECTION_STATE_SERVICES_DISCOVER;
+        // att_req(&resource->client_att_req);
     }
 }
 

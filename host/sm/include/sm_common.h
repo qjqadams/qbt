@@ -2,32 +2,48 @@
 #define _SM_COMMON_H
 
 #include <stdint.h>
+#include <string.h>
+#include "l2cap_ui.h"
+// #include "sm_req.h"
+#include "sm_events.h"
+#include "sm_cmd.h"
 
-// AuthReq
-#define SM_AUTHREQ_FLAG_BONDING  (0x01 << 0)
-#define SM_AUTHREQ_FLAG_MITM  (0x01 << 2)
-#define SM_AUTHREQ_FLAG_SC  (0x01 << 3)
-#define SM_AUTHREQ_FLAG_KEYPRESS  (0x01 << 4)
-#define SM_AUTHREQ_FLAG_CT2  (0x01 << 5)
-#define SM_AUTHREQ_FLAG_BONDING_MASK  (0x03 << 0)
-#define SM_AUTHREQ_FLAG_MITM_MASK  (0x01 << 2)
-#define SM_AUTHREQ_FLAG_SC_MASK  (0x01 << 3)
-#define SM_AUTHREQ_FLAG_KEYPRESS_MASK  (0x01 << 4)
-#define SM_AUTHREQ_FLAG_CT2_MASK  (0x01 << 5)
+#define SM_CHANNEL_MTU  (65)  // LE Secure Connections is supported
 
-// Key_Distribution
-#define SM_KEY_DISTRIBUTION_FLAG_ENCKEY  (0x01 << 0)
-#define SM_KEY_DISTRIBUTION_FLAG_IDKEY  (0x01 << 1)
-#define SM_KEY_DISTRIBUTION_FLAG_SIGNKEY  (0x01 << 2)
-#define SM_KEY_DISTRIBUTION_FLAG_LINKKEY  (0x01 << 3)
+typedef enum sm_role_e {
+    SM_ROLE_NULL,
+    SM_ROLE_INITIATOR,
+    SM_ROLE_RESPONDER,
+} sm_role_t;
 
-typedef enum sm_io_capability_e {
-    SM_IO_CAPABILITY_DISPLAY_ONLY,
-    SM_IO_CAPABILITY_DISPLAY_YES_NO,
-    SM_IO_CAPABILITY_KEYBOARD_ONLY,
-    SM_IO_CAPABILITY_NO_INPUT_NO_OUTPUT,
-    SM_IO_CAPABILITY_KEYBOARD_DISPLAY,
-} sm_io_capability_t;
+typedef enum sm_connection_state_s {
+    SM_CONNECTION_STATE_CLOSED,
+    SM_CONNECTION_STATE_OPENED,
+    SM_CONNECTION_STATE_PAIRING_FEATURE_EXCHANGE,
+    SM_CONNECTION_STATE_AUTHENTICATING_AND_ENCRYPTING,
+    SM_CONNECTION_STATE_TRANSPORT_SPECIFIC_KEY_DISTRIBUTION,
+    SM_CONNECTION_STATE_SECURITY_ESTABLISHED,
+    SM_CONNECTION_STATE_SECURITY_RE_ESTABLISHED,
+} sm_connection_state_t;
+
+typedef struct sm_connection_state_authenticating_and_encrypting_s {
+    uint8_t waiting_send_code;
+} sm_connection_state_authenticating_and_encrypting_t;
+
+typedef struct sm_connection_state_transport_specific_key_distribution_s {
+    uint8_t waiting_send_code;
+} sm_connection_state_transport_specific_key_distribution_t;
+
+
+typedef union sm_connection_state_context_u {
+    sm_connection_state_authenticating_and_encrypting_t authenticating_and_encrypting;
+    sm_connection_state_transport_specific_key_distribution_t transport_specific_key_distribution;
+} sm_connection_state_context_t;
+
+typedef enum sm_pairing_mode_e {
+    SM_PAIRING_MODE_LEGACY, // LE legacy pairing
+    SM_PAIRING_MODE_SC,  // LE Secure Connections pairing
+} sm_pairing_mode_t;
 
 typedef enum sm_key_generation_method_e {
     SM_KEY_GENERATION_METHOD_JUST_WORKS,
@@ -36,16 +52,43 @@ typedef enum sm_key_generation_method_e {
     SM_KEY_GENERATION_METHOD_OUT_OF_BAND,
 } sm_key_generation_method_t;
 
-typedef struct sm_init_param_s {
+typedef struct sm_connection_resource_s {
+    node_t *next;
+    gap_handle_t gap_handle;
+    uint16_t Connection_Handle;
+    l2cap_channel_node_t channel;
+    l2cap_channel_handle_t channel_handle;
+    hci_cmd_send_node_t hci_cmd_send_node;
+
+    uint8_t send_buffer[SM_CHANNEL_MTU];
+    l2cap_req_node_t l2cap_req_node;
+    sm_connection_state_t state;
+    sm_connection_state_context_t state_context;
+    node_t *req_list;
+    uint8_t waiting_send_code;
+
+    sm_role_t role;
     uint8_t IR[16];
     uint8_t ER[16];
-    sm_io_capability_t IO_Capability;
-    uint8_t AuthReq;
-    uint8_t Maximum_Encryption_Key_Size;
-    uint8_t Initiator_Key_Distribution;
-    uint8_t Responder_Key_Distribution;
-    uint8_t Local_Random_BD_ADDR[6];  // random device address
-    uint8_t Own_Address_Type;
-} sm_init_param_t;
+    uint8_t initiator_address_type;
+    uint8_t initiator_address[6];
+    uint8_t responder_address_type;
+    uint8_t responder_address[6];
+    sm_pairing_request_parameter_t initiator_feature;
+    sm_pairing_response_parameter_t responder_feature;
+    sm_pairing_mode_t pairing_mode;
+    sm_key_generation_method_t key_generation_method;
+    uint8_t DIV_Inv[16];
+    uint8_t CSRK_Inv[16];
+    uint8_t Remote_Public_Key_Inv[64];
+    uint8_t Nb_Inv[16];
+    uint8_t Cb_Inv[16];
+    uint8_t Na_Inv[16];
+    uint8_t DHKey_Inv[32];
+    uint8_t MacKey_Inv[16];
+    uint8_t LTK_Inv[16];
+    uint8_t Local_Eb_Inv[16];
+
+} sm_connection_resource_t;
 
 #endif  // _SM_COMMON_H

@@ -32,6 +32,7 @@ static void gap_hci_evt_handle(hci_evt_id_t event_id, hci_evt_param_t *events_pa
                             if(gap_context.tmp_data.HCI_LE_Connection_Complete.Status == BT_ERROR_CODE_SUCCESS) {
                                 peripheral_context->state = GAP_PERIPHERAL_STATE_CONNECTED;
                                 peripheral_context->Connection_Handle = gap_context.tmp_data.HCI_LE_Connection_Complete.Connection_Handle;
+                                DBG_IPRINTF("Connection_Handle=0x%x\r\n", peripheral_context->Connection_Handle);
                                 peripheral_context->local_device_address_type = 0;  // Public Device Address
                                 memcpy(peripheral_context->local_device_address, gap_context.public_device_address, sizeof(gap_context.public_device_address));
                                 peripheral_context->peer_device_address_type = gap_context.tmp_data.HCI_LE_Connection_Complete.Peer_Address_Type;

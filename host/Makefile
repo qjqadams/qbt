@@ -6,8 +6,8 @@ SUBDIR :=   common \
 			l2cap \
 			att \
 			gatt \
+			sm \
 			test
-			# sm \
 			# test \
 
 
