@@ -1,3 +1,4 @@
+#include <time.h>
 #define DBG_LEVEL  (DBG_LEVEL_INFO)
 #include "sm_internal.h"
 #define DBG_LEVEL  (DBG_LEVEL_INFO)
@@ -9,8 +10,8 @@
 #define SM_INITIATOR_KEY_DISTRIBUTION_VALUE  (SM_KEY_DISTRIBUTION_FLAG_ENCKEY | SM_KEY_DISTRIBUTION_FLAG_IDKEY | SM_KEY_DISTRIBUTION_FLAG_SIGNKEY | SM_KEY_DISTRIBUTION_FLAG_LINKKEY)
 #define SM_RESPONDER_KEY_DISTRIBUTION_VALUE  (SM_KEY_DISTRIBUTION_FLAG_ENCKEY | SM_KEY_DISTRIBUTION_FLAG_IDKEY | SM_KEY_DISTRIBUTION_FLAG_SIGNKEY | SM_KEY_DISTRIBUTION_FLAG_LINKKEY)
 
-uint8_t SM_IR_Inv[16] = {"qjqadams123456IR"};
-uint8_t SM_ER_Inv[16] = {"qjqadams123456ER"};
+uint8_t SM_Local_IR_Inv[16] = {"qjqadams123456IR"};
+uint8_t SM_Local_ER_Inv[16] = {"qjqadams123456ER"};
 uint8_t SM_Local_IRK_Inv[16] = {0};
 uint8_t SM_Local_Private_Key_Inv[32] = {"qjqadams12345671234567PrivateKey"};
 uint8_t SM_Local_Public_Key_Inv[64] = {0};
@@ -60,6 +61,18 @@ sm_connection_resource_t *sm_connection_resource_get_by_connection_handle(uint16
     return NULL;
 }
 
+void sm_call_evt_handler(sm_evt_id_t evt_id, sm_evt_param_t *evt_param)
+{
+    node_t *node_tmp = sm_context.evt_handler_list;
+    sm_evt_handler_node_t *handler_node = NULL;
+
+    while(node_tmp) {
+        handler_node = (sm_evt_handler_node_t *)node_tmp;
+        handler_node->handle(evt_id, evt_param, handler_node->original_param);
+        node_tmp = node_tmp->next;
+    }
+}
+
 void sm_hci_evt_handle(hci_evt_id_t evt_id, hci_evt_param_t *evt_param, void *original_param)
 {
     if(evt_id == HCI_EVT_OPENED) {
@@ -95,25 +108,52 @@ void sm_hci_evt_handle(hci_evt_id_t evt_id, hci_evt_param_t *evt_param, void *or
                 if(resource->state == SM_CONNECTION_STATE_AUTHENTICATING_AND_ENCRYPTING) {
                     resource->state = SM_CONNECTION_STATE_TRANSPORT_SPECIFIC_KEY_DISTRIBUTION;
                     if(resource->role == SM_ROLE_RESPONDER) {
-                        uint8_t Responder_Key_Distribution = resource->initiator_feature.Responder_Key_Distribution & resource->responder_feature.Responder_Key_Distribution & (SM_KEY_DISTRIBUTION_FLAG_SIGNKEY | SM_KEY_DISTRIBUTION_FLAG_IDKEY);
-                        uint8_t Initiator_Key_Distribution = resource->initiator_feature.Initiator_Key_Distribution & resource->responder_feature.Initiator_Key_Distribution & (SM_KEY_DISTRIBUTION_FLAG_SIGNKEY | SM_KEY_DISTRIBUTION_FLAG_IDKEY);
+                        uint8_t Responder_Key_Distribution = resource->initiator_feature.Responder_Key_Distribution & resource->responder_feature.Responder_Key_Distribution;
+                        uint8_t Initiator_Key_Distribution = resource->initiator_feature.Initiator_Key_Distribution & resource->responder_feature.Initiator_Key_Distribution & (SM_KEY_DISTRIBUTION_FLAG_ENCKEY | SM_KEY_DISTRIBUTION_FLAG_SIGNKEY | SM_KEY_DISTRIBUTION_FLAG_IDKEY);
                         uint8_t AuthReq = resource->initiator_feature.AuthReq & resource->responder_feature.AuthReq;
-                        if(Responder_Key_Distribution & SM_KEY_DISTRIBUTION_FLAG_IDKEY) {
-                            resource->state_context.transport_specific_key_distribution.waiting_send_code = SM_IDENTITY_ADDRESS_INFORMATION_CODE;
-                            send_pdu->Code = SM_IDENTITY_INFORMATION_CODE;
-                            byte_order_convert(send_pdu->parameters.identity_information.Identity_Resolving_Key, SM_Local_IRK_Inv, sizeof(SM_Local_IRK_Inv));
-                            send_pdu_len = sizeof(send_pdu->Code) + sizeof(send_pdu->parameters.identity_information);
-                            resource->l2cap_req_node.id = L2CAP_REQ_SEND;
-                            resource->l2cap_req_node.param.send.channel_handle = resource->channel_handle;
-                            resource->l2cap_req_node.param.send.data = (uint8_t *)send_pdu;
-                            resource->l2cap_req_node.param.send.len = send_pdu_len;
-                            resource->l2cap_req_node.cb = sm_l2cap_req_cb;
-                            resource->l2cap_req_node.original_param = resource;
-                            l2cap_req(&resource->l2cap_req_node);
+                        if(resource->pairing_mode == SM_PAIRING_MODE_LEGACY) {
+                            Responder_Key_Distribution &= SM_KEY_DISTRIBUTION_FLAG_ENCKEY | SM_KEY_DISTRIBUTION_FLAG_SIGNKEY | SM_KEY_DISTRIBUTION_FLAG_IDKEY;
+                            Initiator_Key_Distribution &= SM_KEY_DISTRIBUTION_FLAG_ENCKEY | SM_KEY_DISTRIBUTION_FLAG_SIGNKEY | SM_KEY_DISTRIBUTION_FLAG_IDKEY;
+                            if(Responder_Key_Distribution & SM_KEY_DISTRIBUTION_FLAG_ENCKEY) {
+                                uint8_t r_inv[2] = {0};
+                                resource->state_context.transport_specific_key_distribution.waiting_send_code = SM_CENTRAL_IDENTIFICATION_CODE;
+                                send_pdu->Code = SM_ENCRYPTION_INFORMATION_CODE;
+                                bt_crypto_d1(SM_Local_ER_Inv, resource->SM_Local_DIV_Inv, r_inv, resource->LTK_Inv);
+                                byte_order_convert(send_pdu->parameters.encryption_information.Long_Term_Key, resource->LTK_Inv, sizeof(resource->LTK_Inv));
+                                send_pdu_len = sizeof(send_pdu->Code) + sizeof(send_pdu->parameters.encryption_information);
+                                resource->l2cap_req_node.id = L2CAP_REQ_SEND;
+                                resource->l2cap_req_node.param.send.channel_handle = resource->channel_handle;
+                                resource->l2cap_req_node.param.send.data = (uint8_t *)send_pdu;
+                                resource->l2cap_req_node.param.send.len = send_pdu_len;
+                                resource->l2cap_req_node.cb = sm_l2cap_req_cb;
+                                resource->l2cap_req_node.original_param = resource;
+                                l2cap_req(&resource->l2cap_req_node);
+                            }
                         }
-                        if(!Responder_Key_Distribution && !Initiator_Key_Distribution && ((AuthReq & SM_AUTHREQ_FLAG_BONDING_MASK) == SM_AUTHREQ_FLAG_BONDING)) {
+                        else if(resource->pairing_mode == SM_PAIRING_MODE_SC) {
+                            Responder_Key_Distribution &= SM_KEY_DISTRIBUTION_FLAG_SIGNKEY | SM_KEY_DISTRIBUTION_FLAG_IDKEY;
+                            Initiator_Key_Distribution &= SM_KEY_DISTRIBUTION_FLAG_SIGNKEY | SM_KEY_DISTRIBUTION_FLAG_IDKEY;
+                            if(Responder_Key_Distribution & SM_KEY_DISTRIBUTION_FLAG_IDKEY) {
+                                resource->state_context.transport_specific_key_distribution.waiting_send_code = SM_IDENTITY_ADDRESS_INFORMATION_CODE;
+                                send_pdu->Code = SM_IDENTITY_INFORMATION_CODE;
+                                byte_order_convert(send_pdu->parameters.identity_information.Identity_Resolving_Key, SM_Local_IRK_Inv, sizeof(SM_Local_IRK_Inv));
+                                send_pdu_len = sizeof(send_pdu->Code) + sizeof(send_pdu->parameters.identity_information);
+                                resource->l2cap_req_node.id = L2CAP_REQ_SEND;
+                                resource->l2cap_req_node.param.send.channel_handle = resource->channel_handle;
+                                resource->l2cap_req_node.param.send.data = (uint8_t *)send_pdu;
+                                resource->l2cap_req_node.param.send.len = send_pdu_len;
+                                resource->l2cap_req_node.cb = sm_l2cap_req_cb;
+                                resource->l2cap_req_node.original_param = resource;
+                                l2cap_req(&resource->l2cap_req_node);
+                            }
+                        }
+                        if(!Responder_Key_Distribution && !Initiator_Key_Distribution) {
                             resource->state = SM_CONNECTION_STATE_SECURITY_ESTABLISHED;
-                            //TODO: 绑定 
+                            if((AuthReq & SM_AUTHREQ_FLAG_BONDING_MASK) == SM_AUTHREQ_FLAG_BONDING) {
+                                //TODO: 绑定 
+                            }
+                            sm_context.evt_param.security_established.gap_handle = resource->gap_handle;
+                            sm_call_evt_handler(SM_EVT_SECURITY_ESTABLISHED, &sm_context.evt_param);
                         }
                     }
                 }
@@ -145,17 +185,14 @@ void sm_gap_evt_handle(gap_evt_id_t evt_id, gap_evt_param_t *evt_param, void *or
 void sm_l2cap_channel_connected_cb(void *original_param, uint16_t send_mtu, uint16_t receive_mtu)
 {
     sm_connection_resource_t *resource = original_param;
-    uint8_t r_inv[2] = {0};
     uint8_t i = 0;
 
-    DBG_IPRINTF("sm_l2cap_channel_connected_cb: send_mtu=0x%x receive_mtu=0x%x\n", send_mtu, receive_mtu);
+    time_t t;
+    srand((unsigned) time(&t));
     for(i = 0; i < 4; i++) {
-        *(uint32_t *)&resource->DIV_Inv[4*i] = (uint32_t)rand();
+        *(uint32_t *)&resource->SM_Local_DIV_Inv[4*i] = (uint32_t)rand();
     }
-    // CSRK = d1(ER, DIV, 1)
-    r_inv[0] = 0x0;
-    r_inv[1] = 0x1;
-    bt_crypto_d1(SM_ER_Inv, resource->DIV_Inv, r_inv, resource->CSRK_Inv);
+    DBG_IPRINTF("sm_l2cap_channel_connected_cb: send_mtu=0x%x receive_mtu=0x%x SM_Local_DIV_Inv=0x%x 0x%x 0x%x 0x%x \n", send_mtu, receive_mtu, resource->SM_Local_DIV_Inv[0], resource->SM_Local_DIV_Inv[1], resource->SM_Local_DIV_Inv[14], resource->SM_Local_DIV_Inv[15]);
     resource->state = SM_CONNECTION_STATE_OPENED;
 }
 
@@ -170,6 +207,8 @@ void sm_l2cap_req_cb(void *original_param, l2cap_req_result_t *result)
     if(resource->state == SM_CONNECTION_STATE_AUTHENTICATING_AND_ENCRYPTING) {
         if(resource->state_context.authenticating_and_encrypting.waiting_send_code == SM_PAIRING_CONFIRM_CODE) {
             // 2b. Select Random Nb
+            time_t t;
+            srand((unsigned) time(&t));
             for(i = 0; i < 4; i++) {
                 *(uint32_t *)&resource->Nb_Inv[4*i] = (uint32_t)rand();
             }
@@ -187,10 +226,63 @@ void sm_l2cap_req_cb(void *original_param, l2cap_req_result_t *result)
         }
     }
     else if(resource->state == SM_CONNECTION_STATE_TRANSPORT_SPECIFIC_KEY_DISTRIBUTION) {
-        uint8_t Responder_Key_Distribution = resource->initiator_feature.Responder_Key_Distribution & resource->responder_feature.Responder_Key_Distribution & (SM_KEY_DISTRIBUTION_FLAG_SIGNKEY | SM_KEY_DISTRIBUTION_FLAG_IDKEY);
-        uint8_t Initiator_Key_Distribution = resource->initiator_feature.Initiator_Key_Distribution & resource->responder_feature.Initiator_Key_Distribution & (SM_KEY_DISTRIBUTION_FLAG_SIGNKEY | SM_KEY_DISTRIBUTION_FLAG_IDKEY);
+        uint8_t Responder_Key_Distribution = resource->initiator_feature.Responder_Key_Distribution & resource->responder_feature.Responder_Key_Distribution & (SM_KEY_DISTRIBUTION_FLAG_ENCKEY | SM_KEY_DISTRIBUTION_FLAG_SIGNKEY | SM_KEY_DISTRIBUTION_FLAG_IDKEY);
+        uint8_t Initiator_Key_Distribution = resource->initiator_feature.Initiator_Key_Distribution & resource->responder_feature.Initiator_Key_Distribution & (SM_KEY_DISTRIBUTION_FLAG_ENCKEY | SM_KEY_DISTRIBUTION_FLAG_SIGNKEY | SM_KEY_DISTRIBUTION_FLAG_IDKEY);
         uint8_t AuthReq = resource->initiator_feature.AuthReq & resource->responder_feature.AuthReq;
-        if(resource->state_context.transport_specific_key_distribution.waiting_send_code == SM_IDENTITY_ADDRESS_INFORMATION_CODE) {
+        if(resource->state_context.transport_specific_key_distribution.waiting_send_code == SM_CENTRAL_IDENTIFICATION_CODE) {
+            uint8_t d_inv[2] = {0x00, 0x03};
+            uint8_t r_inv[2] = {0};
+            uint8_t DHK_Inv[16] = {0};
+            uint8_t Local_EDIV_Inv[2] = {0};
+            uint8_t Local_Rand_Inv[8] = {0};
+            uint8_t i = 0;
+            if(Responder_Key_Distribution & SM_KEY_DISTRIBUTION_FLAG_IDKEY) {
+                resource->state_context.transport_specific_key_distribution.waiting_send_code = SM_IDENTITY_INFORMATION_CODE;
+            }
+            send_pdu->Code = SM_CENTRAL_IDENTIFICATION_CODE;
+            // EDIV = Y xor DIV, Y = dm(DHK, Rand), DHK = d1(IR, 3, 0)
+            bt_crypto_d1(SM_Local_IR_Inv, d_inv, r_inv, DHK_Inv);
+            // Local_Rand_Inv的第一个字节用来保存key_size
+            time_t t;
+            srand((unsigned) time(&t));
+            for(i = 0; i < 2; i++) {
+                *(uint32_t *)&Local_Rand_Inv[4*i] = (uint32_t)rand();
+            }
+            Local_Rand_Inv[0] = resource->initiator_feature.Maximum_Encryption_Key_Size > resource->responder_feature.Maximum_Encryption_Key_Size 
+                ? resource->responder_feature.Maximum_Encryption_Key_Size : resource->initiator_feature.Maximum_Encryption_Key_Size;
+            bt_crypto_dm(DHK_Inv, Local_Rand_Inv, Local_EDIV_Inv);
+            for(i = 0; i < sizeof(Local_EDIV_Inv); i++) {
+                Local_EDIV_Inv[i] = Local_EDIV_Inv[i] ^ resource->SM_Local_DIV_Inv[i];
+            }
+            byte_order_convert(send_pdu->parameters.central_identification.EDIV, Local_EDIV_Inv, sizeof(Local_EDIV_Inv));
+            byte_order_convert(send_pdu->parameters.central_identification.Rand, Local_Rand_Inv, sizeof(Local_Rand_Inv));
+            DBG_IPRINTF("Local_EDIV_Inv=0x%x 0x%x  Local_Rand_Inv=0x%x 0x%x 0x%x 0x%x\n"
+                , Local_EDIV_Inv[0], Local_EDIV_Inv[1], Local_Rand_Inv[0], Local_Rand_Inv[1], Local_Rand_Inv[6], Local_Rand_Inv[7]);
+            send_pdu_len = sizeof(send_pdu->Code) + sizeof(send_pdu->parameters.central_identification);
+            resource->l2cap_req_node.id = L2CAP_REQ_SEND;
+            resource->l2cap_req_node.param.send.channel_handle = resource->channel_handle;
+            resource->l2cap_req_node.param.send.data = (uint8_t *)send_pdu;
+            resource->l2cap_req_node.param.send.len = send_pdu_len;
+            resource->l2cap_req_node.cb = sm_l2cap_req_cb;
+            resource->l2cap_req_node.original_param = resource;
+            l2cap_req(&resource->l2cap_req_node);
+            // LTK和EDIV已经分发，bit0清除
+            Responder_Key_Distribution >>= 1;
+        }
+        else if(resource->state_context.transport_specific_key_distribution.waiting_send_code == SM_IDENTITY_INFORMATION_CODE) {
+            resource->state_context.transport_specific_key_distribution.waiting_send_code = SM_IDENTITY_ADDRESS_INFORMATION_CODE;
+            send_pdu->Code = SM_IDENTITY_INFORMATION_CODE;
+            byte_order_convert(send_pdu->parameters.identity_information.Identity_Resolving_Key, SM_Local_IRK_Inv, sizeof(SM_Local_IRK_Inv));
+            send_pdu_len = sizeof(send_pdu->Code) + sizeof(send_pdu->parameters.identity_information);
+            resource->l2cap_req_node.id = L2CAP_REQ_SEND;
+            resource->l2cap_req_node.param.send.channel_handle = resource->channel_handle;
+            resource->l2cap_req_node.param.send.data = (uint8_t *)send_pdu;
+            resource->l2cap_req_node.param.send.len = send_pdu_len;
+            resource->l2cap_req_node.cb = sm_l2cap_req_cb;
+            resource->l2cap_req_node.original_param = resource;
+            l2cap_req(&resource->l2cap_req_node);
+        }
+        else if(resource->state_context.transport_specific_key_distribution.waiting_send_code == SM_IDENTITY_ADDRESS_INFORMATION_CODE) {
             if(Responder_Key_Distribution & SM_KEY_DISTRIBUTION_FLAG_SIGNKEY) {
                 resource->state_context.transport_specific_key_distribution.waiting_send_code = SM_SIGNING_INFORMATION_CODE;
             }
@@ -209,7 +301,10 @@ void sm_l2cap_req_cb(void *original_param, l2cap_req_result_t *result)
             Responder_Key_Distribution >>= 2;
         }
         else if(resource->state_context.transport_specific_key_distribution.waiting_send_code == SM_SIGNING_INFORMATION_CODE) {
+            uint8_t r_inv[2] = {0x00, 0x01} ;
             send_pdu->Code = SM_SIGNING_INFORMATION_CODE;
+            // CSRK = d1(ER, DIV, 1)
+            bt_crypto_d1(SM_Local_ER_Inv, resource->SM_Local_DIV_Inv, r_inv, resource->CSRK_Inv);
             byte_order_convert(send_pdu->parameters.signing_information.Signature_Key, resource->CSRK_Inv, sizeof(resource->CSRK_Inv));
             send_pdu_len = sizeof(send_pdu->Code) + sizeof(send_pdu->parameters.signing_information);
             resource->l2cap_req_node.id = L2CAP_REQ_SEND;
@@ -222,9 +317,13 @@ void sm_l2cap_req_cb(void *original_param, l2cap_req_result_t *result)
             // CSRK已经分发，bit0、bit1、bit2清除
             Responder_Key_Distribution >>= 3;
         }
-        if(!Responder_Key_Distribution && !Initiator_Key_Distribution && ((AuthReq & SM_AUTHREQ_FLAG_BONDING_MASK) == SM_AUTHREQ_FLAG_BONDING)) {
+        if(!Responder_Key_Distribution && !Initiator_Key_Distribution) {
             resource->state = SM_CONNECTION_STATE_SECURITY_ESTABLISHED;
-            //TODO: 绑定 
+            if((AuthReq & SM_AUTHREQ_FLAG_BONDING_MASK) == SM_AUTHREQ_FLAG_BONDING) {
+                //TODO: 绑定 
+            }
+            sm_context.evt_param.security_established.gap_handle = resource->gap_handle;
+            sm_call_evt_handler(SM_EVT_SECURITY_ESTABLISHED, &sm_context.evt_param);
         }
     }
 }
@@ -298,27 +397,69 @@ void sm_l2cap_channel_received_cb(void *original_param, uint8_t *data, uint16_t 
                     // Use IO Capabilities
                     resource->key_generation_method = legacy_key_generation_method_map[resource->responder_feature.IO_Capability][resource->initiator_feature.IO_Capability];
                 }
+                if(resource->key_generation_method == SM_KEY_GENERATION_METHOD_JUST_WORKS) {
+                    memset(resource->Local_TK_Inv, 0, sizeof(resource->Local_TK_Inv));
+                }
+                else if(resource->key_generation_method == SM_KEY_GENERATION_METHOD_PASSKEY_ENTRY) {
+                    resource->Local_TK_Inv[15] = 0x40;
+                    resource->Local_TK_Inv[14] = 0xE2;
+                    resource->Local_TK_Inv[13] = 0x01;
+                }
             }
             l2cap_req(&resource->l2cap_req_node);
         }
-        else if ((resource->state == SM_CONNECTION_STATE_PAIRING_FEATURE_EXCHANGE) && (resource->pairing_mode == SM_PAIRING_MODE_SC) && (received_pdu->Code == SM_PAIRING_PUBLIC_KEY_CODE)) {
-            resource->state = SM_CONNECTION_STATE_AUTHENTICATING_AND_ENCRYPTING;
-            resource->state_context.authenticating_and_encrypting.waiting_send_code = SM_PAIRING_CONFIRM_CODE;
-            byte_order_convert(resource->Remote_Public_Key_Inv, received_pdu->parameters.pairing_public_key.Public_Key_X, sizeof(received_pdu->parameters.pairing_public_key.Public_Key_X));
-            byte_order_convert(resource->Remote_Public_Key_Inv + sizeof(received_pdu->parameters.pairing_public_key.Public_Key_X), received_pdu->parameters.pairing_public_key.Public_Key_Y, sizeof(received_pdu->parameters.pairing_public_key.Public_Key_Y));
-            send_pdu->Code = SM_PAIRING_PUBLIC_KEY_CODE;
-            byte_order_convert(send_pdu->parameters.pairing_public_key.Public_Key_X, SM_Local_Public_Key_Inv, sizeof(send_pdu->parameters.pairing_public_key.Public_Key_X));
-            byte_order_convert(send_pdu->parameters.pairing_public_key.Public_Key_Y, SM_Local_Public_Key_Inv + sizeof(send_pdu->parameters.pairing_public_key.Public_Key_X), sizeof(send_pdu->parameters.pairing_public_key.Public_Key_Y));
-            send_pdu_len = sizeof(send_pdu->Code) + sizeof(send_pdu->parameters.pairing_public_key);
-            resource->l2cap_req_node.id = L2CAP_REQ_SEND;
-            resource->l2cap_req_node.param.send.channel_handle = resource->channel_handle;
-            resource->l2cap_req_node.param.send.data = (uint8_t *)send_pdu;
-            resource->l2cap_req_node.param.send.len = send_pdu_len;
-            resource->l2cap_req_node.cb = sm_l2cap_req_cb;
-            resource->l2cap_req_node.original_param = resource;
-            l2cap_req(&resource->l2cap_req_node);
+        else if(resource->state == SM_CONNECTION_STATE_PAIRING_FEATURE_EXCHANGE) {
+            if((resource->pairing_mode == SM_PAIRING_MODE_SC) && (received_pdu->Code == SM_PAIRING_PUBLIC_KEY_CODE)) {
+                resource->state = SM_CONNECTION_STATE_AUTHENTICATING_AND_ENCRYPTING;
+                resource->state_context.authenticating_and_encrypting.waiting_send_code = SM_PAIRING_CONFIRM_CODE;
+                byte_order_convert(resource->Remote_Public_Key_Inv, received_pdu->parameters.pairing_public_key.Public_Key_X, sizeof(received_pdu->parameters.pairing_public_key.Public_Key_X));
+                byte_order_convert(resource->Remote_Public_Key_Inv + sizeof(received_pdu->parameters.pairing_public_key.Public_Key_X), received_pdu->parameters.pairing_public_key.Public_Key_Y, sizeof(received_pdu->parameters.pairing_public_key.Public_Key_Y));
+                send_pdu->Code = SM_PAIRING_PUBLIC_KEY_CODE;
+                byte_order_convert(send_pdu->parameters.pairing_public_key.Public_Key_X, SM_Local_Public_Key_Inv, sizeof(send_pdu->parameters.pairing_public_key.Public_Key_X));
+                byte_order_convert(send_pdu->parameters.pairing_public_key.Public_Key_Y, SM_Local_Public_Key_Inv + sizeof(send_pdu->parameters.pairing_public_key.Public_Key_X), sizeof(send_pdu->parameters.pairing_public_key.Public_Key_Y));
+                send_pdu_len = sizeof(send_pdu->Code) + sizeof(send_pdu->parameters.pairing_public_key);
+                resource->l2cap_req_node.id = L2CAP_REQ_SEND;
+                resource->l2cap_req_node.param.send.channel_handle = resource->channel_handle;
+                resource->l2cap_req_node.param.send.data = (uint8_t *)send_pdu;
+                resource->l2cap_req_node.param.send.len = send_pdu_len;
+                resource->l2cap_req_node.cb = sm_l2cap_req_cb;
+                resource->l2cap_req_node.original_param = resource;
+                l2cap_req(&resource->l2cap_req_node);
+            }
+            else if((resource->pairing_mode == SM_PAIRING_MODE_LEGACY) && (received_pdu->Code == SM_PAIRING_CONFIRM_CODE)) {
+                uint8_t preq_inv[7] = {0};
+                uint8_t pres_inv[7] = {0};
+                uint8_t ia_inv[6] = {0};
+                uint8_t ra_inv[6] = {0};
+                uint8_t LP_CONFIRMP_R_Inv[16] = {0}; 
+                uint8_t i = 0;
+                resource->state = SM_CONNECTION_STATE_AUTHENTICATING_AND_ENCRYPTING;
+                memcpy(resource->Remote_LP_CONFIRM, received_pdu->parameters.pairing_confirm.Confirm_Value, sizeof(received_pdu->parameters.pairing_confirm.Confirm_Value));
+                time_t t;
+                srand((unsigned) time(&t));
+                for(i = 0; i < 4; i++) {
+                    *(uint32_t *)&resource->Local_LP_RAND_Inv[4*i] = (uint32_t)rand();
+                }
+                byte_order_convert(preq_inv, (uint8_t *)&resource->initiator_feature, sizeof(resource->initiator_feature));
+                preq_inv[6] = SM_PAIRING_REQUEST_CODE;
+                byte_order_convert(pres_inv, (uint8_t *)&resource->responder_feature, sizeof(resource->responder_feature));
+                pres_inv[6] = SM_PAIRING_RESPONSE_CODE;
+                byte_order_convert(ia_inv, resource->initiator_address, sizeof(resource->initiator_address));
+                byte_order_convert(ra_inv, resource->responder_address, sizeof(resource->responder_address));
+                bt_crypto_c1(resource->Local_TK_Inv, resource->Local_LP_RAND_Inv, pres_inv, preq_inv, &resource->initiator_address_type, ia_inv, &resource->responder_address_type, ra_inv, LP_CONFIRMP_R_Inv);
+                send_pdu->Code = SM_PAIRING_CONFIRM_CODE;
+                byte_order_convert(send_pdu->parameters.pairing_confirm.Confirm_Value, LP_CONFIRMP_R_Inv, sizeof(LP_CONFIRMP_R_Inv));
+                send_pdu_len = sizeof(send_pdu->Code) + sizeof(send_pdu->parameters.pairing_confirm);
+                resource->l2cap_req_node.id = L2CAP_REQ_SEND;
+                resource->l2cap_req_node.param.send.channel_handle = resource->channel_handle;
+                resource->l2cap_req_node.param.send.data = (uint8_t *)send_pdu;
+                resource->l2cap_req_node.param.send.len = send_pdu_len;
+                resource->l2cap_req_node.cb = NULL;
+                resource->l2cap_req_node.original_param = NULL;
+                l2cap_req(&resource->l2cap_req_node);
+            }
         }
-        else if((resource->state == SM_CONNECTION_STATE_AUTHENTICATING_AND_ENCRYPTING) && ((resource->key_generation_method == SM_KEY_GENERATION_METHOD_JUST_WORKS) || (resource->key_generation_method == SM_KEY_GENERATION_METHOD_NUMERIC_COMPARISON))) {
+        else if((resource->state == SM_CONNECTION_STATE_AUTHENTICATING_AND_ENCRYPTING) && (resource->pairing_mode == SM_PAIRING_MODE_SC) && ((resource->key_generation_method == SM_KEY_GENERATION_METHOD_JUST_WORKS) || (resource->key_generation_method == SM_KEY_GENERATION_METHOD_NUMERIC_COMPARISON))) {
             if(received_pdu->Code == SM_PAIRING_RANDOM_CODE) {
                 // save Na
                 byte_order_convert(resource->Na_Inv, received_pdu->parameters.pairing_random.Random_value, sizeof(resource->Na_Inv));
@@ -383,6 +524,61 @@ void sm_l2cap_channel_received_cb(void *original_param, uint8_t *data, uint16_t 
                     DBG_IPRINTF("DHKey checks fialed!!!\n");
                     // TODO: send fialed
                 }
+            }
+        }
+        else if((resource->state == SM_CONNECTION_STATE_AUTHENTICATING_AND_ENCRYPTING) && (resource->pairing_mode == SM_PAIRING_MODE_LEGACY) && ((resource->key_generation_method == SM_KEY_GENERATION_METHOD_JUST_WORKS) || (resource->key_generation_method == SM_KEY_GENERATION_METHOD_PASSKEY_ENTRY))) {
+            if(received_pdu->Code == SM_PAIRING_RANDOM_CODE) {
+                uint8_t Remote_LP_RAND_Inv[16] = {0};
+                //TODO：计算Remote_LP_CONFIRM，并检查是否和前面接收的Remote_LP_CONFIRM一致
+                // 计算STK，存到LTK_Inv中
+                byte_order_convert(Remote_LP_RAND_Inv, received_pdu->parameters.pairing_random.Random_value, sizeof(received_pdu->parameters.pairing_random.Random_value));
+                bt_crypto_s1(resource->Local_TK_Inv, resource->Local_LP_RAND_Inv, Remote_LP_RAND_Inv, resource->LTK_Inv);
+                send_pdu->Code = SM_PAIRING_RANDOM_CODE;
+                byte_order_convert(send_pdu->parameters.pairing_random.Random_value, resource->Local_LP_RAND_Inv, sizeof(resource->Local_LP_RAND_Inv));
+                send_pdu_len = sizeof(send_pdu->Code) + sizeof(send_pdu->parameters.pairing_confirm);
+                resource->l2cap_req_node.id = L2CAP_REQ_SEND;
+                resource->l2cap_req_node.param.send.channel_handle = resource->channel_handle;
+                resource->l2cap_req_node.param.send.data = (uint8_t *)send_pdu;
+                resource->l2cap_req_node.param.send.len = send_pdu_len;
+                resource->l2cap_req_node.cb = NULL;
+                resource->l2cap_req_node.original_param = NULL;
+                l2cap_req(&resource->l2cap_req_node);
+            }
+        }
+        else if(resource->state == SM_CONNECTION_STATE_TRANSPORT_SPECIFIC_KEY_DISTRIBUTION) {
+            uint8_t Initiator_Key_Distribution = resource->initiator_feature.Initiator_Key_Distribution & resource->responder_feature.Initiator_Key_Distribution & (SM_KEY_DISTRIBUTION_FLAG_SIGNKEY | SM_KEY_DISTRIBUTION_FLAG_IDKEY);
+            uint8_t AuthReq = resource->initiator_feature.AuthReq & resource->responder_feature.AuthReq;
+            if(received_pdu->Code == SM_ENCRYPTION_INFORMATION_CODE) {
+                byte_order_convert(resource->Remote_LTK_Inv, received_pdu->parameters.encryption_information.Long_Term_Key, sizeof(resource->Remote_LTK_Inv));
+            }
+            else if(received_pdu->Code == SM_CENTRAL_IDENTIFICATION_CODE) {
+                byte_order_convert(resource->Remote_EDIV_Inv, received_pdu->parameters.central_identification.EDIV, sizeof(resource->Remote_EDIV_Inv));
+                byte_order_convert(resource->Remote_Rand_Inv, received_pdu->parameters.central_identification.Rand, sizeof(resource->Remote_Rand_Inv));
+                // LTK和EDIV已经接收，bit0清除
+                Initiator_Key_Distribution >>= 2;
+            }
+            else if(received_pdu->Code == SM_IDENTITY_INFORMATION_CODE) {
+                byte_order_convert(resource->Remote_IRK_Inv, received_pdu->parameters.identity_information.Identity_Resolving_Key, sizeof(resource->Local_Eb_Inv));
+            }
+            else if(received_pdu->Code == SM_IDENTITY_ADDRESS_INFORMATION_CODE) {
+                resource->remote_identity_address_type = received_pdu->parameters.identity_address_information.AddrType;
+                memcpy(resource->remote_identity_address, received_pdu->parameters.identity_address_information.BD_ADDR, sizeof(received_pdu->parameters.identity_address_information.BD_ADDR));
+                // IRK和ID Addr已经接收，bit0、bit1清除
+                Initiator_Key_Distribution >>= 2;
+            }
+            else if(Initiator_Key_Distribution & SM_KEY_DISTRIBUTION_FLAG_SIGNKEY) {
+                memcpy(resource->remote_identity_address, received_pdu->parameters.signing_information.Signature_Key, sizeof(received_pdu->parameters.signing_information.Signature_Key));
+                // Signature_Key已经接收，bit0、bit1、bit2清除
+                Initiator_Key_Distribution >>= 3;
+            }
+
+            if(!Initiator_Key_Distribution) {
+                resource->state = SM_CONNECTION_STATE_SECURITY_ESTABLISHED;
+                if((AuthReq & SM_AUTHREQ_FLAG_BONDING_MASK) == SM_AUTHREQ_FLAG_BONDING) {
+                    //TODO: 绑定 
+                }
+                sm_context.evt_param.security_established.gap_handle = resource->gap_handle;
+                sm_call_evt_handler(SM_EVT_SECURITY_ESTABLISHED, &sm_context.evt_param);
             }
         }
     }

@@ -61,10 +61,9 @@ void sm_init(void)
     d_inv[1] = 0x1;
     r_inv[0] = 0x0;
     r_inv[1] = 0x0;
-    bt_crypto_d1(SM_IR_Inv, d_inv, r_inv, SM_Local_IRK_Inv);
+    bt_crypto_d1(SM_Local_IR_Inv, d_inv, r_inv, SM_Local_IRK_Inv);
     uECC_compute_public_key(SM_Local_Private_Key_Inv, SM_Local_Public_Key_Inv, curve);
 
-    memset(&sm_context, 0, sizeof(sm_context));
     sm_context.hci_evt_handler.handle = sm_hci_evt_handle;
     sm_context.hci_evt_handler.original_param = &sm_context;
     hci_evt_handler_register(&sm_context.hci_evt_handler);

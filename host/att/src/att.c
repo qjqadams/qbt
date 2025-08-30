@@ -59,6 +59,5 @@ void att_evt_handler_unregister(att_evt_handler_node_t *handler_node)
 
 void att_init(void)
 {
-    memset(&att_context, 0, sizeof(att_context));
     DBG_IPRINTF("att_init\n");
 }

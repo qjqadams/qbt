@@ -78,7 +78,7 @@ typedef struct sm_connection_resource_s {
     sm_pairing_response_parameter_t responder_feature;
     sm_pairing_mode_t pairing_mode;
     sm_key_generation_method_t key_generation_method;
-    uint8_t DIV_Inv[16];
+    uint8_t SM_Local_DIV_Inv[16];
     uint8_t CSRK_Inv[16];
     uint8_t Remote_Public_Key_Inv[64];
     uint8_t Nb_Inv[16];
@@ -88,6 +88,20 @@ typedef struct sm_connection_resource_s {
     uint8_t MacKey_Inv[16];
     uint8_t LTK_Inv[16];
     uint8_t Local_Eb_Inv[16];
+
+    uint8_t Remote_IRK_Inv[16];
+    uint8_t remote_identity_address_type;
+    uint8_t remote_identity_address[6];
+    uint8_t Remote_CSRK_Inv[16];
+
+    uint8_t Local_TK_Inv[16];
+    uint8_t Local_LP_RAND_Inv[16];
+    uint8_t Remote_LP_CONFIRM[16];
+    uint8_t STK_Inv[16];
+    uint8_t Remote_LTK_Inv[16];
+    uint8_t Remote_EDIV_Inv[2];
+    uint8_t Remote_Rand_Inv[8];
+
 
 } sm_connection_resource_t;
 

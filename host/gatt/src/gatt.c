@@ -172,9 +172,11 @@ void gatt_evt_handler_unregister(gatt_evt_handler_node_t *handler_node)
 
 void gatt_init(void)
 {
-    memset(&gatt_context, 0, sizeof(gatt_context));
     gatt_context.att_evt_handler.handle = gatt_att_evt_handle;
     gatt_context.att_evt_handler.original_param = NULL;
     att_evt_handler_register(&gatt_context.att_evt_handler);
+    gatt_context.sm_evt_handler.handle = gatt_sm_evt_handle;
+    gatt_context.sm_evt_handler.original_param = NULL;
+    sm_evt_handler_register(&gatt_context.sm_evt_handler);
     gatt_service_add();
 }

@@ -114,3 +114,55 @@ void bt_crypto_d1(uint8_t *k_inv, uint8_t *d_inv, uint8_t *r_inv, uint8_t *out_i
     // e(k, d’)
     bt_crypto_e(k_inv, tmp, out_inv);
 }
+
+void bt_crypto_c1(uint8_t *k_inv, uint8_t *r_inv, uint8_t *pres_inv, uint8_t *preq_inv, uint8_t *iat, uint8_t *ia_inv, uint8_t *rat, uint8_t *ra_inv, uint8_t *out_inv)
+{
+    uint8_t p1[16] = {0};
+    uint8_t p2[16] = {0};
+    uint8_t i = 0;
+
+    memcpy(p1, pres_inv, 7);
+    memcpy(p1 + 7, preq_inv, 7);
+    memcpy(p1 + 7 + 7, rat, 1);
+    memcpy(p1 + 7 + 7 + 1, iat, 1);
+
+    memcpy(p2 + 4, ia_inv, 6);
+    memcpy(p2 + 4 + 6, ra_inv, 6);
+
+    // r XOR p1
+    for(i = 0; i < 16; i++) {
+        p1[i] = p1[i] ^ r_inv[i];
+    }
+    // e(k, (r XOR p1))
+    bt_crypto_e(k_inv, p1, out_inv);
+    // e(k, (r XOR p1)) XOR p2
+    for(i = 0; i < 16; i++) {
+        p2[i] = p2[i] ^ out_inv[i];
+    }
+    // e(k, e(k, r XOR p1) XOR p2)
+    bt_crypto_e(k_inv, p2, out_inv);
+}
+
+void bt_crypto_s1(uint8_t *k_inv, uint8_t *r1_inv, uint8_t *r2_inv, uint8_t *out_inv)
+{
+    uint8_t tmp[16] = {0};
+
+    //r’ = r1’ || r2’
+    memcpy(tmp, r1_inv + 8, 8);
+    memcpy(tmp + 8, r2_inv + 8, 8);
+    //e(k, r’)
+    bt_crypto_e(k_inv, tmp, out_inv);
+}
+
+void bt_crypto_dm(uint8_t *k_inv, uint8_t *r_inv, uint8_t *out_inv)
+{
+    uint8_t tmp1[16] = {0};
+    uint8_t tmp2[16] = {0};
+
+    //r’ = padding || r
+    memcpy(tmp1 + 8, r_inv, 8);
+    //e(k, r’)
+    bt_crypto_e(k_inv, tmp1, tmp2);
+    //e(k, r’) mod 2^16
+    memcpy(out_inv, &tmp2[14], 2);
+}

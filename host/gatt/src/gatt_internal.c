@@ -581,6 +581,25 @@ void gatt_att_evt_handle(att_evt_id_t evt_id, att_evt_param_t *evt_param, void *
     }
 }
 
+void gatt_sm_evt_handle(sm_evt_id_t evt_id, sm_evt_param_t *evt_param, void *original_param)
+{
+    if(evt_id == SM_EVT_SECURITY_ESTABLISHED) {
+        gatt_connection_resource_t *resource = NULL;
+        resource = gatt_connection_resource_get(evt_param->security_established.gap_handle);
+        resource->caching_service_num = 0;
+        // 开始搜索所有Service
+        resource->client_att_req.id = ATT_REQ_READ_BY_GROUP_TYPE_REQ;
+        resource->client_att_req.param.read_by_group_type_req.gap_handle = evt_param->security_established.gap_handle;
+        resource->client_att_req.param.read_by_group_type_req.Starting_Handle = ATT_ATTRIBUTE_HANDLE_MIN;
+        resource->client_att_req.param.read_by_group_type_req.Ending_Handle = ATT_ATTRIBUTE_HANDLE_MAX;
+        resource->client_att_req.param.read_by_group_type_req.Attribute_Group_Type = UUID16_PRIMARY_SERVICE;
+        resource->client_att_req.cb = gatt_client_att_req_cb;
+        resource->client_att_req.original_param = resource;
+        resource->state = GATT_CONNECTION_STATE_SERVICES_DISCOVER;
+        att_req(&resource->client_att_req);
+    }
+}
+
 void gatt_cccd_information_add(uint16_t characteristic_value_handle, uint16_t cccd_handle)
 {
     gatt_context.cccd_information[gatt_context.cccd_information_num].characteristic_value_handle = characteristic_value_handle;

@@ -9,8 +9,8 @@
 #include "bt_crypto_ui.h"
 #include "byte_order_ui.h"
 
-extern uint8_t SM_IR_Inv[16];
-extern uint8_t SM_ER_Inv[16];
+extern uint8_t SM_Local_IR_Inv[16];
+extern uint8_t SM_Local_ER_Inv[16];
 extern uint8_t SM_Local_IRK_Inv[16];
 extern uint8_t SM_Local_Private_Key_Inv[32];
 extern uint8_t SM_Local_Public_Key_Inv[64];

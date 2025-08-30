@@ -4,6 +4,7 @@ INCLUDE_PATH := -I$(PROJ_PATH)/host/include \
 				-I$(PROJ_PATH)/host/gap/include \
 				-I$(PROJ_PATH)/host/l2cap/include \
 				-I$(PROJ_PATH)/host/att/include \
+				-I$(PROJ_PATH)/host/sm/include \
 				-I$(PROJ_PATH)/host/gatt/include 
 
 SUBDIR :=   

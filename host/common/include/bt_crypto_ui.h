@@ -8,5 +8,8 @@ void bt_crypto_f5(uint8_t *w_inv, uint8_t *n1_inv, uint8_t *n2_inv, uint8_t *a1_
 void bt_crypto_f6(uint8_t *w_inv, uint8_t *n1_inv, uint8_t *n2_inv, uint8_t *r_inv, uint8_t *iocap_inv, uint8_t *a1_inv, uint8_t *a2_inv, uint8_t *out_inv);
 void bt_crypto_e(uint8_t *key_inv, uint8_t *plaintext, uint8_t *ciphertext_inv);
 void bt_crypto_d1(uint8_t *k_inv, uint8_t *d_inv, uint8_t *r_inv, uint8_t *out_inv);
+void bt_crypto_c1(uint8_t *k_inv, uint8_t *r_inv, uint8_t *pres_inv, uint8_t *preq_inv, uint8_t *iat, uint8_t *ia_inv, uint8_t *rat, uint8_t *ra_inv, uint8_t *out_inv);
+void bt_crypto_s1(uint8_t *k_inv, uint8_t *r1_inv, uint8_t *r2_inv, uint8_t *out_inv);
+void bt_crypto_dm(uint8_t *k_inv, uint8_t *r_inv, uint8_t *out_inv);
 
 #endif  // _BT_CRYTO_UI_H

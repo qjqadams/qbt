@@ -3,6 +3,7 @@
 
 #include "assigned_numbers.h"
 #include "att_ui.h"
+#include "sm_ui.h"
 #include "gatt_common.h"
 
 // Client Supported Features bit assignments
@@ -60,12 +61,14 @@ typedef struct gatt_context_s {
     node_t *evt_handler_list;
     gatt_evt_param_t evt_param;
     att_evt_handler_node_t att_evt_handler;
+    sm_evt_handler_node_t sm_evt_handler;
 } gatt_context_t;
 
 extern gatt_context_t gatt_context;
 
 void gatt_service_add(void);
 void gatt_att_evt_handle(att_evt_id_t evt_id, att_evt_param_t *evt_param, void *original_param);
+void gatt_sm_evt_handle(sm_evt_id_t evt_id, sm_evt_param_t *evt_param, void *original_param);
 void gatt_att_attribute_updated_cb(gap_handle_t gap_handle, uint16_t Attribute_Handle, uint8_t *value, uint16_t value_len, void *original_param, uint8_t by_local);
 void gatt_cccd_information_add(uint16_t characteristic_value_handle, uint16_t cccd_handle);
 void gatt_key_characteristic_add(uint16_t characteristic_value_handle, gatt_characteristic_value_updated_cb_t updated_cb, void *original_param);
