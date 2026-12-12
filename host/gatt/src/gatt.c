@@ -137,16 +137,16 @@ void gatt_service_add(void)
         GATT_DESCRIPTOR_TYPE_NULL, NULL
     );
     // Database Hash declaration
-    gatt_context.database_hash_declaration.Characteristic_Properties = GATT_CHARACTERISTIC_PROPERTIES_READ;
-    gatt_context.database_hash_declaration.Characteristic_UUID = UUID16_DATABASE_HASH;
-    gatt_characteristic_definition(
-        &gatt_context.database_hash_declaration,
-        (uint8_t *)&gatt_context.database_hash,
-        sizeof(gatt_context.database_hash), false,
-        ATT_PERMISSIONS_READABLE,
-        NULL, NULL,
-        GATT_DESCRIPTOR_TYPE_NULL, NULL
-    );
+    // gatt_context.database_hash_declaration.Characteristic_Properties = GATT_CHARACTERISTIC_PROPERTIES_READ;
+    // gatt_context.database_hash_declaration.Characteristic_UUID = UUID16_DATABASE_HASH;
+    // gatt_characteristic_definition(
+    //     &gatt_context.database_hash_declaration,
+    //     (uint8_t *)&gatt_context.database_hash,
+    //     sizeof(gatt_context.database_hash), false,
+    //     ATT_PERMISSIONS_READABLE,
+    //     NULL, NULL,
+    //     GATT_DESCRIPTOR_TYPE_NULL, NULL
+    // );
     // Server Supported Features declaration
     gatt_context.server_supported_features_declaration.Characteristic_Properties = GATT_CHARACTERISTIC_PROPERTIES_READ;
     gatt_context.server_supported_features_declaration.Characteristic_UUID = UUID16_SERVER_SUPPORTED_FEATURES;

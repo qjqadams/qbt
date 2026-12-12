@@ -6,4 +6,3 @@ output
 build
 bin
 *.cfa
-*.txt

@@ -253,7 +253,7 @@ void att_l2cap_channel_connected_cb(void *original_param, uint16_t send_mtu, uin
         bearer->receive_mtu = receive_mtu;
         bearer->mtu = ATT_MTU_DEFAULT;
         bearer->server_state = ATT_SERVER_OPENED;
-        bearer->client_state = ATT_SERVER_OPENED;
+        bearer->client_state = ATT_CLIENT_OPENED;
         // 发送MTU Exxhange req
         // send_pdu->Attribute_Opcode = ATT_EXCHANGE_MTU_REQ_OPCODE;
         // send_pdu->parameters.exchange_mtu_req.Client_Rx_MTU = send_mtu > receive_mtu ? receive_mtu : send_mtu;
@@ -269,7 +269,7 @@ void att_l2cap_channel_connected_cb(void *original_param, uint16_t send_mtu, uin
     else {
         bearer->mtu = send_mtu > receive_mtu ? receive_mtu : send_mtu;
         bearer->server_state = ATT_SERVER_OPENED;
-        bearer->client_state = ATT_SERVER_OPENED;
+        bearer->client_state = ATT_CLIENT_OPENED;
         att_try_to_process_next_req(bearer);
     }
 }

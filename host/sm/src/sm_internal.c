@@ -338,7 +338,7 @@ void sm_l2cap_channel_received_cb(void *original_param, uint8_t *data, uint16_t 
 
     DBG_IPRINTF("Code=0x%x role=0x%x resource=0x%x\n", received_pdu->Code, resource->role, resource);
     send_pdu = (sm_cmd_t *)resource->send_buffer;
-    if((resource->role == SM_ROLE_RESPONDER)) {
+    if(resource->role == SM_ROLE_RESPONDER) {
         if ((resource->state == SM_CONNECTION_STATE_OPENED) && (received_pdu->Code == SM_PAIRING_REQUEST_CODE)) {
             resource->state = SM_CONNECTION_STATE_PAIRING_FEATURE_EXCHANGE;
             send_pdu->Code = SM_PAIRING_RESPONSE_CODE;

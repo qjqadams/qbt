@@ -48,7 +48,7 @@ void sm_test(void)
     gap_req_node.param.peripheral_modes_enter.peripheral_modes.discovery_mode = GAP_GENERAL_DISCOVERABLE_MODE;
     gap_req_node.param.peripheral_modes_enter.peripheral_modes.connection_mode = GAP_UNDIRECTED_CONNECTABLE_MODE;
     gap_req_node.param.peripheral_modes_enter.generation_mode = GAP_ADDRESS_GENERATION_MODE_PUBLIC;
-    memcpy(gap_req_node.param.peripheral_modes_enter.Device_Name, "qjq", sizeof("qjq"));
+    memcpy(gap_req_node.param.peripheral_modes_enter.Device_Name, "qqq", sizeof("qqq"));
     gap_req_node.param.peripheral_modes_enter.Additional_Advertising_Data = NULL;
     gap_req_node.param.peripheral_modes_enter.Additional_Advertising_Data_Len = 0;
     gap_req_node.cb = gap_req_cb;
