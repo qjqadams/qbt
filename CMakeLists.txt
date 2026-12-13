@@ -6,8 +6,8 @@ set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
 
-set(PLATFORM "posix" CACHE STRING "Target platform: posix or windows")
-set_property(CACHE PLATFORM PROPERTY STRINGS posix windows)
+set(PLATFORM "windows" CACHE STRING "Target platform: termux, linux or windows")
+set_property(CACHE PLATFORM PROPERTY STRINGS termux linux windows)
 
 file(GLOB_RECURSE HOST_CORE_SOURCES CONFIGURE_DEPENDS
     "host/src/*.c"
@@ -44,13 +44,14 @@ set(HOST_TEST_SOURCES
 
 set(PLATFORM_SOURCES "platform/src/main.c")
 
-if(PLATFORM STREQUAL "posix")
-    list(APPEND PLATFORM_SOURCES "platform/src/posix.c")
-    list(APPEND HOST_TEST_SOURCES "test/src/posix_test.c")
+if(PLATFORM STREQUAL "termux")
+    list(APPEND PLATFORM_SOURCES "platform/src/termux.c")
+elseif(PLATFORM STREQUAL "linux")
+    list(APPEND PLATFORM_SOURCES "platform/src/linux.c")
 elseif(PLATFORM STREQUAL "windows")
     list(APPEND PLATFORM_SOURCES "platform/src/windows.c")
 else()
-    message(FATAL_ERROR "Unsupported PLATFORM '${PLATFORM}'. Use posix or windows.")
+    message(FATAL_ERROR "Unsupported PLATFORM '${PLATFORM}'. Use termux, linux or windows.")
 endif()
 
 add_executable(QJQ
