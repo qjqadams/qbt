@@ -352,12 +352,24 @@ static uint8_t hci_uart_open(char *str)
 int32_t platform_loop_init(char *str)
 {
 	int32_t ret = 0;
+    int32_t log_fd = -1;
 
     if(str == NULL) {
         printf("platform_loop_init: usb path is NULL!!!\n");
         return -1;
     }
 
+    // redirect stdout to ./log.txt, so both debug_out() and printf() go to the log file
+    log_fd = open("./log.txt", O_WRONLY | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
+    if(log_fd < 0) {
+        printf("open ./log.txt failed, log to stdout\n");
+    }
+    else {
+        dup2(log_fd, STDOUT_FILENO);
+        close(log_fd);
+        // keep stdout unbuffered, otherwise logs are lost when assert() aborts
+        setvbuf(stdout, NULL, _IONBF, 0);
+    }
     // record start time
     gettimeofday(&start_tv, NULL);
     
