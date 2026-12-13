@@ -69,8 +69,6 @@ include_directories(
     "${CMAKE_SOURCE_DIR}/host/include"
     "${CMAKE_SOURCE_DIR}/host/common/include"
     "${CMAKE_SOURCE_DIR}/host/common/tinycrypt/include"
-    "${CMAKE_SOURCE_DIR}/host/common/micro-ecc/include"
-    "${CMAKE_SOURCE_DIR}/host/common/rijndael/include"
     "${CMAKE_SOURCE_DIR}/host/att/include"
     "${CMAKE_SOURCE_DIR}/host/gap/include"
     "${CMAKE_SOURCE_DIR}/host/gatt/include"
