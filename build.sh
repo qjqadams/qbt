@@ -16,7 +16,7 @@ detect_platform() {
     fi
 
     case "$(uname -s)" in
-        MSYS*)                echo windows ;;   # MSYS2 CLANG64 / MinGW / Cygwin
+        MINGW*|MSYS*|CYGWIN*) echo windows ;;   # MSYS2 CLANG64 / MinGW / Cygwin
         Linux*)               echo linux ;;
         *)                    echo unknown ;;
     esac
