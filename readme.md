@@ -138,7 +138,7 @@ qbt/
 
 支持在 **Windows**、**Linux**、**Termux (Android)** 上编译运行。
 
-#### 硬件准备
+### 硬件准备
 
 qbt 是 host-only 协议栈，需要外接一颗充当 Controller 的 BLE dongle，通过 USB 以 H4 传输 HCI。下图是蓝牙官方 PTS Dongle，可通过关键词 *451-00004* 在线上购物平台购买。
 
@@ -153,7 +153,7 @@ qbt 是 host-only 协议栈，需要外接一颗充当 Controller 的 BLE dongle
 
 > 换用其他 dongle 时，需要修改代码中的 `VENDOR_ID` / `PRODUCT_ID`、端点地址（`EP_IN_ADDR` / `EP_OUT_ADDR`）以及线路速率。
 
-#### Linux
+### Linux
 
 **1. 安装编译依赖**
 
@@ -178,7 +178,7 @@ PLATFORM=linux ./build.sh
 sudo ./bin/QJQ
 ```
 
-#### Windows
+### Windows
 
 **1. 安装 MSYS2**
 
@@ -221,7 +221,7 @@ PLATFORM=windows ./build.sh
 ./bin/QJQ
 ```
 
-#### Termux (Android)
+### Termux (Android)
 
 需要 OTG 转接头，这样才能将 dongle 通过 USB 连接到手机。
 
@@ -265,3 +265,16 @@ termux-usb -r -e ./bin/QJQ /dev/bus/usb/002/002
 ```
 
 把 `/dev/bus/usb/002/002` 替换为第 ① 步列出的实际路径。
+
+### 与手机连接
+
+**1. 手机安装 nRF Connect APP**
+
+- Android-nRF-Connect
+：https://github.com/nordicsemi/Android-nRF-Connect/releases
+
+**2. 使用 nRF Connect APP 连接dongle**
+
+<p align="center">
+  <img src="doc/images/connect_dongle.png" alt="connect dongle" width="600">
+</p>
